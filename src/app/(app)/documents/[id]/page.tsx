@@ -1,0 +1,316 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requireActiveSession, toCtx } from "@/lib/session";
+import { can } from "@/lib/permissions";
+import { loadOr404 } from "@/lib/page-helpers";
+import { euros, unitShort } from "@/lib/catalog";
+import { formatDateTime, formatIsoDate } from "@/lib/dates";
+import { balanceDue, DOC_LABELS, formatQuantity, type DocKind } from "@/lib/documents";
+import { PAYMENT_METHOD_LABELS } from "@/lib/validation";
+import { formatRate } from "@/lib/tax";
+import { editorInitialFrom } from "@/lib/document-editor-data";
+import { clientForEditor, editorOptions, getDocument } from "@/server/documents";
+import { Card, Icon, PageHeader, SectionTitle, buttonStyles, cx } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
+import { DocumentEditor } from "@/components/documents/document-editor";
+import { DocumentActions } from "@/components/documents/document-actions";
+import { DocStatusBadge } from "@/components/documents/doc-status";
+import { deleteDraftAction, removePaymentAction } from "../actions";
+
+export async function generateMetadata({ params }: PageProps<"/documents/[id]">): Promise<Metadata> {
+  const session = await requireActiveSession();
+  const { id } = await params;
+  const { doc } = await loadOr404(id, () => getDocument(toCtx(session), id));
+  return { title: `${DOC_LABELS[doc.type as DocKind].title} ${doc.number ?? "(brouillon)"}` };
+}
+
+type Snapshot = { data: { attestation: string | null; company: { name: string } } };
+
+export default async function DocumentPage({ params }: PageProps<"/documents/[id]">) {
+  const session = await requireActiveSession();
+  const ctx = toCtx(session);
+  const { id } = await params;
+  const d = await loadOr404(id, () => getDocument(ctx, id));
+  const { doc, lines, client, site, payments, signature, source, children, display, today } = d;
+  const type = doc.type as DocKind;
+  const label = DOC_LABELS[type];
+  const isQuote = type === "devis";
+  const back = isQuote ? "/devis" : "/factures";
+  const canEdit = can(session, isQuote ? "devis.modifier" : "factures.emettre");
+  const canSend = can(session, isQuote ? "devis.envoyer" : "factures.emettre");
+
+  // ─── Brouillon : éditeur ────────────────────────────────────────────────
+  if (doc.status === "brouillon" && canEdit) {
+    const [options, editorClient] = await Promise.all([editorOptions(ctx), clientForEditor(ctx, client.id)]);
+    return (
+      <>
+        <PageHeader
+          back={back}
+          title={`${label.title} (brouillon)`}
+          subtitle={source ? `${type === "avoir" ? "Sur la facture" : "D'après le devis"} n° ${source.number}` : "Pas encore numéroté : modifiable librement"}
+          action={
+            <form action={deleteDraftAction}>
+              <input type="hidden" name="id" value={doc.id} />
+              <SubmitButton variant="ghost" className="px-3 text-red-700" pendingLabel="…" confirm="Supprimer ce brouillon ?">
+                <Icon name="archive" /> <span className="hidden sm:inline">Supprimer</span>
+              </SubmitButton>
+            </form>
+          }
+        />
+        <DocumentEditor
+          type={type}
+          mode="update"
+          initial={editorInitialFrom(d, editorClient?.sites ?? [])}
+          taxRates={options.taxRates}
+          franchise={options.franchise}
+          canFinalize={canSend}
+          showCost={options.showCost}
+        />
+      </>
+    );
+  }
+
+  // ─── Document validé : consultation et suite ────────────────────────────
+  const snapshot = doc.snapshot as Snapshot | null;
+  const { depositPercent } = await editorOptions(ctx);
+  const balance = balanceDue(doc);
+  const hasInvoice = children.some((c) => c.type === "facture");
+  const vat = lines.some((l) => l.taxRateBp > 0);
+  // Marge sur les lignes vendues (les acomptes déduits ne changent pas la marge du chantier)
+  const soldHt = lines.filter((l) => l.kind === "article").reduce((s, l) => s + l.totalHtCents, 0);
+
+  return (
+    <>
+      <PageHeader
+        back={back}
+        title={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {label.title} {doc.number ?? "(brouillon)"}
+            <DocStatusBadge status={display} />
+          </span>
+        }
+        subtitle={
+          <>
+            <Link href={`/clients/${client.id}`} className="font-medium text-brand-700 hover:underline">
+              {client.displayName}
+            </Link>
+            {doc.issueDate && `, ${formatIsoDate(doc.issueDate)}`}
+            {doc.subject && <span className="block">{doc.subject}</span>}
+          </>
+        }
+      />
+
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-x-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+        <div className="space-y-4">
+          <Card>
+            <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+              <div>
+                <dt className="text-sm text-slate-500">{vat ? "Total TTC" : "Total"}</dt>
+                <dd className="text-2xl font-bold tabular-nums">{euros(doc.totalTtcCents)}</dd>
+                <dd className="text-xs text-slate-500">{euros(doc.totalHtCents)} HT</dd>
+              </div>
+              {(type === "facture" || type === "acompte") && (
+                <div>
+                  <dt className="text-sm text-slate-500">Reste à payer</dt>
+                  <dd className={cx("text-2xl font-bold tabular-nums", balance > 0 && display === "en_retard" && "text-red-700")}>{euros(balance)}</dd>
+                  {doc.dueDate && <dd className="text-xs text-slate-500">Échéance : {formatIsoDate(doc.dueDate, "medium")}</dd>}
+                </div>
+              )}
+              {isQuote && doc.validUntil && (
+                <div>
+                  <dt className="text-sm text-slate-500">Valable jusqu&apos;au</dt>
+                  <dd className="text-lg font-bold">{formatIsoDate(doc.validUntil, "medium")}</dd>
+                </div>
+              )}
+              {d.showCost && doc.totalCostCents > 0 && type !== "avoir" && (
+                <div>
+                  <dt className="text-sm text-slate-500">Marge estimée</dt>
+                  <dd className="text-lg font-bold tabular-nums">{euros(soldHt - doc.totalCostCents)}</dd>
+                </div>
+              )}
+            </dl>
+          </Card>
+
+          {signature && (
+            <Card className="bg-emerald-50 ring-emerald-200">
+              <p className="font-bold text-emerald-900">
+                <Icon name="check" className="mr-1 inline size-5" />
+                {signature.via === "papier" ? "Accord signé sur papier" : signature.via === "lien" ? "Signé en ligne par le client" : "Signé sur place"} par {signature.signerName}
+              </p>
+              <p className="text-sm text-emerald-950">
+                {formatDateTime(signature.signedAt, session.orgTimezone)}
+                {signature.attestationSigned ? ", mention taux réduit signée" : ""}
+              </p>
+              {signature.hasImage && (
+                // eslint-disable-next-line @next/next/no-img-element -- image privée servie par l'application
+                <img src={`/documents/${doc.id}/signature`} alt={`Signature de ${signature.signerName}`} className="mt-2 h-16 rounded bg-white px-2" />
+              )}
+            </Card>
+          )}
+
+          <section>
+            <SectionTitle
+              action={
+                <a href={`/documents/${doc.id}/pdf`} target="_blank" rel="noopener" className="flex min-h-11 items-center gap-1 px-2 text-sm font-bold text-brand-700">
+                  <Icon name="doc" className="size-4" /> Voir le PDF
+                </a>
+              }
+            >
+              Détail
+            </SectionTitle>
+            <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+              {lines.map((l) =>
+                l.kind === "section" ? (
+                  <li key={l.id} className="bg-brand-50/60 px-4 py-2 text-sm font-bold text-brand-800">
+                    {l.designation}
+                  </li>
+                ) : (
+                  <li key={l.id} className="flex items-start gap-3 px-4 py-3">
+                    <span className="min-w-0 flex-1">
+                      <span className={cx("block", l.kind === "deduction" && "text-slate-600")}>{l.designation}</span>
+                      <span className="block text-xs text-slate-500">
+                        {formatQuantity(l.quantityX1000)} {unitShort(l.unit)} × {euros(l.unitPriceCents)}
+                        {l.discountBp ? `, remise ${formatRate(l.discountBp)}` : ""}
+                        {vat ? `, TVA ${formatRate(l.taxRateBp)}` : ""}
+                      </span>
+                    </span>
+                    <span className="shrink-0 font-bold tabular-nums">{euros(l.totalHtCents)}</span>
+                  </li>
+                ),
+              )}
+              <li className="flex justify-between bg-slate-50 px-4 py-2 text-sm">
+                <span>Total HT</span>
+                <span className="tabular-nums">{euros(doc.totalHtCents)}</span>
+              </li>
+              {vat && (
+                <li className="flex justify-between bg-slate-50 px-4 py-2 text-sm">
+                  <span>TVA</span>
+                  <span className="tabular-nums">{euros(doc.totalTaxCents)}</span>
+                </li>
+              )}
+              <li className="flex justify-between bg-slate-50 px-4 py-3 font-bold">
+                <span>{vat ? "Total TTC" : "Total"}</span>
+                <span className="tabular-nums">{euros(doc.totalTtcCents)}</span>
+              </li>
+            </ul>
+          </section>
+
+          {payments.length > 0 && (
+            <section>
+              <SectionTitle>Règlements</SectionTitle>
+              <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+                {payments.map((p) => (
+                  <li key={p.id} className="flex items-center gap-3 px-4 py-3">
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium">{PAYMENT_METHOD_LABELS[p.method]}</span>
+                      <span className="block text-xs text-slate-500">
+                        {formatIsoDate(p.paidOn, "medium")}
+                        {p.reference ? `, ${p.reference}` : ""}
+                      </span>
+                    </span>
+                    <span className="font-bold tabular-nums">{euros(p.amountCents)}</span>
+                    {canSend && (
+                      <form action={removePaymentAction}>
+                        <input type="hidden" name="id" value={p.id} />
+                        <SubmitButton variant="ghost" className="min-h-10 px-2 text-red-700" pendingLabel="…" confirm="Supprimer ce règlement ?">
+                          <span aria-hidden>✕</span>
+                          <span className="sr-only">Supprimer le règlement</span>
+                        </SubmitButton>
+                      </form>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {(source || children.length > 0) && (
+            <section>
+              <SectionTitle>Documents liés</SectionTitle>
+              <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+                {source && (
+                  <li>
+                    <Link href={`/documents/${source.id}`} className="flex min-h-12 items-center gap-3 px-4 py-2 hover:bg-slate-50">
+                      <Icon name="doc" className="size-5 text-slate-400" />
+                      <span className="flex-1">
+                        {DOC_LABELS[source.type as DocKind].title} {source.number ?? "(brouillon)"}
+                        <span className="block text-xs text-slate-500">Document d&apos;origine</span>
+                      </span>
+                      <Icon name="chevron" className="size-5 text-slate-400" />
+                    </Link>
+                  </li>
+                )}
+                {children.map((c) => (
+                  <li key={c.id}>
+                    <Link href={`/documents/${c.id}`} className="flex min-h-12 items-center gap-3 px-4 py-2 hover:bg-slate-50">
+                      <Icon name="receipt" className="size-5 text-slate-400" />
+                      <span className="flex-1">
+                        {DOC_LABELS[c.type as DocKind].title} {c.number ?? "(brouillon)"}
+                        <span className="block text-xs text-slate-500">{c.issueDate ? formatIsoDate(c.issueDate, "medium") : "Brouillon à terminer"}</span>
+                      </span>
+                      <span className="font-bold tabular-nums">{euros(c.totalTtcCents)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {doc.internalNotes && (
+            <Card>
+              <p className="mb-1 text-sm font-bold text-slate-500">Notes internes</p>
+              <p className="whitespace-pre-wrap text-sm">{doc.internalNotes}</p>
+            </Card>
+          )}
+        </div>
+
+        <aside className="mt-6 space-y-3 lg:sticky lg:top-24 lg:mt-0">
+          <DocumentActions
+            c={{
+              id: doc.id,
+              type,
+              status: doc.status,
+              number: doc.number ?? "",
+              clientName: client.displayName,
+              clientPhone: client.phone,
+              clientEmail: client.email,
+              companyName: snapshot?.data.company.name ?? session.orgName,
+              totalTtcLabel: euros(doc.totalTtcCents),
+              balanceCents: balance,
+              attestationText: snapshot?.data.attestation ?? null,
+              expired: display === "expire",
+              depositPercent,
+              hasInvoice,
+              today,
+              can: { send: canSend && doc.status !== "brouillon", invoice: can(session, "factures.emettre"), duplicate: canEdit },
+            }}
+          />
+          <div className="grid grid-cols-2 gap-2">
+            {/* Liens directs (fichiers) : pas de préchargement de page. */}
+            <a href={`/documents/${doc.id}/pdf?telecharger`} className={cx(buttonStyles.secondary, "px-3 text-sm")}>
+              <Icon name="upload" className="size-5 rotate-180" /> PDF
+            </a>
+            {type !== "devis" && doc.status !== "brouillon" && (
+              <a href={`/documents/${doc.id}/facturx`} className={cx(buttonStyles.secondary, "px-3 text-sm")}>
+                <Icon name="doc" className="size-5" /> Factur-X
+              </a>
+            )}
+          </div>
+          {site && (
+            <p className="px-1 text-sm text-slate-500">
+              Lieu d&apos;intervention :{" "}
+              <Link href={`/sites/${site.id}`} className="text-brand-700 hover:underline">
+                {site.label}, {site.city}
+              </Link>
+            </p>
+          )}
+          {type !== "devis" && doc.status !== "brouillon" && (
+            <p className="px-1 text-xs text-slate-500">
+              Document émis le {formatIsoDate(doc.issueDate)} : il ne peut plus être modifié. Pour corriger, créez un avoir.
+            </p>
+          )}
+        </aside>
+      </div>
+    </>
+  );
+}

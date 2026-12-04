@@ -17,6 +17,8 @@ export default async function MorePage() {
     { href: "/equipe", label: "Mon équipe", hint: "Sous-comptes et autorisations", icon: "badge", ready: true, show: can(session, "equipe.gerer") },
     { href: "/admin", label: "Espace gestionnaire", hint: "Valider et gérer les comptes", icon: "shield", ready: true, show: session.isPlatformAdmin },
     { href: "/reglages", label: "Réglages de l'entreprise", hint: "TVA, numérotation, mise en page des documents", icon: "settings", ready: true, show: can(session, "reglages.gerer") },
+    { href: "#", label: "Planning", hint: "Interventions de l'équipe", icon: "calendar", ready: false, show: true },
+    { href: "#", label: "Parc d'équipements", hint: "Climatiseurs posés, QR codes", icon: "box", ready: false, show: true },
     { href: "#", label: "Fluides frigorigènes", hint: "Registre et bouteilles", icon: "drop", ready: false, show: true },
   ];
   return (

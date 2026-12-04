@@ -58,7 +58,8 @@ export async function ensureDefaults(tx: Tx, orgId: string, timezone: string) {
     .onConflictDoNothing({ target: [numberSeries.orgId, numberSeries.docType] });
 }
 
-async function loadBundle(tx: Tx, orgId: string) {
+/** Réglages complets de l'entreprise (sans contrôle de droit : réservé aux services serveur). */
+export async function loadBundle(tx: Tx, orgId: string) {
   const [org] = await tx.select().from(organizations).where(eq(organizations.id, orgId));
   if (!org) throw new NotFoundError("Entreprise introuvable");
   await ensureDefaults(tx, orgId, org.timezone);

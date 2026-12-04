@@ -473,6 +473,78 @@ export const importApplyInput = z.object({
 });
 export type ImportApplyInput = z.output<typeof importApplyInput>;
 
+// ─── Lot D : devis et factures ───────────────────────────────────────────
+
+const isoDate = z
+  .string()
+  .nullish()
+  .transform((v) => (v ? v : null))
+  .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), { error: "Date invalide" });
+
+export const documentLineInput = z.object({
+  kind: z.enum(["article", "section"]),
+  itemId: z.uuid().nullable().default(null),
+  itemKind: z.enum(KIND_KEYS).nullable().default(null),
+  designation: z.string().trim().max(300),
+  description: z.string().trim().max(3000).nullable().default(null).transform((v) => (v ? v : null)),
+  quantityX1000: z.number().int().min(0).max(1_000_000_000),
+  unit: z.enum(UNIT_KEYS),
+  unitPriceCents: z.number().int().min(0).max(1_000_000_000),
+  discountBp: z.number().int().min(0).max(10000),
+  taxRateId: z.uuid().nullable().default(null),
+});
+export type DocumentLineInput = z.output<typeof documentLineInput>;
+
+export const documentDraftInput = z.object({
+  id: uuidField,
+  type: z.enum(["devis", "facture", "acompte", "avoir"]),
+  clientId: z.uuid({ error: "Choisissez un client" }),
+  siteId: z.uuid().nullable().default(null),
+  subject: z.string().trim().max(300).nullable().default(null).transform((v) => (v ? v : null)),
+  validUntil: isoDate,
+  workStartDate: isoDate,
+  workDuration: z.string().trim().max(100).nullable().default(null).transform((v) => (v ? v : null)),
+  serviceDate: isoDate,
+  purchaseOrderRef: z.string().trim().max(80).nullable().default(null).transform((v) => (v ? v : null)),
+  publicNotes: z.string().trim().max(3000).nullable().default(null).transform((v) => (v ? v : null)),
+  internalNotes: z.string().trim().max(3000).nullable().default(null).transform((v) => (v ? v : null)),
+  lines: z.array(documentLineInput).max(500, { error: "500 lignes maximum" }),
+});
+export type DocumentDraftInput = z.output<typeof documentDraftInput>;
+
+export const paymentRecordInput = z.object({
+  documentId: uuidField,
+  paidOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Date invalide" }),
+  amount: z
+    .string({ error: "Montant obligatoire" })
+    .trim()
+    .transform((v, ctx) => {
+      const c = parseEuros(v);
+      if (c === null || c <= 0) {
+        ctx.addIssue({ code: "custom", message: "Montant invalide (ex. 450,00)" });
+        return z.NEVER;
+      }
+      return c;
+    }),
+  method: z.enum(PAYMENT_METHODS),
+  reference: optionalText(80),
+});
+export type PaymentRecordInput = z.output<typeof paymentRecordInput>;
+
+export const signatureInput = z.object({
+  signerName: requiredText("Nom du signataire", 120),
+  /** PNG en data URL (signature tracée à l'écran) ; absent si signé sur papier. */
+  image: z
+    .string()
+    .max(400_000, { error: "Signature trop lourde" })
+    .regex(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/, { error: "Signature invalide" })
+    .nullable()
+    .default(null),
+  attestation: z.boolean().default(false),
+  accepted: z.literal(true, { error: "Cochez « Bon pour accord »" }),
+});
+export type SignatureInput = z.output<typeof signatureInput>;
+
 /** Transforme les erreurs zod en { champ: message } pour les formulaires. */
 export function fieldErrors(error: z.ZodError): Record<string, string> {
   const out: Record<string, string> = {};

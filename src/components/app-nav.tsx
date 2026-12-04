@@ -4,22 +4,23 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon, cx, type IconName } from "./ui";
 
-const ITEMS: { href: string; label: string; icon: IconName; ready: boolean; match?: string[] }[] = [
-  { href: "/clients", label: "Clients", icon: "users", ready: true, match: ["/clients", "/sites"] },
-  { href: "/planning", label: "Planning", icon: "calendar", ready: false },
-  { href: "/parc", label: "Parc", icon: "box", ready: false },
+const ITEMS: { href: string; label: string; icon: IconName; ready: boolean; match?: string[]; permission?: string }[] = [
+  { href: "/clients", label: "Clients", icon: "users", ready: true, match: ["/clients", "/sites"], permission: "clients.voir" },
+  { href: "/devis", label: "Devis", icon: "doc", ready: true, match: ["/devis"], permission: "devis.voir" },
+  { href: "/factures", label: "Factures", icon: "receipt", ready: true, match: ["/factures"], permission: "factures.voir" },
   { href: "/plus", label: "Plus", icon: "menu", ready: true, match: ["/plus", "/equipe", "/reglages", "/catalogue", "/fournisseurs"] },
 ];
 
-export function BottomNav() {
+export function BottomNav({ permissions }: { permissions: readonly string[] }) {
   const pathname = usePathname();
+  const items = ITEMS.filter((i) => !i.permission || permissions.includes(i.permission));
   return (
     <nav
       className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur lg:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      <ul className="mx-auto grid max-w-2xl grid-cols-4">
-        {ITEMS.map((item) => {
+      <ul className="mx-auto grid max-w-2xl" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+        {items.map((item) => {
           const active = (item.match ?? [item.href]).some((m) => pathname.startsWith(m));
           const content = (
             <>

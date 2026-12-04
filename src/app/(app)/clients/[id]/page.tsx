@@ -15,6 +15,10 @@ import {
   SectionTitle,
 } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
+import { DocStatusBadge } from "@/components/documents/doc-status";
+import { listDocuments } from "@/server/documents";
+import { DOC_LABELS, type DocKind } from "@/lib/documents";
+import { euros } from "@/lib/catalog";
 import { archiveClientAction } from "../actions";
 
 export async function generateMetadata({
@@ -35,6 +39,14 @@ export default async function ClientPage({
     getClient(toCtx(session), id),
   );
   const canEdit = can(session, "clients.modifier");
+  const canQuotes = can(session, "devis.voir");
+  const canInvoices = can(session, "factures.voir");
+  const ctx = toCtx(session);
+  const [quotes, invoices] = await Promise.all([
+    canQuotes ? listDocuments(ctx, { family: "devis", clientId: client.id, limit: 50 }) : null,
+    canInvoices ? listDocuments(ctx, { family: "factures", clientId: client.id, limit: 50 }) : null,
+  ]);
+  const docs = [...(quotes?.rows ?? []), ...(invoices?.rows ?? [])].sort((a, b) => +b.createdAt - +a.createdAt);
   const billing = [
     client.addressLine1,
     client.addressLine2,
@@ -188,10 +200,41 @@ export default async function ClientPage({
             </ul>
           )}
 
-          <SectionTitle>Bientôt ici</SectionTitle>
-          <Card className="text-sm text-slate-500">
-            Équipements, interventions, devis et factures de ce client.
-          </Card>
+          {(canQuotes || canInvoices) && (
+            <>
+              <SectionTitle
+                action={
+                  can(session, "devis.modifier") && (
+                    <Link href={`/devis/nouveau?client=${client.id}`} className="flex min-h-11 items-center gap-1 px-2 text-sm font-bold text-brand-700">
+                      <Icon name="plus" className="size-4" /> Nouveau devis
+                    </Link>
+                  )
+                }
+              >
+                Devis et factures
+              </SectionTitle>
+              {docs.length === 0 ? (
+                <Card className="text-sm text-slate-500">Aucun devis ni facture pour ce client.</Card>
+              ) : (
+                <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+                  {docs.slice(0, 12).map((d) => (
+                    <li key={d.id}>
+                      <Link href={`/documents/${d.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2.5 active:bg-slate-50">
+                        <Icon name={d.type === "devis" ? "doc" : "receipt"} className="size-5 shrink-0 text-slate-400" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium">
+                            {DOC_LABELS[d.type as DocKind].title} {d.number ?? "(brouillon)"}
+                          </span>
+                          <DocStatusBadge status={d.display} />
+                        </span>
+                        <span className="shrink-0 font-bold tabular-nums">{euros(d.totalTtcCents)}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
         </div>
       </div>
 

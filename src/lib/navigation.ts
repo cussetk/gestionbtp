@@ -23,8 +23,8 @@ export const NAV: NavSection[] = [
     label: "Commercial",
     items: [
       { href: "/clients", label: "Clients", icon: "users", ready: true, permission: "clients.voir", match: ["/clients", "/sites"] },
-      { href: "/devis", label: "Devis", icon: "doc", ready: false, permission: "devis.voir" },
-      { href: "/factures", label: "Factures", icon: "receipt", ready: false, permission: "factures.voir" },
+      { href: "/devis", label: "Devis", icon: "doc", ready: true, permission: "devis.voir", match: ["/devis"] },
+      { href: "/factures", label: "Factures", icon: "receipt", ready: true, permission: "factures.voir", match: ["/factures"] },
       { href: "/catalogue", label: "Catalogue", icon: "tag", ready: true, permission: "catalogue.voir" },
     ],
   },

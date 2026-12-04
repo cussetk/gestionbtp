@@ -28,11 +28,11 @@ export const PERMISSION_GROUPS = [
   {
     label: "Ventes",
     permissions: [
-      { key: "devis.voir", label: "Voir les devis", ready: false },
-      { key: "devis.modifier", label: "Créer et modifier des devis", ready: false },
-      { key: "devis.envoyer", label: "Valider et envoyer les devis", ready: false },
-      { key: "factures.voir", label: "Voir les factures", ready: false },
-      { key: "factures.emettre", label: "Émettre des factures et des avoirs", ready: false },
+      { key: "devis.voir", label: "Voir les devis", ready: true },
+      { key: "devis.modifier", label: "Créer et modifier des devis", ready: true },
+      { key: "devis.envoyer", label: "Valider et envoyer les devis", ready: true },
+      { key: "factures.voir", label: "Voir les factures", ready: true },
+      { key: "factures.emettre", label: "Émettre des factures et des avoirs", ready: true },
     ],
   },
   {

@@ -15,13 +15,28 @@ export type DocLine = {
   unit: string;
   unitPriceCents: number;
   rateBp: number;
+  /** Remise de la ligne en points de base. */
+  discountBp?: number;
   /** Ligne de section (titre) sans montant. */
   section?: boolean;
 };
 
+export type DocSignature = {
+  name: string;
+  date: string;
+  via: "sur_place" | "lien" | "papier";
+  image: Buffer | null;
+  attestation: boolean;
+};
+
 export type DocData = {
-  kind: "devis" | "facture";
+  kind: "devis" | "facture" | "acompte" | "avoir";
   title: string;
+  /** Brouillon : filigrane, pas de numéro. */
+  draft?: boolean;
+  /** Faux en franchise de TVA ou territoire sans TVA : pas de colonne ni de lignes de TVA. */
+  vatApplicable?: boolean;
+  grandTotalLabel?: string;
   number: string;
   issueDate: string;
   extraDates: { label: string; value: string }[];
@@ -53,12 +68,16 @@ export type DocData = {
   };
 };
 
+function lineBase(l: DocLine): number {
+  return Math.round((Math.round(l.quantity * 1000) * l.unitPriceCents * (10000 - (l.discountBp ?? 0))) / 10_000_000);
+}
+
 export function computeTotals(lines: DocLine[]) {
   const byRate = new Map<number, { baseCents: number; vatCents: number }>();
   let totalHt = 0;
   for (const l of lines) {
     if (l.section) continue;
-    const base = Math.round(l.quantity * l.unitPriceCents);
+    const base = lineBase(l);
     totalHt += base;
     const entry = byRate.get(l.rateBp) ?? { baseCents: 0, vatCents: 0 };
     entry.baseCents += base;
@@ -173,7 +192,8 @@ function makeStyles(d: DocData) {
   });
 }
 
-function QuotePdf({ d }: { d: DocData }) {
+function QuotePdf({ d, signed }: { d: DocData; signed?: DocSignature | null }) {
+  const vat = d.vatApplicable !== false;
   const s = makeStyles(d);
   const totals = computeTotals(d.lines);
   const logo = d.company.logo;
@@ -184,6 +204,11 @@ function QuotePdf({ d }: { d: DocData }) {
     <Document title={`${d.title} ${d.number}`} author={d.company.name} language="fr">
       <Page size="A4" style={s.page}>
         <View style={s.band} fixed />
+        {d.draft && (
+          <Text fixed style={{ position: "absolute", top: 330, left: 70, fontSize: 90, color: "#e3e8ec", transform: "rotate(-30deg)", fontFamily: fonts(d.style.font).bold }}>
+            BROUILLON
+          </Text>
+        )}
         <View style={s.header}>
           {logo ? (
             // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf : pas d'attribut alt
@@ -207,7 +232,7 @@ function QuotePdf({ d }: { d: DocData }) {
         <View style={s.titleRow}>
           <View>
             <Text style={s.title}>{d.title}</Text>
-            <Text style={s.number}>N° {d.number}</Text>
+            <Text style={s.number}>{d.draft ? "Brouillon (non numéroté)" : `N° ${d.number}`}</Text>
           </View>
           <View style={{ alignItems: "flex-end" }}>
             <Text>Date : {d.issueDate}</Text>
@@ -250,7 +275,7 @@ function QuotePdf({ d }: { d: DocData }) {
           <Text style={s.cQty}>Qté</Text>
           <Text style={s.cUnit}>Unité</Text>
           <Text style={s.cPu}>PU HT</Text>
-          <Text style={s.cVat}>TVA</Text>
+          {vat && <Text style={s.cVat}>TVA</Text>}
           <Text style={s.cTotal}>Total HT</Text>
         </View>
         {d.lines.map((l, i) =>
@@ -263,12 +288,13 @@ function QuotePdf({ d }: { d: DocData }) {
               <View style={s.cDesc}>
                 <Text>{l.description}</Text>
                 {l.details && <Text style={s.details}>{l.details}</Text>}
+                {!!l.discountBp && <Text style={s.details}>Remise {formatRate(l.discountBp)}</Text>}
               </View>
               <Text style={s.cQty}>{qty(l.quantity)}</Text>
               <Text style={s.cUnit}>{l.unit}</Text>
               <Text style={s.cPu}>{formatEuros(l.unitPriceCents)}</Text>
-              <Text style={s.cVat}>{formatRate(l.rateBp)}</Text>
-              <Text style={s.cTotal}>{formatEuros(Math.round(l.quantity * l.unitPriceCents))}</Text>
+              {vat && <Text style={s.cVat}>{formatRate(l.rateBp)}</Text>}
+              <Text style={s.cTotal}>{formatEuros(lineBase(l))}</Text>
             </View>
           ),
         )}
@@ -279,7 +305,7 @@ function QuotePdf({ d }: { d: DocData }) {
               <Text>Total HT</Text>
               <Text>{formatEuros(totals.totalHtCents)}</Text>
             </View>
-            {totals.vat.map((v) => (
+            {vat && totals.vat.map((v) => (
               <View key={v.rateBp} style={s.totalRow}>
                 <Text>
                   TVA {formatRate(v.rateBp)} sur {formatEuros(v.baseCents)}
@@ -288,8 +314,8 @@ function QuotePdf({ d }: { d: DocData }) {
               </View>
             ))}
             <View style={s.grand}>
-              <Text>Total TTC</Text>
-              <Text>{formatEuros(totals.totalTtcCents)}</Text>
+              <Text>{d.grandTotalLabel ?? (vat ? "Total TTC" : "Total")}</Text>
+              <Text>{formatEuros(vat ? totals.totalTtcCents : totals.totalHtCents)}</Text>
             </View>
           </View>
         </View>
@@ -317,7 +343,20 @@ function QuotePdf({ d }: { d: DocData }) {
           {d.signature && (
             <View style={s.signBox}>
               <Text style={[s.small, s.bold]}>Bon pour accord</Text>
-              <Text style={[s.small, s.muted]}>Date, nom, signature et mention « Devis reçu avant l&apos;exécution des travaux »</Text>
+              {signed ? (
+                <>
+                  <Text style={s.small}>Devis reçu avant l&apos;exécution des travaux.</Text>
+                  <Text style={s.small}>
+                    {signed.via === "papier" ? "Signé sur papier" : "Signé électroniquement"} par {signed.name}, le {signed.date}
+                  </Text>
+                  {signed.image && (
+                    // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf : pas d'attribut alt
+                    <Image src={{ data: signed.image, format: "png" }} style={{ height: 34, width: 120, objectFit: "contain" }} />
+                  )}
+                </>
+              ) : (
+                <Text style={[s.small, s.muted]}>Date, nom, signature et mention « Devis reçu avant l&apos;exécution des travaux »</Text>
+              )}
             </View>
           )}
         </View>
@@ -326,8 +365,16 @@ function QuotePdf({ d }: { d: DocData }) {
           <View style={s.attestation} wrap={false}>
             <Text style={s.blockTitle}>Attestation du client pour l&apos;application du taux réduit de TVA</Text>
             <Text style={{ fontSize: 7.5 }}>{d.attestation}</Text>
-            <Text style={[s.small, { marginTop: 4 }]}>Date et signature du client :</Text>
-            <View style={{ height: 22 }} />
+            {signed?.attestation ? (
+              <Text style={[s.small, { marginTop: 4 }]}>
+                Mention approuvée et signée par {signed.name} le {signed.date}.
+              </Text>
+            ) : (
+              <>
+                <Text style={[s.small, { marginTop: 4 }]}>Date et signature du client :</Text>
+                <View style={{ height: 22 }} />
+              </>
+            )}
           </View>
         )}
 
@@ -356,6 +403,6 @@ function QuotePdf({ d }: { d: DocData }) {
   );
 }
 
-export async function renderDocumentPdf(d: DocData): Promise<Buffer> {
-  return renderToBuffer(<QuotePdf d={d} />);
+export async function renderDocumentPdf(d: DocData, signed?: DocSignature | null): Promise<Buffer> {
+  return renderToBuffer(<QuotePdf d={d} signed={signed} />);
 }

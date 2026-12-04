@@ -17,6 +17,8 @@ export type ShellUser = {
   canCreateClient: boolean;
   canManageTeam: boolean;
   canCreateItem: boolean;
+  canCreateQuote: boolean;
+  canCreateInvoice: boolean;
   canManageSuppliers: boolean;
 };
 
@@ -115,8 +117,8 @@ function CreateMenu({ user }: { user: ShellUser }) {
   }, [pathname]);
   const entries: CreateEntry[] = [
     { href: "/clients/nouveau", label: "Client", icon: "user", ready: true, show: user.canCreateClient },
-    { href: "#", label: "Devis", icon: "doc", ready: false, show: true },
-    { href: "#", label: "Facture", icon: "receipt", ready: false, show: true },
+    { href: "/devis/nouveau", label: "Devis", icon: "doc", ready: true, show: user.canCreateQuote },
+    { href: "/factures/nouveau", label: "Facture", icon: "receipt", ready: true, show: user.canCreateInvoice },
     { href: "#", label: "Intervention", icon: "calendar", ready: false, show: true },
     { href: "/catalogue/nouveau", label: "Article du catalogue", icon: "tag", ready: true, show: user.canCreateItem },
     { href: "/fournisseurs/nouveau", label: "Fournisseur", icon: "truck", ready: true, show: user.canManageSuppliers },

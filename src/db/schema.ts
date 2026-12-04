@@ -14,6 +14,7 @@ import {
   bigint,
   boolean,
   customType,
+  date,
   jsonb,
   integer,
   check,
@@ -567,3 +568,172 @@ export type Supplier = typeof suppliers.$inferSelect;
 export type CatalogItem = typeof catalogItems.$inferSelect;
 export type ItemPriceHistory = typeof itemPriceHistory.$inferSelect;
 export type CatalogImport = typeof catalogImports.$inferSelect;
+
+// ─── Lot D : devis, factures, acomptes, avoirs ─────────────────────────────
+
+/**
+ * brouillon : modifiable, sans numéro.
+ * finalise : numéroté et figé (devis envoyé / facture émise). Plus aucune modification possible.
+ * accepte / refuse : réponse du client à un devis.
+ */
+export const documentStatus = pgEnum("document_status", ["brouillon", "finalise", "accepte", "refuse"]);
+export const lineKind = pgEnum("line_kind", ["article", "section", "deduction"]);
+
+export const documents = pgTable(
+  "documents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    type: docType("type").notNull(),
+    status: documentStatus("status").notNull().default("brouillon"),
+    /** Attribué à la validation, jamais avant (aucun trou possible dans la séquence). */
+    number: text("number"),
+    clientId: uuid("client_id").notNull(),
+    /** Lieu d'intervention (adresse du chantier / de livraison). */
+    siteId: uuid("site_id"),
+    /** Devis d'origine (facture, acompte) ou facture corrigée (avoir). */
+    sourceId: uuid("source_id"),
+    subject: text("subject"),
+    issueDate: date("issue_date", { mode: "string" }),
+    validUntil: date("valid_until", { mode: "string" }),
+    workStartDate: date("work_start_date", { mode: "string" }),
+    workDuration: text("work_duration"),
+    /** Date de la prestation / de la vente (facture). */
+    serviceDate: date("service_date", { mode: "string" }),
+    dueDate: date("due_date", { mode: "string" }),
+    /** N° de bon de commande du client (mention obligatoire s'il en a émis un). */
+    purchaseOrderRef: text("purchase_order_ref"),
+    /** Pourcentage d'une facture d'acompte. */
+    depositPercent: integer("deposit_percent"),
+    /** Texte imprimé sur le document (conditions particulières). */
+    publicNotes: text("public_notes"),
+    internalNotes: text("internal_notes"),
+    totalHtCents: integer("total_ht_cents").notNull().default(0),
+    totalTaxCents: integer("total_tax_cents").notNull().default(0),
+    totalTtcCents: integer("total_ttc_cents").notNull().default(0),
+    /** Coût d'achat des lignes (marge estimée, rentabilité). */
+    totalCostCents: integer("total_cost_cents").notNull().default(0),
+    paidCents: integer("paid_cents").notNull().default(0),
+    /** Montant TTC des avoirs émis sur cette facture. */
+    creditedCents: integer("credited_cents").notNull().default(0),
+    /** Document tel qu'émis (mentions, identité, client, lignes) : le PDF est toujours reconstruit à l'identique. */
+    snapshot: jsonb("snapshot"),
+    snapshotSha256: text("snapshot_sha256"),
+    finalizedAt: timestamp("finalized_at", { withTimezone: true }),
+    finalizedBy: uuid("finalized_by").references(() => users.id, { onDelete: "set null" }),
+    respondedAt: timestamp("responded_at", { withTimezone: true }),
+    /** Lien de consultation / signature envoyé au client (empreinte du jeton). */
+    shareTokenHash: text("share_token_hash"),
+    shareExpiresAt: timestamp("share_expires_at", { withTimezone: true }),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    ...syncColumns,
+  },
+  (t) => [
+    unique("documents_org_id_uq").on(t.orgId, t.id),
+    uniqueIndex("documents_number_uq").on(t.orgId, t.type, t.number),
+    uniqueIndex("documents_share_uq").on(t.shareTokenHash),
+    foreignKey({ name: "documents_client_fk", columns: [t.orgId, t.clientId], foreignColumns: [clients.orgId, clients.id] }),
+    foreignKey({ name: "documents_site_fk", columns: [t.orgId, t.siteId], foreignColumns: [sites.orgId, sites.id] }),
+    foreignKey({ name: "documents_source_fk", columns: [t.orgId, t.sourceId], foreignColumns: [t.orgId, t.id] }),
+    index("documents_org_type_idx").on(t.orgId, t.type, t.createdAt),
+    index("documents_org_client_idx").on(t.orgId, t.clientId),
+    index("documents_org_source_idx").on(t.orgId, t.sourceId),
+    check("documents_number_ck", sql`(${t.status} = 'brouillon') = (${t.number} is null)`),
+  ],
+);
+
+export const documentLines = pgTable(
+  "document_lines",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    documentId: uuid("document_id").notNull(),
+    position: integer("position").notNull(),
+    kind: lineKind("kind").notNull().default("article"),
+    itemId: uuid("item_id"),
+    /** Nature de l'article (biens / services) pour la mention « nature de l'opération ». */
+    itemKind: itemKind("item_kind"),
+    designation: text("designation").notNull(),
+    description: text("description"),
+    /** Quantité ×1000 (2,5 m → 2500). */
+    quantityX1000: integer("quantity_x1000").notNull().default(1000),
+    unit: text("unit").notNull().default("u"),
+    unitPriceCents: integer("unit_price_cents").notNull().default(0),
+    /** Remise de la ligne en points de base (1000 = 10 %). */
+    discountBp: integer("discount_bp").notNull().default(0),
+    taxRateId: uuid("tax_rate_id"),
+    taxRateBp: integer("tax_rate_bp").notNull().default(0),
+    /** Prix d'achat unitaire au moment de la saisie (marge, rentabilité). */
+    unitCostCents: integer("unit_cost_cents"),
+    totalHtCents: integer("total_ht_cents").notNull().default(0),
+    /** Acompte déduit (ligne de déduction d'une facture finale). */
+    deductedDocumentId: uuid("deducted_document_id"),
+    ...syncColumns,
+  },
+  (t) => [
+    foreignKey({ name: "document_lines_document_fk", columns: [t.orgId, t.documentId], foreignColumns: [documents.orgId, documents.id] }).onDelete("cascade"),
+    foreignKey({ name: "document_lines_item_fk", columns: [t.orgId, t.itemId], foreignColumns: [catalogItems.orgId, catalogItems.id] }),
+    foreignKey({ name: "document_lines_tax_fk", columns: [t.orgId, t.taxRateId], foreignColumns: [taxRates.orgId, taxRates.id] }),
+    index("document_lines_doc_idx").on(t.orgId, t.documentId, t.position),
+    index("document_lines_item_idx").on(t.orgId, t.itemId),
+    check("document_lines_discount_ck", sql`${t.discountBp} between 0 and 10000`),
+  ],
+);
+
+export const paymentMethod = pgEnum("payment_method", ["virement", "cheque", "especes", "carte", "prelevement"]);
+
+export const documentPayments = pgTable(
+  "document_payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    documentId: uuid("document_id").notNull(),
+    paidOn: date("paid_on", { mode: "string" }).notNull(),
+    amountCents: integer("amount_cents").notNull(),
+    method: paymentMethod("method").notNull(),
+    reference: text("reference"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    ...syncColumns,
+  },
+  (t) => [
+    foreignKey({ name: "document_payments_document_fk", columns: [t.orgId, t.documentId], foreignColumns: [documents.orgId, documents.id] }).onDelete("cascade"),
+    index("document_payments_doc_idx").on(t.orgId, t.documentId),
+    check("document_payments_amount_ck", sql`${t.amountCents} > 0`),
+  ],
+);
+
+export const signatureVia = pgEnum("signature_via", ["sur_place", "lien", "papier"]);
+
+/** Accord du client sur un devis (signature manuscrite à l'écran, ou signé sur papier). */
+export const documentSignatures = pgTable(
+  "document_signatures",
+  {
+    documentId: uuid("document_id").primaryKey(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    signerName: text("signer_name").notNull(),
+    via: signatureVia("via").notNull(),
+    /** Image PNG de la signature (absente si signé sur papier). */
+    image: bytea("image"),
+    /** Le client a signé la mention pour le taux réduit de TVA. */
+    attestationSigned: boolean("attestation_signed").notNull().default(false),
+    signedAt: timestamp("signed_at", { withTimezone: true }).notNull().defaultNow(),
+    ip: text("ip"),
+    userAgent: text("user_agent"),
+    ...syncColumns,
+  },
+  (t) => [
+    foreignKey({ name: "document_signatures_document_fk", columns: [t.orgId, t.documentId], foreignColumns: [documents.orgId, documents.id] }).onDelete("cascade"),
+  ],
+);
+
+export type DocumentRow = typeof documents.$inferSelect;
+export type DocumentLineRow = typeof documentLines.$inferSelect;
+export type DocumentPayment = typeof documentPayments.$inferSelect;

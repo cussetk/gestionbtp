@@ -14,6 +14,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     canCreateClient: can(session, "clients.modifier"),
     canManageTeam: can(session, "equipe.gerer"),
     canCreateItem: can(session, "catalogue.modifier"),
+    canCreateQuote: can(session, "devis.modifier"),
+    canCreateInvoice: can(session, "factures.emettre"),
     canManageSuppliers: can(session, "achats.gerer"),
   };
   return (
@@ -24,7 +26,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         <TopBar user={user} />
         <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-40 pt-4 lg:max-w-6xl lg:px-8 lg:pb-16 lg:pt-8">{children}</main>
       </div>
-      <BottomNav />
+      <BottomNav permissions={session.permissions} />
     </>
   );
 }
