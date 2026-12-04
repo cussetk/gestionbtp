@@ -39,8 +39,10 @@ export const NAV: NavSection[] = [
   {
     label: "Achats",
     items: [
-      { href: "/fournisseurs", label: "Fournisseurs", icon: "truck", ready: true, permission: "achats.gerer" },
-      { href: "/stock", label: "Stock", icon: "archive", ready: false, permission: "stock.gerer" },
+      { href: "/fournisseurs", label: "Fournisseurs", icon: "building", ready: true, permission: "achats.gerer" },
+      { href: "/commandes", label: "Commandes", icon: "truck", ready: true, permission: "achats.gerer" },
+      { href: "/factures-achat", label: "Factures d'achat", icon: "receipt", ready: true, permission: "achats.gerer" },
+      { href: "/stock", label: "Stock", icon: "archive", ready: true, permission: "stock.gerer" },
     ],
   },
   {

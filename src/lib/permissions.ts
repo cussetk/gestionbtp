@@ -42,7 +42,7 @@ export const PERMISSION_GROUPS = [
       { key: "catalogue.modifier", label: "Créer et modifier les articles et les prix de vente", ready: true },
       { key: "prix.achat", label: "Voir les prix d'achat et les marges, importer les grilles fournisseurs", ready: true },
       { key: "achats.gerer", label: "Fournisseurs, bons de commande, factures d'achat", ready: true },
-      { key: "stock.gerer", label: "Gérer le stock et les numéros de série", ready: false },
+      { key: "stock.gerer", label: "Gérer le stock, les numéros de série et les sorties chantier", ready: true },
       { key: "chantiers.rentabilite", label: "Voir la rentabilité des chantiers", ready: false },
     ],
   },
@@ -92,6 +92,7 @@ export const PRESETS: { key: string; label: string; permissions: Permission[] }[
       "factures.voir",
       "factures.emettre",
       "achats.gerer",
+      "stock.gerer",
     ],
   },
   {

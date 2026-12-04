@@ -30,7 +30,10 @@ export type DocSignature = {
 };
 
 export type DocData = {
-  kind: "devis" | "facture" | "acompte" | "avoir";
+  kind: "devis" | "facture" | "acompte" | "avoir" | "commande";
+  /** Libellés des blocs (bon de commande : « Fournisseur », « Livraison »). */
+  partyLabel?: string;
+  siteLabel?: string;
   title: string;
   /** Brouillon : filigrane, pas de numéro. */
   draft?: boolean;
@@ -246,7 +249,7 @@ function QuotePdf({ d, signed }: { d: DocData; signed?: DocSignature | null }) {
 
         <View style={s.parties}>
           <View style={s.party}>
-            <Text style={s.partyLabel}>Client</Text>
+            <Text style={s.partyLabel}>{d.partyLabel ?? "Client"}</Text>
             <Text style={s.bold}>{d.client.name}</Text>
             {d.client.lines.map((l) => (
               <Text key={l}>{l}</Text>
@@ -254,7 +257,7 @@ function QuotePdf({ d, signed }: { d: DocData; signed?: DocSignature | null }) {
           </View>
           {d.site && (
             <View style={s.party}>
-              <Text style={s.partyLabel}>Lieu d&apos;intervention</Text>
+              <Text style={s.partyLabel}>{d.siteLabel ?? "Lieu d'intervention"}</Text>
               <Text style={s.bold}>{d.site.label}</Text>
               {d.site.lines.map((l) => (
                 <Text key={l}>{l}</Text>

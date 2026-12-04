@@ -15,6 +15,11 @@ import { SubmitButton } from "@/components/submit-button";
 import { DocumentEditor } from "@/components/documents/document-editor";
 import { DocumentActions } from "@/components/documents/document-actions";
 import { DocStatusBadge } from "@/components/documents/doc-status";
+import { OrderFromDocument } from "@/components/purchases/order-from-document";
+import { OrderStatusBadge } from "@/components/purchases/order-status";
+import { StockIssue } from "@/components/stock/stock-issue";
+import { listOrders, listPurchaseInvoices } from "@/server/purchases";
+import { stockIssuePreview } from "@/server/stock";
 import { deleteDraftAction, removePaymentAction } from "../actions";
 
 export async function generateMetadata({ params }: PageProps<"/documents/[id]">): Promise<Metadata> {
@@ -78,6 +83,19 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
   const vat = lines.some((l) => l.taxRateBp > 0);
   // Marge sur les lignes vendues (les acomptes déduits ne changent pas la marge du chantier)
   const soldHt = lines.filter((l) => l.kind === "article").reduce((s, l) => s + l.totalHtCents, 0);
+
+  // Matériel du chantier : commandes fournisseurs, sortie de stock, factures d'achat
+  const isJob = (type === "devis" || type === "facture") && doc.status !== "refuse";
+  const canBuy = isJob && can(session, "achats.gerer");
+  const canStock = isJob && can(session, "stock.gerer");
+  const [orders, purchaseInvoices, stock] = await Promise.all([
+    canBuy ? listOrders(ctx, { sourceDocumentId: doc.id }) : Promise.resolve([]),
+    canBuy ? listPurchaseInvoices(ctx, { documentId: doc.id }) : Promise.resolve([]),
+    canStock ? stockIssuePreview(ctx, doc.id) : Promise.resolve(null),
+  ]);
+  const hasProducts = lines.some((l) => l.kind === "article" && l.itemKind === "produit");
+  const activeOrders = orders.filter((o) => o.status !== "annule");
+  const purchasesHt = purchaseInvoices.reduce((s, p) => s + p.totalHtCents, 0);
 
   return (
     <>
@@ -256,6 +274,49 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
             </section>
           )}
 
+          {(orders.length > 0 || purchaseInvoices.length > 0) && (
+            <section>
+              <SectionTitle>Achats du chantier</SectionTitle>
+              <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+                {orders.map((o) => (
+                  <li key={o.id}>
+                    <Link href={`/commandes/${o.id}`} className="flex min-h-12 items-center gap-3 px-4 py-2 hover:bg-slate-50">
+                      <Icon name="truck" className="size-5 text-slate-400" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">
+                          {o.number ? `Commande ${o.number}` : "Commande (brouillon)"}, {o.supplierName}
+                        </span>
+                        <OrderStatusBadge status={o.status} className="mt-0.5" />
+                      </span>
+                      <span className="font-bold tabular-nums">{euros(o.totalHtCents)}</span>
+                    </Link>
+                  </li>
+                ))}
+                {purchaseInvoices.map((p) => (
+                  <li key={p.id}>
+                    <Link href={`/factures-achat/${p.id}`} className="flex min-h-12 items-center gap-3 px-4 py-2 hover:bg-slate-50">
+                      <Icon name="receipt" className="size-5 text-slate-400" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">
+                          Facture {p.supplierName}
+                          {p.supplierNumber ? ` n° ${p.supplierNumber}` : ""}
+                        </span>
+                        <span className="block text-xs text-slate-500">{formatIsoDate(p.invoiceDate, "medium")}</span>
+                      </span>
+                      <span className="font-bold tabular-nums">{euros(p.totalHtCents)}</span>
+                    </Link>
+                  </li>
+                ))}
+                {purchaseInvoices.length > 0 && (
+                  <li className="flex justify-between bg-slate-50 px-4 py-2 text-sm">
+                    <span>Achats facturés HT</span>
+                    <span className="font-bold tabular-nums">{euros(purchasesHt)}</span>
+                  </li>
+                )}
+              </ul>
+            </section>
+          )}
+
           {doc.internalNotes && (
             <Card>
               <p className="mb-1 text-sm font-bold text-slate-500">Notes internes</p>
@@ -285,6 +346,30 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
               can: { send: canSend && doc.status !== "brouillon", invoice: can(session, "factures.emettre"), duplicate: canEdit },
             }}
           />
+          {(canBuy || canStock) && (
+            <div className="space-y-2 rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+              <p className="px-1 text-sm font-bold text-slate-500">Matériel du chantier</p>
+              {canBuy && hasProducts && activeOrders.length === 0 && <OrderFromDocument documentId={doc.id} hasStock={(stock?.lines.length ?? 0) > 0} />}
+              {canBuy && activeOrders.length > 0 && (
+                <p className="px-1 text-sm text-slate-600">
+                  {activeOrders.length} commande{activeOrders.length > 1 ? "s" : ""} fournisseur{activeOrders.length > 1 ? "s" : ""} liée{activeOrders.length > 1 ? "s" : ""}.
+                </p>
+              )}
+              {canStock && stock?.issuedAt && (
+                <p className="px-1 text-sm text-emerald-800">
+                  <Icon name="check" className="mr-1 inline size-4" />
+                  Matériel sorti du stock le {formatDateTime(stock.issuedAt, session.orgTimezone)}
+                </p>
+              )}
+              {canStock && stock && !stock.issuedAt && stock.lines.length > 0 && <StockIssue documentId={doc.id} lines={stock.lines} />}
+              {canBuy && (
+                <Link href={`/factures-achat/nouvelle?chantier=${doc.id}`} className={cx(buttonStyles.ghost, "w-full justify-start")}>
+                  <Icon name="receipt" /> Ajouter une facture d&apos;achat
+                </Link>
+              )}
+              {canBuy && !hasProducts && (stock?.lines.length ?? 0) === 0 && <p className="px-1 text-xs text-slate-500">Aucun produit du catalogue sur ce document : rien à commander.</p>}
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-2">
             {/* Liens directs (fichiers) : pas de préchargement de page. */}
             <a href={`/documents/${doc.id}/pdf?telecharger`} className={cx(buttonStyles.secondary, "px-3 text-sm")}>

@@ -39,6 +39,7 @@ export default async function EditItemPage({ params }: PageProps<"/catalogue/[id
           supplierRef: i.supplierRef,
           trackStock: i.trackStock ? "on" : "",
           trackSerial: i.trackSerial ? "on" : "",
+          minStock: i.minStockX1000 != null ? String(i.minStockX1000 / 1000).replace(".", ",") : "",
           notes: i.notes,
         }}
       />

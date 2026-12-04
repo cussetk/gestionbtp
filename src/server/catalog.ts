@@ -267,6 +267,7 @@ function descriptiveValues(input: ItemInput) {
     taxRateId: input.taxRateId,
     trackStock: input.kind === "produit" ? input.trackStock : false,
     trackSerial: input.kind === "produit" ? input.trackSerial : false,
+    minStockX1000: input.kind === "produit" ? input.minStockX1000 : null,
     notes: input.notes,
   };
 }

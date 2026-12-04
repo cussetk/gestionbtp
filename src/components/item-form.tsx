@@ -262,9 +262,12 @@ export function ItemForm({
             <input type="checkbox" name="trackStock" defaultChecked={val("trackStock") === "on"} className="mt-0.5 size-5 accent-brand-600" />
             <span>
               Suivre le stock
-              <span className="block text-sm text-slate-500">Quantités en dépôt et dans les véhicules (module stock à venir).</span>
+              <span className="block text-sm text-slate-500">Entrées à la réception des commandes, sorties sur les chantiers, alerte de réapprovisionnement.</span>
             </span>
           </label>
+          <Field label="Seuil d'alerte de stock" name="minStock" error={e.minStock} hint="En dessous de cette quantité, l'article est signalé à recommander. Vide : pas d'alerte.">
+            <TextInput name="minStock" inputMode="decimal" defaultValue={val("minStock")} error={e.minStock} className="input max-w-40" />
+          </Field>
         </section>
       )}
 

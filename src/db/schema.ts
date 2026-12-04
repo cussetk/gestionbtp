@@ -472,6 +472,8 @@ export const catalogItems = pgTable(
     supplierRef: text("supplier_ref"),
     trackStock: boolean("track_stock").notNull().default(false),
     trackSerial: boolean("track_serial").notNull().default(false),
+    /** Seuil d'alerte de stock (×1000) : en dessous, l'article est signalé à recommander. */
+    minStockX1000: integer("min_stock_x1000"),
     notes: text("notes"),
     searchText: text("search_text").notNull().default(""),
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
@@ -627,6 +629,8 @@ export const documents = pgTable(
     /** Lien de consultation / signature envoyé au client (empreinte du jeton). */
     shareTokenHash: text("share_token_hash"),
     shareExpiresAt: timestamp("share_expires_at", { withTimezone: true }),
+    /** Matériel sorti du stock pour ce chantier (évite une double sortie). */
+    stockIssuedAt: timestamp("stock_issued_at", { withTimezone: true }),
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
     ...syncColumns,
   },
@@ -737,3 +741,203 @@ export const documentSignatures = pgTable(
 export type DocumentRow = typeof documents.$inferSelect;
 export type DocumentLineRow = typeof documentLines.$inferSelect;
 export type DocumentPayment = typeof documentPayments.$inferSelect;
+
+// ─── Lot E : achats et stock ───────────────────────────────────────────────
+
+export const poStatus = pgEnum("po_status", ["brouillon", "envoye", "recu_partiel", "recu", "annule"]);
+
+/** Bon de commande fournisseur. Numéroté (série « commande ») quand il est envoyé. */
+export const purchaseOrders = pgTable(
+  "purchase_orders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    supplierId: uuid("supplier_id").notNull(),
+    status: poStatus("status").notNull().default("brouillon"),
+    number: text("number"),
+    orderDate: date("order_date", { mode: "string" }),
+    expectedDate: date("expected_date", { mode: "string" }),
+    /** Devis à l'origine de la commande (commande « en un clic »). */
+    sourceDocumentId: uuid("source_document_id"),
+    deliveryAddress: text("delivery_address"),
+    notes: text("notes"),
+    internalNotes: text("internal_notes"),
+    totalHtCents: integer("total_ht_cents").notNull().default(0),
+    shareTokenHash: text("share_token_hash"),
+    shareExpiresAt: timestamp("share_expires_at", { withTimezone: true }),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    ...syncColumns,
+  },
+  (t) => [
+    unique("purchase_orders_org_id_uq").on(t.orgId, t.id),
+    uniqueIndex("purchase_orders_number_uq").on(t.orgId, t.number),
+    uniqueIndex("purchase_orders_share_uq").on(t.shareTokenHash),
+    foreignKey({ name: "purchase_orders_supplier_fk", columns: [t.orgId, t.supplierId], foreignColumns: [suppliers.orgId, suppliers.id] }),
+    foreignKey({ name: "purchase_orders_document_fk", columns: [t.orgId, t.sourceDocumentId], foreignColumns: [documents.orgId, documents.id] }),
+    index("purchase_orders_org_idx").on(t.orgId, t.createdAt),
+    index("purchase_orders_source_idx").on(t.orgId, t.sourceDocumentId),
+  ],
+);
+
+export const purchaseOrderLines = pgTable(
+  "purchase_order_lines",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    orderId: uuid("order_id").notNull(),
+    position: integer("position").notNull(),
+    itemId: uuid("item_id"),
+    designation: text("designation").notNull(),
+    supplierRef: text("supplier_ref"),
+    quantityX1000: integer("quantity_x1000").notNull(),
+    receivedX1000: integer("received_x1000").notNull().default(0),
+    unit: text("unit").notNull().default("u"),
+    unitCostCents: integer("unit_cost_cents").notNull().default(0),
+    totalHtCents: integer("total_ht_cents").notNull().default(0),
+    ...syncColumns,
+  },
+  (t) => [
+    foreignKey({ name: "purchase_order_lines_order_fk", columns: [t.orgId, t.orderId], foreignColumns: [purchaseOrders.orgId, purchaseOrders.id] }).onDelete("cascade"),
+    foreignKey({ name: "purchase_order_lines_item_fk", columns: [t.orgId, t.itemId], foreignColumns: [catalogItems.orgId, catalogItems.id] }),
+    index("purchase_order_lines_order_idx").on(t.orgId, t.orderId, t.position),
+    check("purchase_order_lines_qty_ck", sql`${t.quantityX1000} > 0 and ${t.receivedX1000} >= 0`),
+  ],
+);
+
+export const purchaseCategory = pgEnum("purchase_category", ["materiel", "sous_traitance", "outillage", "vehicule", "frais_generaux", "autre"]);
+
+/** Facture reçue d'un fournisseur (pré-comptabilité, rentabilité des chantiers). */
+export const purchaseInvoices = pgTable(
+  "purchase_invoices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    supplierId: uuid("supplier_id").notNull(),
+    /** N° de la facture chez le fournisseur. */
+    supplierNumber: text("supplier_number").notNull(),
+    invoiceDate: date("invoice_date", { mode: "string" }).notNull(),
+    dueDate: date("due_date", { mode: "string" }),
+    totalHtCents: integer("total_ht_cents").notNull(),
+    totalTaxCents: integer("total_tax_cents").notNull().default(0),
+    totalTtcCents: integer("total_ttc_cents").notNull(),
+    category: purchaseCategory("category").notNull().default("materiel"),
+    purchaseOrderId: uuid("purchase_order_id"),
+    /** Chantier concerné (devis ou facture client) : coût réel du chantier. */
+    documentId: uuid("document_id"),
+    paidOn: date("paid_on", { mode: "string" }),
+    paymentMethod: paymentMethod("payment_method"),
+    notes: text("notes"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    ...syncColumns,
+  },
+  (t) => [
+    unique("purchase_invoices_org_id_uq").on(t.orgId, t.id),
+    uniqueIndex("purchase_invoices_number_uq").on(t.orgId, t.supplierId, t.supplierNumber).where(sql`deleted_at is null`),
+    foreignKey({ name: "purchase_invoices_supplier_fk", columns: [t.orgId, t.supplierId], foreignColumns: [suppliers.orgId, suppliers.id] }),
+    foreignKey({ name: "purchase_invoices_order_fk", columns: [t.orgId, t.purchaseOrderId], foreignColumns: [purchaseOrders.orgId, purchaseOrders.id] }),
+    foreignKey({ name: "purchase_invoices_document_fk", columns: [t.orgId, t.documentId], foreignColumns: [documents.orgId, documents.id] }),
+    index("purchase_invoices_org_idx").on(t.orgId, t.invoiceDate),
+    index("purchase_invoices_document_idx").on(t.orgId, t.documentId),
+    check("purchase_invoices_amounts_ck", sql`${t.totalTtcCents} = ${t.totalHtCents} + ${t.totalTaxCents}`),
+  ],
+);
+
+/** Pièce jointe d'une facture d'achat (PDF ou photo). */
+export const purchaseInvoiceFiles = pgTable(
+  "purchase_invoice_files",
+  {
+    invoiceId: uuid("invoice_id").primaryKey(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    fileName: text("file_name").notNull(),
+    mime: text("mime").notNull(),
+    data: bytea("data").notNull(),
+    ...syncColumns,
+  },
+  (t) => [
+    foreignKey({ name: "purchase_invoice_files_invoice_fk", columns: [t.orgId, t.invoiceId], foreignColumns: [purchaseInvoices.orgId, purchaseInvoices.id] }).onDelete("cascade"),
+  ],
+);
+
+export const stockMoveKind = pgEnum("stock_move_kind", ["reception", "sortie", "ajustement", "inventaire"]);
+
+/** Mouvements de stock : le stock d'un article est la somme de ses mouvements. */
+export const stockMovements = pgTable(
+  "stock_movements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    itemId: uuid("item_id").notNull(),
+    /** Signé : positif à l'entrée, négatif à la sortie (×1000). */
+    quantityX1000: integer("quantity_x1000").notNull(),
+    kind: stockMoveKind("kind").notNull(),
+    unitCostCents: integer("unit_cost_cents"),
+    purchaseOrderId: uuid("purchase_order_id"),
+    documentId: uuid("document_id"),
+    serialId: uuid("serial_id"),
+    note: text("note"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    ...syncColumns,
+  },
+  (t) => [
+    foreignKey({ name: "stock_movements_item_fk", columns: [t.orgId, t.itemId], foreignColumns: [catalogItems.orgId, catalogItems.id] }),
+    foreignKey({ name: "stock_movements_order_fk", columns: [t.orgId, t.purchaseOrderId], foreignColumns: [purchaseOrders.orgId, purchaseOrders.id] }),
+    foreignKey({ name: "stock_movements_document_fk", columns: [t.orgId, t.documentId], foreignColumns: [documents.orgId, documents.id] }),
+    index("stock_movements_item_idx").on(t.orgId, t.itemId, t.createdAt),
+    check("stock_movements_qty_ck", sql`${t.quantityX1000} <> 0`),
+  ],
+);
+
+export const serialStatus = pgEnum("serial_status", ["en_stock", "installe", "hors_service"]);
+
+/** Numéros de série suivis de la réception jusqu'au client (puis au parc d'équipements, lot F). */
+export const serialNumbers = pgTable(
+  "serial_numbers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    itemId: uuid("item_id").notNull(),
+    /** Toujours en majuscules, sans espaces autour. */
+    serial: text("serial").notNull(),
+    status: serialStatus("status").notNull().default("en_stock"),
+    supplierId: uuid("supplier_id"),
+    purchaseOrderId: uuid("purchase_order_id"),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+    documentId: uuid("document_id"),
+    clientId: uuid("client_id"),
+    siteId: uuid("site_id"),
+    installedAt: timestamp("installed_at", { withTimezone: true }),
+    notes: text("notes"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    ...syncColumns,
+  },
+  (t) => [
+    unique("serial_numbers_org_id_uq").on(t.orgId, t.id),
+    uniqueIndex("serial_numbers_item_serial_uq").on(t.orgId, t.itemId, t.serial),
+    foreignKey({ name: "serial_numbers_item_fk", columns: [t.orgId, t.itemId], foreignColumns: [catalogItems.orgId, catalogItems.id] }),
+    foreignKey({ name: "serial_numbers_supplier_fk", columns: [t.orgId, t.supplierId], foreignColumns: [suppliers.orgId, suppliers.id] }),
+    foreignKey({ name: "serial_numbers_order_fk", columns: [t.orgId, t.purchaseOrderId], foreignColumns: [purchaseOrders.orgId, purchaseOrders.id] }),
+    foreignKey({ name: "serial_numbers_document_fk", columns: [t.orgId, t.documentId], foreignColumns: [documents.orgId, documents.id] }),
+    foreignKey({ name: "serial_numbers_client_fk", columns: [t.orgId, t.clientId], foreignColumns: [clients.orgId, clients.id] }),
+    foreignKey({ name: "serial_numbers_site_fk", columns: [t.orgId, t.siteId], foreignColumns: [sites.orgId, sites.id] }),
+    index("serial_numbers_serial_idx").on(t.orgId, t.serial),
+  ],
+);
+
+export type PurchaseOrder = typeof purchaseOrders.$inferSelect;
+export type PurchaseOrderLine = typeof purchaseOrderLines.$inferSelect;
+export type PurchaseInvoice = typeof purchaseInvoices.$inferSelect;
+export type StockMovement = typeof stockMovements.$inferSelect;
+export type SerialNumber = typeof serialNumbers.$inferSelect;

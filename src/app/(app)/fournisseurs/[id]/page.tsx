@@ -5,6 +5,10 @@ import { can } from "@/lib/permissions";
 import { loadOr404 } from "@/lib/page-helpers";
 import { formatPhone, whatsappLink } from "@/lib/text";
 import { getSupplier } from "@/server/suppliers";
+import { listOrders, listPurchaseInvoices } from "@/server/purchases";
+import { euros } from "@/lib/catalog";
+import { formatIsoDate } from "@/lib/dates";
+import { OrderStatusBadge } from "@/components/purchases/order-status";
 import { ActionRow, ButtonLink, Card, Icon, PageHeader, SectionTitle } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { ImportList } from "@/components/catalog-ui";
@@ -20,7 +24,11 @@ export async function generateMetadata({ params }: PageProps<"/fournisseurs/[id]
 export default async function SupplierPage({ params }: PageProps<"/fournisseurs/[id]">) {
   const session = await requirePermission("achats.gerer");
   const { id } = await params;
-  const { supplier: s, itemCount, imports } = await loadOr404(id, () => getSupplier(toCtx(session), id));
+  const ctx = toCtx(session);
+  const { supplier: s, itemCount, imports } = await loadOr404(id, () => getSupplier(ctx, id));
+  const [orders, invoices] = await Promise.all([listOrders(ctx, { supplierId: s.id }), listPurchaseInvoices(ctx, { supplierId: s.id })]);
+  const unpaid = invoices.filter((p) => !p.paidOn);
+  const unpaidTtc = unpaid.reduce((sum, p) => sum + p.totalTtcCents, 0);
   const canImport = can(session, "catalogue.modifier") && can(session, "prix.achat");
   const address = [s.addressLine1, s.addressLine2, [s.postalCode, s.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   const wa = whatsappLink(s.phone);
@@ -115,6 +123,81 @@ export default async function SupplierPage({ params }: PageProps<"/fournisseurs/
         </div>
 
         <div className="lg:-mt-6">
+          <SectionTitle
+            action={
+              <Link href={`/commandes/nouvelle?fournisseur=${s.id}`} className="flex min-h-11 items-center gap-1 px-2 text-sm font-bold text-brand-700">
+                <Icon name="plus" className="size-4" /> Commande
+              </Link>
+            }
+          >
+            Commandes
+          </SectionTitle>
+          {orders.length === 0 ? (
+            <Card>
+              <p className="text-sm text-slate-500">Aucune commande pour l&apos;instant.</p>
+            </Card>
+          ) : (
+            <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+              {orders.slice(0, 8).map((o) => (
+                <li key={o.id}>
+                  <Link href={`/commandes/${o.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2 hover:bg-slate-50">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">
+                        {o.number ?? "Brouillon"}
+                        {o.orderDate ? `, ${formatIsoDate(o.orderDate, "medium")}` : ""}
+                      </span>
+                      <OrderStatusBadge status={o.status} className="mt-0.5" />
+                    </span>
+                    <span className="font-bold tabular-nums">{euros(o.totalHtCents)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <SectionTitle
+            action={
+              <Link href={`/factures-achat/nouvelle?fournisseur=${s.id}`} className="flex min-h-11 items-center gap-1 px-2 text-sm font-bold text-brand-700">
+                <Icon name="plus" className="size-4" /> Facture
+              </Link>
+            }
+          >
+            Factures d&apos;achat
+          </SectionTitle>
+          {invoices.length === 0 ? (
+            <Card>
+              <p className="text-sm text-slate-500">Aucune facture saisie.</p>
+            </Card>
+          ) : (
+            <>
+              {unpaid.length > 0 && (
+                <p className="mb-2 rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-900 ring-1 ring-amber-200">
+                  {unpaid.length} facture{unpaid.length > 1 ? "s" : ""} à payer : <span className="font-bold tabular-nums">{euros(unpaidTtc)} TTC</span>
+                </p>
+              )}
+              <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+                {invoices.slice(0, 8).map((p) => (
+                  <li key={p.id}>
+                    <Link href={`/factures-achat/${p.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2 hover:bg-slate-50">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{p.supplierNumber ? `N° ${p.supplierNumber}` : "Sans numéro"}</span>
+                        <span className="block text-xs text-slate-500">
+                          {formatIsoDate(p.invoiceDate, "medium")}, {p.paidOn ? `payée le ${formatIsoDate(p.paidOn, "medium")}` : "à payer"}
+                        </span>
+                      </span>
+                      <span className="font-bold tabular-nums">{euros(p.totalTtcCents)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              {invoices.length > 8 && (
+                <Link href={`/factures-achat?fournisseur=${s.id}`} className="mt-2 inline-block text-sm font-bold text-brand-700">
+                  Toutes ses factures ({invoices.length})
+                </Link>
+              )}
+            </>
+          )}
+
           <SectionTitle>Catalogue</SectionTitle>
           <Card>
             <p className="text-[15px]">

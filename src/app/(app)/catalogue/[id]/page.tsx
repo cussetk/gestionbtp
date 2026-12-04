@@ -7,6 +7,10 @@ import { formatDateTime } from "@/lib/dates";
 import { euros, formatCoef, formatPercent, kindLabel, margin, unitShort, UNITS } from "@/lib/catalog";
 import { formatRate } from "@/lib/tax";
 import { getItem, itemFormOptions } from "@/server/catalog";
+import { itemSales, itemStock } from "@/server/stock";
+import { formatQuantity } from "@/lib/documents";
+import { StockAdjustButton } from "@/components/stock/stock-forms";
+import { MovementTable } from "@/components/stock/movement-table";
 import { ButtonLink, Card, Icon, PageHeader, SectionTitle, cx } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { archiveItemAction } from "../actions";
@@ -31,6 +35,14 @@ export default async function ItemPage({ params }: PageProps<"/catalogue/[id]">)
   const ttc = rate ? Math.round(i.salePriceCents * (1 + rate.rateBp / 10000)) : null;
   const m = margin(i.purchasePriceCents, i.salePriceCents);
   const unit = UNITS.find((u) => u.key === i.unit)?.label ?? i.unit;
+  const tracked = i.kind === "produit" && (i.trackStock || i.trackSerial);
+  const [stock, sales] = await Promise.all([
+    tracked && can(session, "stock.gerer") ? itemStock(ctx, i.id) : Promise.resolve(null),
+    can(session, "factures.voir") ? itemSales(ctx, i.id) : Promise.resolve(null),
+  ]);
+  const inStockSerials = stock?.serials.filter((s) => s.status === "en_stock") ?? [];
+  const installed = stock?.serials.filter((s) => s.status === "installe").length ?? 0;
+  const low = stock !== null && (stock.quantityX1000 < 0 || (i.minStockX1000 != null && stock.quantityX1000 <= i.minStockX1000));
 
   return (
     <>
@@ -156,7 +168,80 @@ export default async function ItemPage({ params }: PageProps<"/catalogue/[id]">)
           )}
         </div>
 
-        <div className="lg:-mt-6">
+        <div className="space-y-6 lg:-mt-6">
+          {stock && (
+            <section>
+              <SectionTitle
+                action={
+                  <StockAdjustButton
+                    item={{ id: i.id, name: i.name, unit: i.unit, trackSerial: i.trackSerial, quantityX1000: stock.quantityX1000 }}
+                    label={i.trackSerial ? "Ajouter des appareils" : "Ajuster"}
+                  />
+                }
+              >
+                Stock
+              </SectionTitle>
+              <div className={cx("rounded-2xl p-4 ring-1", low ? "bg-amber-50 ring-amber-200" : "bg-white ring-slate-200")}>
+                <p className={cx("text-3xl font-bold tabular-nums", low && "text-amber-900")}>
+                  {formatQuantity(stock.quantityX1000)} <span className="text-base font-medium text-slate-500">{unitShort(i.unit)} au dépôt</span>
+                </p>
+                <p className="text-sm text-slate-600">
+                  {i.minStockX1000 != null ? `Seuil d'alerte : ${formatQuantity(i.minStockX1000)}` : "Pas de seuil d'alerte"}
+                  {i.trackSerial && `, ${installed} appareil${installed > 1 ? "s" : ""} posé${installed > 1 ? "s" : ""} chez des clients`}
+                </p>
+                {inStockSerials.length > 0 && (
+                  <ul className="mt-3 flex flex-wrap gap-2" aria-label="Numéros de série en stock">
+                    {inStockSerials.map((s) => (
+                      <li key={s.id} className="rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-sm">
+                        {s.serial}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {i.trackSerial && stock.serials.length > 0 && (
+                  <Link href="/stock?vue=series" className="mt-2 inline-block text-sm font-bold text-brand-700">
+                    Retrouver un appareil par n° de série
+                  </Link>
+                )}
+              </div>
+              {stock.movements.length > 0 && (
+                <div className="mt-3">
+                  <MovementTable rows={stock.movements} tz={session.orgTimezone} />
+                </div>
+              )}
+            </section>
+          )}
+
+          {sales && (
+            <section>
+              <SectionTitle>Ventes sur 12 mois</SectionTitle>
+              <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-slate-200 ring-1 ring-slate-200 sm:grid-cols-4">
+                <div className="bg-white px-3 py-3">
+                  <dt className="text-xs text-slate-500">Quantité vendue</dt>
+                  <dd className="text-lg font-bold tabular-nums">
+                    {formatQuantity(sales.totals.quantityX1000)} <span className="text-sm font-normal text-slate-500">{unitShort(i.unit)}</span>
+                  </dd>
+                </div>
+                <div className="bg-white px-3 py-3">
+                  <dt className="text-xs text-slate-500">Chiffre d&apos;affaires HT</dt>
+                  <dd className="text-lg font-bold tabular-nums">{euros(sales.totals.htCents)}</dd>
+                </div>
+                <div className="bg-white px-3 py-3">
+                  <dt className="text-xs text-slate-500">Marge</dt>
+                  <dd className="text-lg font-bold tabular-nums">{sales.totals.costCents !== null ? euros(sales.totals.htCents - sales.totals.costCents) : "—"}</dd>
+                </div>
+                <div className="bg-white px-3 py-3">
+                  <dt className="text-xs text-slate-500">Devis (acceptés)</dt>
+                  <dd className="text-lg font-bold tabular-nums">
+                    {sales.quotes.total} <span className="text-sm font-normal text-slate-500">({sales.quotes.accepted})</span>
+                  </dd>
+                </div>
+              </dl>
+              {sales.months.length > 0 && <SalesBars months={sales.months} />}
+            </section>
+          )}
+
+          <section>
           <SectionTitle>Historique des prix</SectionTitle>
           <ol className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
             {history.map((h, idx) => {
@@ -184,8 +269,34 @@ export default async function ItemPage({ params }: PageProps<"/catalogue/[id]">)
               );
             })}
           </ol>
+          </section>
         </div>
       </div>
     </>
+  );
+}
+
+const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+
+/** Petit histogramme mensuel du CA HT (CSS pur, lisible au téléphone). */
+function SalesBars({ months }: { months: { month: string; htCents: number; quantityX1000: number }[] }) {
+  const max = Math.max(...months.map((m) => m.htCents), 1);
+  return (
+    <ol className="mt-3 flex h-36 items-end gap-1.5 rounded-2xl bg-white p-3 ring-1 ring-slate-200" aria-label="Chiffre d'affaires HT par mois">
+      {months.map((m) => {
+        const label = `${MONTHS[Number(m.month.slice(5, 7)) - 1]} ${m.month.slice(2, 4)}`;
+        return (
+          <li key={m.month} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" title={`${label} : ${euros(m.htCents)} HT`}>
+            <span className="sr-only">
+              {label} : {euros(m.htCents)} HT, {formatQuantity(m.quantityX1000)} vendus
+            </span>
+            <span className={cx("w-full max-w-8 rounded-t", m.htCents < 0 ? "bg-red-300" : "bg-brand-500")} style={{ height: `${Math.max(4, (Math.abs(m.htCents) / max) * 100)}%` }} aria-hidden />
+            <span className="truncate text-[10px] text-slate-500" aria-hidden>
+              {label}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

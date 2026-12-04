@@ -420,20 +420,34 @@ export const itemInput = z
     supplierRef: optionalText(80),
     trackStock: checkbox,
     trackSerial: checkbox,
+    minStock: z
+      .string()
+      .trim()
+      .nullish()
+      .transform((v, ctx) => {
+        if (!v) return null;
+        const n = Number(v.replace(",", "."));
+        if (!Number.isFinite(n) || n < 0 || n > 1_000_000) {
+          ctx.addIssue({ code: "custom", message: "Quantité invalide" });
+          return z.NEVER;
+        }
+        return Math.round(n * 1000);
+      }),
     notes: optionalText(2000),
   })
-  .transform(({ purchasePrice, coef, salePrice, ...rest }, ctx) => {
+  .transform(({ purchasePrice, coef, salePrice, minStock, ...rest }, ctx) => {
+    const minStockX1000 = minStock;
     if (rest.pricingMode === "coef") {
       if (purchasePrice === null) ctx.addIssue({ code: "custom", path: ["purchasePrice"], message: "Prix d'achat obligatoire pour calculer le prix de vente" });
       if (coef === null) ctx.addIssue({ code: "custom", path: ["coef"], message: "Coefficient obligatoire (ex. 1,4)" });
       if (purchasePrice === null || coef === null) return z.NEVER;
-      return { ...rest, purchasePriceCents: purchasePrice, coefX1000: coef, salePriceCents: salePriceFromCoef(purchasePrice, coef) };
+      return { ...rest, minStockX1000, purchasePriceCents: purchasePrice, coefX1000: coef, salePriceCents: salePriceFromCoef(purchasePrice, coef) };
     }
     if (salePrice === null) {
       ctx.addIssue({ code: "custom", path: ["salePrice"], message: "Prix de vente obligatoire" });
       return z.NEVER;
     }
-    return { ...rest, purchasePriceCents: purchasePrice, coefX1000: null, salePriceCents: salePrice };
+    return { ...rest, minStockX1000, purchasePriceCents: purchasePrice, coefX1000: null, salePriceCents: salePrice };
   });
 export type ItemInput = z.output<typeof itemInput>;
 
@@ -544,6 +558,106 @@ export const signatureInput = z.object({
   accepted: z.literal(true, { error: "Cochez « Bon pour accord »" }),
 });
 export type SignatureInput = z.output<typeof signatureInput>;
+
+// ─── Lot E : achats et stock ─────────────────────────────────────────────
+
+export const purchaseOrderDraftInput = z.object({
+  id: uuidField,
+  supplierId: z.uuid({ error: "Choisissez le fournisseur" }),
+  expectedDate: isoDate,
+  deliveryAddress: z.string().trim().max(500).nullable().default(null).transform((v) => (v ? v : null)),
+  notes: z.string().trim().max(2000).nullable().default(null).transform((v) => (v ? v : null)),
+  internalNotes: z.string().trim().max(2000).nullable().default(null).transform((v) => (v ? v : null)),
+  lines: z
+    .array(
+      z.object({
+        itemId: z.uuid().nullable().default(null),
+        designation: z.string().trim().min(1, { error: "Désignation obligatoire" }).max(300),
+        supplierRef: z.string().trim().max(80).nullable().default(null).transform((v) => (v ? v : null)),
+        quantityX1000: z.number().int().min(1, { error: "Quantité invalide" }).max(1_000_000_000),
+        unit: z.enum(UNIT_KEYS),
+        unitCostCents: z.number().int().min(0).max(1_000_000_000),
+      }),
+    )
+    .max(300),
+});
+export type PurchaseOrderDraftInput = z.output<typeof purchaseOrderDraftInput>;
+
+export const receiptInput = z.object({
+  orderId: uuidField,
+  lines: z
+    .array(
+      z.object({
+        lineId: uuidField,
+        quantityX1000: z.number().int().min(0).max(1_000_000_000),
+        serials: z.array(z.string().trim().min(1).max(80)).max(500).default([]),
+      }),
+    )
+    .max(300),
+});
+export type ReceiptInput = z.output<typeof receiptInput>;
+
+export const PURCHASE_CATEGORIES = {
+  materiel: "Matériel et fournitures",
+  sous_traitance: "Sous-traitance",
+  outillage: "Outillage",
+  vehicule: "Véhicule et carburant",
+  frais_generaux: "Frais généraux",
+  autre: "Autre",
+} as const;
+
+export const purchaseInvoiceInput = z
+  .object({
+    id: uuidField.optional().or(z.literal("").transform(() => undefined)),
+    supplierId: z.uuid({ error: "Choisissez le fournisseur" }),
+    supplierNumber: requiredText("N° de facture", 60),
+    invoiceDate: z.string({ error: "Date obligatoire" }).regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Date obligatoire" }),
+    dueDate: isoDate,
+    totalHt: euroField("Montant HT").refine((v) => v !== null, { error: "Montant HT obligatoire" }),
+    totalTax: euroField("TVA"),
+    category: z.enum(Object.keys(PURCHASE_CATEGORIES) as [keyof typeof PURCHASE_CATEGORIES, ...(keyof typeof PURCHASE_CATEGORIES)[]]),
+    purchaseOrderId: optionalUuid,
+    documentId: optionalUuid,
+    notes: optionalText(2000),
+  })
+  .transform(({ totalHt, totalTax, ...rest }) => {
+    const ht = totalHt ?? 0;
+    const tax = totalTax ?? 0;
+    return { ...rest, totalHtCents: ht, totalTaxCents: tax, totalTtcCents: ht + tax };
+  });
+export type PurchaseInvoiceInput = z.output<typeof purchaseInvoiceInput>;
+
+export const stockAdjustInput = z.object({
+  itemId: uuidField,
+  mode: z.enum(["ajout", "retrait", "inventaire"]),
+  quantity: z
+    .string({ error: "Quantité obligatoire" })
+    .trim()
+    .transform((v, ctx) => {
+      const n = Number(v.replace(/\s/g, "").replace(",", "."));
+      if (!Number.isFinite(n) || n < 0 || n > 1_000_000) {
+        ctx.addIssue({ code: "custom", message: "Quantité invalide" });
+        return z.NEVER;
+      }
+      return Math.round(n * 1000);
+    }),
+  note: optionalText(300),
+});
+export type StockAdjustInput = z.output<typeof stockAdjustInput>;
+
+export const stockIssueInput = z.object({
+  documentId: uuidField,
+  lines: z
+    .array(
+      z.object({
+        itemId: uuidField,
+        quantityX1000: z.number().int().min(0).max(1_000_000_000),
+        serialIds: z.array(uuidField).max(500).default([]),
+      }),
+    )
+    .max(300),
+});
+export type StockIssueInput = z.output<typeof stockIssueInput>;
 
 /** Transforme les erreurs zod en { champ: message } pour les formulaires. */
 export function fieldErrors(error: z.ZodError): Record<string, string> {

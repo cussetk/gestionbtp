@@ -8,7 +8,7 @@ const ITEMS: { href: string; label: string; icon: IconName; ready: boolean; matc
   { href: "/clients", label: "Clients", icon: "users", ready: true, match: ["/clients", "/sites"], permission: "clients.voir" },
   { href: "/devis", label: "Devis", icon: "doc", ready: true, match: ["/devis"], permission: "devis.voir" },
   { href: "/factures", label: "Factures", icon: "receipt", ready: true, match: ["/factures"], permission: "factures.voir" },
-  { href: "/plus", label: "Plus", icon: "menu", ready: true, match: ["/plus", "/equipe", "/reglages", "/catalogue", "/fournisseurs"] },
+  { href: "/plus", label: "Plus", icon: "menu", ready: true, match: ["/plus", "/equipe", "/reglages", "/catalogue", "/fournisseurs", "/commandes", "/factures-achat", "/stock"] },
 ];
 
 export function BottomNav({ permissions }: { permissions: readonly string[] }) {
@@ -16,12 +16,13 @@ export function BottomNav({ permissions }: { permissions: readonly string[] }) {
   const items = ITEMS.filter((i) => !i.permission || permissions.includes(i.permission));
   return (
     <nav
+      aria-label="Navigation principale"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur lg:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <ul className="mx-auto grid max-w-2xl" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
         {items.map((item) => {
-          const active = (item.match ?? [item.href]).some((m) => pathname.startsWith(m));
+          const active = (item.match ?? [item.href]).some((m) => pathname === m || pathname.startsWith(`${m}/`));
           const content = (
             <>
               <Icon name={item.icon} className="size-6" />
@@ -34,6 +35,7 @@ export function BottomNav({ permissions }: { permissions: readonly string[] }) {
               {item.ready ? (
                 <Link
                   href={item.href}
+                  aria-current={active ? "page" : undefined}
                   className={cx("flex h-16 flex-col items-center justify-center gap-0.5", active ? "text-brand-700" : "text-slate-500")}
                 >
                   {content}
