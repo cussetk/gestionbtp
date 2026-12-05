@@ -8,7 +8,7 @@
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { and, asc, eq, gt, lt } from "drizzle-orm";
-import { getDb } from "@/db";
+import { getDb, perfLog } from "@/db";
 import { memberships, organizations, sessions, users } from "@/db/schema";
 import type { SignUpInput } from "@/lib/validation";
 import { effectivePermissions, type Permission } from "@/lib/permissions";
@@ -157,6 +157,7 @@ export async function signIn(email: string, password: string) {
 /** Retrouve la session d'un jeton ; la prolonge si elle est utilisée (session glissante). */
 export async function getSessionContext(token: string | undefined): Promise<SessionContext | null> {
   if (!token) return null;
+  const t0 = performance.now();
   const db = await getDb();
   const tokenHash = hashToken(token);
   const now = new Date();
@@ -187,6 +188,7 @@ export async function getSessionContext(token: string | undefined): Promise<Sess
     )
     .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, now)));
 
+  perfLog(`session : ${Math.round(performance.now() - t0)} ms`);
   if (!row) return null;
 
   // Prolonge si la moitié de la durée est écoulée (évite une écriture à chaque page).

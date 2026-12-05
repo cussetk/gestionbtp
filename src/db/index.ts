@@ -29,6 +29,9 @@ async function createDb(): Promise<Db> {
     const { Pool } = await import("@neondatabase/serverless");
     const { drizzle } = await import("drizzle-orm/neon-serverless");
     const pool = new Pool({ connectionString: url });
+    const born = performance.now();
+    pool.on("connect", () => perfLog(`connexion ouverte (instance âgée de ${Math.round(performance.now() - born)} ms)`));
+    pool.on("error", (err: Error) => perfLog(`erreur de connexion : ${err.message}`));
     return drizzle({ client: pool, schema }) as unknown as Db;
   }
 
@@ -55,10 +58,27 @@ export function getDb(): Promise<Db> {
   return globalForDb.__dbPromise;
 }
 
+/** Mesures (journal Vercel) : temps d'attente d'une connexion et durée de chaque transaction. */
+const PERF = process.env.VERCEL === "1" || process.env.DB_PERF === "1";
+export function perfLog(message: string) {
+  if (PERF) console.log(`[db] ${message}`);
+}
+
 /** Exécute `fn` dans une transaction isolée sur l'entreprise `orgId`. */
 export async function withTenant<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  const t0 = performance.now();
   const db = await getDb();
+  let t1 = 0;
+  try {
+    return await runTenant(db, orgId, fn, () => (t1 = performance.now()));
+  } finally {
+    perfLog(`transaction : attente ${Math.round((t1 || performance.now()) - t0)} ms, total ${Math.round(performance.now() - t0)} ms`);
+  }
+}
+
+async function runTenant<T>(db: Db, orgId: string, fn: (tx: Tx) => Promise<T>, started: () => void): Promise<T> {
   return db.transaction(async (tx) => {
+    started();
     // Une seule requête (au lieu de deux) : équivaut à SET LOCAL app.org_id + SET LOCAL ROLE.
     await tx.execute(sql`select set_config('app.org_id', ${orgId}, true), set_config('role', 'app_tenant', true)`);
     return fn(tx as Tx);
