@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { inviteAction, type InviteState } from "@/app/(app)/equipe/actions";
 import { Field, FormError, TextInput, buttonStyles } from "./ui";
 import { SubmitButton } from "./submit-button";

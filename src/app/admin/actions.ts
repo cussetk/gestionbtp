@@ -2,8 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { requirePlatformAdmin } from "@/lib/session";
-import { adminNoteInput, adminPlanInput, adminStatusInput, fieldErrors, formToObject } from "@/lib/validation";
+import { adminNoteInput, adminPlanInput, adminStatusInput, demoResetInput, demoSpaceInput, fieldErrors, formToObject } from "@/lib/validation";
 import { addAdminNote, setOrganizationPlan, setOrganizationStatus } from "@/server/admin";
+import { createDemoSpace, resetDemoSpace } from "@/server/demo";
+import { AuthError } from "@/server/auth";
 
 export type AdminFormState = { errors?: Record<string, string>; ok?: string; status?: "en_attente" | "active" | "suspendue" };
 
@@ -42,4 +44,33 @@ export async function addNoteAction(_prev: AdminFormState, form: FormData): Prom
   await addAdminNote(ctx, parsed.data.orgId, parsed.data.note);
   revalidatePath(`/admin/${parsed.data.orgId}`);
   return { ok: "Note ajoutée" };
+}
+
+export type DemoFormState = { errors?: Record<string, string>; ok?: string; at?: number; values?: { fullName?: string; email?: string } };
+
+export async function createDemoAction(_prev: DemoFormState, form: FormData): Promise<DemoFormState> {
+  const ctx = await adminCtx();
+  const raw = formToObject(form);
+  const values = { fullName: String(raw.fullName ?? ""), email: String(raw.email ?? "") };
+  const parsed = demoSpaceInput.safeParse(raw);
+  if (!parsed.success) return { errors: fieldErrors(parsed.error), values };
+  try {
+    await createDemoSpace(ctx, parsed.data);
+  } catch (err) {
+    if (err instanceof AuthError) return { errors: { [err.field ?? "_form"]: err.message }, values };
+    throw err;
+  }
+  revalidatePath("/admin");
+  revalidatePath("/admin/demo");
+  return { ok: "Espace de démo créé et rempli.", at: Date.now() };
+}
+
+export async function resetDemoAction(_prev: DemoFormState, form: FormData): Promise<DemoFormState> {
+  const ctx = await adminCtx();
+  const parsed = demoResetInput.safeParse(formToObject(form));
+  if (!parsed.success) return { errors: { _form: "Espace introuvable" } };
+  await resetDemoSpace(ctx, parsed.data.orgId);
+  revalidatePath("/admin");
+  revalidatePath("/admin/demo");
+  return { ok: "Données remises à zéro : un jeu neuf, daté d'aujourd'hui.", at: Date.now() };
 }

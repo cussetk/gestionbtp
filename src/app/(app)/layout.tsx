@@ -10,6 +10,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     fullName: session.fullName,
     roleLabel: session.role === "proprietaire" ? "Propriétaire" : (session.title ?? "Membre"),
     orgName: session.orgName,
+    isDemo: session.isDemo,
     isPlatformAdmin: session.isPlatformAdmin,
     canCreateClient: can(session, "clients.modifier"),
     canManageTeam: can(session, "equipe.gerer"),

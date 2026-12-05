@@ -32,6 +32,7 @@ import { NotFoundError, type Ctx } from "./clients";
 import { allocateNumber, loadBundle } from "./settings";
 import { insertSerials, stockLevels, StockError, uniqueSerials } from "./stock";
 import { renderDocumentPdf, type DocData } from "./pdf/document";
+import { stampIfDemo } from "./pdf/demo-stamp";
 
 export class PurchaseError extends Error {}
 
@@ -484,7 +485,7 @@ async function renderOrderPdf(orgId: string, id: string): Promise<{ pdf: Buffer;
     };
     return { doc, number: order.number };
   });
-  return { pdf: await renderDocumentPdf(data.doc), filename: `${data.number ?? "commande-brouillon"}.pdf` };
+  return { pdf: await stampIfDemo(orgId, await renderDocumentPdf(data.doc)), filename: `${data.number ?? "commande-brouillon"}.pdf` };
 }
 
 export async function orderPdf(ctx: Ctx, id: string) {

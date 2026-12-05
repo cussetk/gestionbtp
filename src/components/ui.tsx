@@ -1,5 +1,5 @@
 /** Briques d'interface (composants serveur ou client, sans état). */
-import Link from "next/link";
+import Link from "@/components/link";
 import type { ComponentProps, ReactNode } from "react";
 
 export function cx(...classes: (string | false | null | undefined)[]) {

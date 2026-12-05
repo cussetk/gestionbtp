@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useState, useTransition } from "react";
 import { prepareMessageAction, recordActionAction, updateOpportunitySettingsAction, type SettingsState } from "@/app/(app)/relances/actions";

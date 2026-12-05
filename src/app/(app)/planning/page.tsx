@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireActiveSession, toCtx } from "@/lib/session";
 import { can, ForbiddenError } from "@/lib/permissions";
 import { addDays, formatDayLong, formatDayShort, formatTime, localDate, weekStart, zonedToUtc } from "@/lib/dates";

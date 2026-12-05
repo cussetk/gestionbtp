@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { finalizeAction, saveDraftAction, searchCatalogAction, searchClientsAction } from "@/app/(app)/documents/actions";

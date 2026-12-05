@@ -3,7 +3,7 @@
 import { useActionState, useRef, useState } from "react";
 import { savePurchaseInvoiceAction, type InvoiceFormState } from "@/app/(app)/factures-achat/actions";
 import { euros, parseEuros } from "@/lib/catalog";
-import { PURCHASE_CATEGORIES } from "@/lib/validation";
+import { PURCHASE_CATEGORIES } from "@/lib/constants";
 import { Field, FormError, Icon, TextArea, TextInput, buttonStyles, cx } from "../ui";
 import { SubmitButton } from "../submit-button";
 import { resizeImage } from "../import/files";

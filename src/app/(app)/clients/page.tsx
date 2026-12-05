@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Form from "next/form";
-import Link from "next/link";
+import Link from "@/components/link";
 import { requirePermission, toCtx } from "@/lib/session";
 import { can } from "@/lib/permissions";
 import { countClients, listClients } from "@/server/clients";

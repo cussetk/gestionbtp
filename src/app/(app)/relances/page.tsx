@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { requirePermission, toCtx } from "@/lib/session";
 import { OPPORTUNITY_KINDS } from "@/lib/opportunities";
 import { getOpportunitySettings, listOpportunities } from "@/server/opportunities";

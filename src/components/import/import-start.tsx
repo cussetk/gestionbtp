@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/link";
 import { useActionState, useMemo, useRef, useState, useTransition } from "react";
 import { createImportFromAiAction, createImportFromFileAction, type AiState } from "@/app/(app)/catalogue/actions";
 import { euros, unitShort } from "@/lib/catalog";

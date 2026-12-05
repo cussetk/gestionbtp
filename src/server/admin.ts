@@ -5,7 +5,7 @@
  * volumes (nombre de clients…), jamais le contenu métier (fiches clients, devis…).
  * Chaque action est inscrite au journal.
  */
-import { and, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, ilike, ne, or, sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
 import { adminEvents, memberships, organizations, users } from "@/db/schema";
 import { escapeLike } from "@/lib/text";
@@ -168,12 +168,14 @@ export async function setOrganizationStatus(ctx: AdminCtx, orgId: string, status
 
 export async function setOrganizationPlan(ctx: AdminCtx, orgId: string, plan: string) {
   assertAdmin(ctx);
+  // La formule « demo » (données effaçables, documents marqués) ne s'attribue ni ne se retire ici.
+  if (plan === "demo") throw new AdminForbiddenError();
   const db = await getDb();
   await db.transaction(async (tx) => {
     const updated = await tx
       .update(organizations)
       .set({ plan })
-      .where(eq(organizations.id, orgId))
+      .where(and(eq(organizations.id, orgId), ne(organizations.plan, "demo")))
       .returning({ id: organizations.id });
     if (updated.length === 0) throw new NotFoundError("Entreprise introuvable");
     await tx.insert(adminEvents).values({ orgId, adminUserId: ctx.userId, action: "formule", detail: plan });

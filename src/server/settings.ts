@@ -42,6 +42,14 @@ export const DEFAULT_EARLY_DISCOUNT = "Escompte pour paiement anticipé : néant
 
 /** Crée les réglages par défaut manquants (idempotent). */
 export async function ensureDefaults(tx: Tx, orgId: string, timezone: string) {
+  // Cas courant : tout existe déjà → une seule requête de vérification, aucune écriture.
+  const res = (await tx.execute(sql`select
+      (select count(*) from company_settings where org_id = ${orgId})::int as s,
+      (select count(*) from tax_rates where org_id = ${orgId})::int as r,
+      (select count(*) from number_series where org_id = ${orgId})::int as n`)) as unknown as { rows: { s: number; r: number; n: number }[] };
+  const have = res.rows[0];
+  if (have && have.s > 0 && have.r > 0 && have.n >= DOC_TYPES.length) return;
+
   await tx
     .insert(companySettings)
     .values({ orgId, latePenaltyText: DEFAULT_LATE_PENALTY, earlyPaymentDiscountText: DEFAULT_EARLY_DISCOUNT })

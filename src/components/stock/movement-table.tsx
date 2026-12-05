@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { unitShort } from "@/lib/catalog";
 import { formatQuantity } from "@/lib/documents";
 import { formatDateTime } from "@/lib/dates";

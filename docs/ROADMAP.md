@@ -18,6 +18,8 @@ Chaque lot est testé (tests automatisés + parcours au format téléphone) puis
 | J | **Pré-comptabilité et espace comptable** : journaux ventes/achats, rapprochement des règlements, export FEC et CSV, accès dédié pour le comptable (droit « Accéder à l'espace comptable ») | D, E | à faire |
 | K | **Facturation électronique** via une plateforme agréée (obligation d'émission des TPE au 1er septembre 2027), lecture de plaque signalétique par photo, aide au diagnostic par code erreur | D, F | à faire |
 
+Hors lots (décembre 2026) : **espace de démonstration** créé depuis l'espace gestionnaire (entreprise fictive remplie, sans validation ni blocage légal, PDF marqués « Démonstration », remise à zéro) et **vitesse** (plus de préchargement automatique des liens, réveil du serveur au retour dans l'application, moins de requêtes par page, zod retiré du navigateur). ✅ en ligne
+
 > Le lot F (V1 terrain) est placé après les achats/stock pour que les numéros de série
 > suivent le matériel depuis la commande jusqu'à l'équipement posé chez le client.
 > S'il faut une démo terrain plus tôt pour les pilotes, il peut passer avant C.

@@ -59,6 +59,8 @@ export type SessionContext = {
   orgTimezone: string;
   orgStatus: "en_attente" | "active" | "suspendue";
   orgStatusReason: string | null;
+  /** Espace de démonstration : données fictives, documents marqués « démonstration ». */
+  isDemo: boolean;
   isPlatformAdmin: boolean;
 };
 
@@ -173,6 +175,7 @@ export async function getSessionContext(token: string | undefined): Promise<Sess
       orgTimezone: organizations.timezone,
       orgStatus: organizations.status,
       orgStatusReason: organizations.statusReason,
+      orgPlan: organizations.plan,
       expiresAt: sessions.expiresAt,
     })
     .from(sessions)
@@ -206,6 +209,7 @@ export async function getSessionContext(token: string | undefined): Promise<Sess
     orgTimezone: row.orgTimezone,
     orgStatus: row.orgStatus,
     orgStatusReason: row.orgStatusReason,
+    isDemo: row.orgPlan === "demo",
     isPlatformAdmin: row.isPlatformAdmin,
   };
 }

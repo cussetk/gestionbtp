@@ -1,5 +1,5 @@
 /** Blocs « Équipements » et « Interventions » réutilisés sur les fiches client, lieu et devis. */
-import Link from "next/link";
+import Link from "@/components/link";
 import { formatDate } from "@/lib/dates";
 import { equipmentKindLabel, fluidLabel, formatKg, interventionTypeLabel } from "@/lib/fluids";
 import type { PlanningItem } from "@/server/interventions";

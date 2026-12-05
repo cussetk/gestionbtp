@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { permissionLabel } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Accès refusé" };

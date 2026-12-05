@@ -66,7 +66,7 @@ export default async function AdminOrgPage({ params }: PageProps<"/admin/[orgId]
 
       <SectionTitle>Formule</SectionTitle>
       <Card>
-        <PlanForm orgId={org.id} plan={org.plan} />
+        {org.plan === "demo" ? <p className="text-sm text-slate-600">Espace de démonstration (géré depuis la page Démo).</p> : <PlanForm orgId={org.id} plan={org.plan} />}
       </Card>
 
       <SectionTitle>Comptes ({members.length})</SectionTitle>

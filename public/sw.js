@@ -5,7 +5,9 @@
  *  - Les enregistrements (POST) ne passent jamais par le cache.
  * Le cache est vidé à la déconnexion (données clients sur le téléphone).
  */
-const VERSION = "v1";
+const VERSION = "v2";
+/** Fichiers gardés au plus (les anciennes versions de l'application s'accumulent sinon). */
+const STATIC_MAX = 300;
 const STATIC_CACHE = `static-${VERSION}`;
 const PAGES_CACHE = `pages-${VERSION}`;
 const OFFLINE_URL = "/hors-ligne";
@@ -34,6 +36,12 @@ self.addEventListener("message", (event) => {
   }
 });
 
+async function trim(cache) {
+  // Seuls les fichiers versionnés de Next.js sont élagués (la page hors ligne et les icônes restent).
+  const keys = (await cache.keys()).filter((k) => new URL(k.url).pathname.startsWith("/_next/static/"));
+  if (keys.length > STATIC_MAX) await Promise.all(keys.slice(0, keys.length - STATIC_MAX).map((k) => cache.delete(k)));
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
@@ -49,7 +57,7 @@ self.addEventListener("fetch", (event) => {
           fetch(req).then((res) => {
             if (res.ok) {
               const copy = res.clone();
-              caches.open(STATIC_CACHE).then((c) => c.put(req, copy));
+              caches.open(STATIC_CACHE).then((c) => c.put(req, copy).then(() => trim(c)));
             }
             return res;
           }),

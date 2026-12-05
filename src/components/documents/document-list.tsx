@@ -1,5 +1,5 @@
 import Form from "next/form";
-import Link from "next/link";
+import Link from "@/components/link";
 import { euros } from "@/lib/catalog";
 import { formatIsoDate } from "@/lib/dates";
 import { balanceDue, DOC_LABELS, type DisplayStatus, type DocKind } from "@/lib/documents";

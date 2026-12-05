@@ -55,3 +55,26 @@ body {
     @apply border-red-500 focus:ring-red-100;
   }
 }
+
+/* Navigation en cours (lien cliqué, page pas encore arrivée) : barre fine en haut de l'écran. */
+html[data-nav="pending"]::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 3px;
+  z-index: 100;
+  background: var(--color-brand-500);
+  transform-origin: left;
+  animation: nav-progress 1.4s ease-out infinite;
+}
+html[data-nav="pending"] {
+  cursor: progress;
+}
+@keyframes nav-progress {
+  0% { transform: scaleX(0); opacity: 1; }
+  70% { transform: scaleX(0.85); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-nav="pending"]::before { animation: none; transform: scaleX(0.6); }
+}

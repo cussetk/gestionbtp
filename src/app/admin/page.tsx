@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Form from "next/form";
-import Link from "next/link";
+import Link from "@/components/link";
 import { requirePlatformAdmin } from "@/lib/session";
 import { adminStats, listOrganizations, type OrgStatus } from "@/server/admin";
 import { formatDate } from "@/lib/dates";
@@ -45,6 +45,14 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
           </div>
         ))}
       </div>
+
+      <Link href="/admin/demo" className="mb-4 flex items-center gap-3 rounded-2xl bg-amber-50 px-4 py-3 ring-1 ring-amber-200 active:bg-amber-100">
+        <span className="min-w-0 flex-1">
+          <span className="block font-bold text-amber-950">Espace de démo</span>
+          <span className="block text-sm text-amber-900/80">Entreprise fictive déjà remplie, pour vos présentations</span>
+        </span>
+        <Icon name="chevron" className="size-5 text-amber-700" />
+      </Link>
 
       <nav className="mb-3 flex gap-1 overflow-x-auto rounded-xl bg-slate-200/70 p-1">
         {TABS.map((t) => (

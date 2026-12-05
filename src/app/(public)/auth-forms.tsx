@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/link";
 import { useActionState } from "react";
 import { Field, FormError, TextInput } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";

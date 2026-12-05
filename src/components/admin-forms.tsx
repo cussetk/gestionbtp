@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { addNoteAction, setPlanAction, setStatusAction, type AdminFormState } from "@/app/admin/actions";
-import { PLANS } from "@/lib/validation";
+import { CUSTOMER_PLANS } from "@/lib/constants";
 import { Field, FormError, TextArea, buttonStyles, cx } from "./ui";
 import { SubmitButton } from "./submit-button";
 
@@ -74,7 +74,7 @@ export function PlanForm({ orgId, plan }: { orgId: string; plan: string }) {
       <input type="hidden" name="orgId" value={orgId} />
       <div className="flex gap-2">
         <select name="plan" defaultValue={plan} className="input flex-1" aria-label="Formule">
-          {PLANS.map((p) => (
+          {CUSTOMER_PLANS.map((p) => (
             <option key={p} value={p}>
               {p}
             </option>

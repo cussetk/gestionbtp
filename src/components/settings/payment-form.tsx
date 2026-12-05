@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { savePaymentAction, type SettingsState } from "@/app/(app)/reglages/actions";
-import { PAYMENT_METHOD_LABELS } from "@/lib/validation";
+import { PAYMENT_METHOD_LABELS } from "@/lib/constants";
 import { Field, FormError, TextArea, TextInput } from "../ui";
 import { SubmitButton } from "../submit-button";
 import { LegalNote, SavedNotice, SettingsBlock } from "../settings-ui";

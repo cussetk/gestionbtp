@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { requirePermission, toCtx } from "@/lib/session";
 import { euros } from "@/lib/catalog";
 import { formatIsoDate, localDate } from "@/lib/dates";

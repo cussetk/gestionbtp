@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { requirePermission, toCtx } from "@/lib/session";
 import { formatIsoDate, localDate } from "@/lib/dates";
 import { MOVE_LABELS, QUALITY_LABELS, equipmentKindLabel, fluidLabel, formatKg } from "@/lib/fluids";

@@ -2,7 +2,9 @@
  * Schémas de validation des formulaires (zod), messages en français.
  * Utilisés côté serveur (vérité) ; réutilisables côté navigateur pour l'affichage.
  */
+export { PAYMENT_METHODS, PAYMENT_METHOD_LABELS, PLANS, PURCHASE_CATEGORIES } from "./constants";
 import { z } from "zod";
+import { PAYMENT_METHODS, PLANS, PURCHASE_CATEGORIES } from "./constants";
 import { cleanPhone, isValidSiret } from "./text";
 import { parseCoordinates } from "./geo";
 import { isPermission } from "./permissions";
@@ -223,8 +225,13 @@ export const adminStatusInput = z.object({
   reason: optionalText(500),
 });
 
-export const PLANS = ["pilote", "essai", "payant", "gratuit"] as const;
-export const adminPlanInput = z.object({ orgId: uuidField, plan: z.enum(PLANS) });
+export const adminPlanInput = z.object({ orgId: uuidField, plan: z.enum(PLANS).refine((p) => p !== "demo", { error: "Formule réservée à l'espace de démonstration" }) });
+export const demoSpaceInput = z.object({
+  fullName: requiredText("Nom affiché", 100),
+  email: z.string().trim().toLowerCase().pipe(z.email({ error: "Adresse e-mail invalide" })),
+  password: z.string().min(10, { error: "10 caractères minimum" }).max(200, { error: "200 caractères maximum" }),
+});
+export const demoResetInput = z.object({ orgId: uuidField });
 export const adminNoteInput = z.object({ orgId: uuidField, note: requiredText("Note", 2000) });
 
 // ─── Réglages de l'entreprise (lot B) ──────────────────────────────────────
@@ -307,7 +314,6 @@ export const seriesInput = z.object({
 });
 export type SeriesInput = z.output<typeof seriesInput>;
 
-const PAYMENT_METHODS = ["virement", "cheque", "especes", "carte", "prelevement"] as const;
 
 export const paymentInput = z.object({
   paymentTermsDays: z.coerce
@@ -328,13 +334,6 @@ export const paymentInput = z.object({
   invoiceFooter: optionalText(1000),
 });
 export type PaymentInput = z.output<typeof paymentInput>;
-export const PAYMENT_METHOD_LABELS: Record<(typeof PAYMENT_METHODS)[number], string> = {
-  virement: "Virement",
-  cheque: "Chèque",
-  especes: "Espèces",
-  carte: "Carte bancaire",
-  prelevement: "Prélèvement",
-};
 
 const hexColor = z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, { error: "Couleur invalide" }).transform((v) => v.toLowerCase());
 
@@ -607,14 +606,6 @@ export const receiptInput = z.object({
 });
 export type ReceiptInput = z.output<typeof receiptInput>;
 
-export const PURCHASE_CATEGORIES = {
-  materiel: "Matériel et fournitures",
-  sous_traitance: "Sous-traitance",
-  outillage: "Outillage",
-  vehicule: "Véhicule et carburant",
-  frais_generaux: "Frais généraux",
-  autre: "Autre",
-} as const;
 
 export const purchaseInvoiceInput = z
   .object({

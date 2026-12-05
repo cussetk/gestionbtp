@@ -16,6 +16,8 @@ export type ComplianceIssue = {
 
 export type ComplianceInput = {
   org: {
+    /** Formule : un espace de démonstration n'est jamais bloqué (documents marqués fictifs). */
+    plan?: string;
     name: string;
     siret: string | null;
     addressLine1: string | null;
@@ -42,6 +44,11 @@ export type ComplianceInput = {
 };
 
 export function checkCompliance(input: ComplianceInput): ComplianceIssue[] {
+  const issues = listIssues(input);
+  return input.org.plan === "demo" ? issues.map((i) => ({ ...i, level: "conseil" as const })) : issues;
+}
+
+function listIssues(input: ComplianceInput): ComplianceIssue[] {
   const { org, settings: s } = input;
   const issues: ComplianceIssue[] = [];
   const add = (issue: ComplianceIssue) => issues.push(issue);

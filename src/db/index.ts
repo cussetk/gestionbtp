@@ -38,7 +38,9 @@ async function createDb(): Promise<Db> {
   const { migrate } = await import("drizzle-orm/pglite/migrator");
   const dataDir = process.env.PGLITE_DIR ?? path.join(process.cwd(), ".pglite");
   const client = new PGlite(dataDir);
-  const db = drizzle({ client, schema });
+  // DB_TRACE=1 : une ligne par requête (mesure du nombre d'allers-retours par page, en local).
+  const logger = process.env.DB_TRACE === "1" ? { logQuery: (q: string) => console.log(`[sql] ${q.slice(0, 90).replace(/\s+/g, " ")}`) } : undefined;
+  const db = drizzle({ client, schema, logger });
   await migrate(db, { migrationsFolder: MIGRATIONS_DIR });
   return db as unknown as Db;
 }
@@ -57,8 +59,8 @@ export function getDb(): Promise<Db> {
 export async function withTenant<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   const db = await getDb();
   return db.transaction(async (tx) => {
-    await tx.execute(sql`select set_config('app.org_id', ${orgId}, true)`);
-    await tx.execute(sql`set local role app_tenant`);
+    // Une seule requête (au lieu de deux) : équivaut à SET LOCAL app.org_id + SET LOCAL ROLE.
+    await tx.execute(sql`select set_config('app.org_id', ${orgId}, true), set_config('role', 'app_tenant', true)`);
     return fn(tx as Tx);
   });
 }

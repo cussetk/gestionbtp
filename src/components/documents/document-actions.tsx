@@ -15,7 +15,7 @@ import {
   type PaymentState,
 } from "@/app/(app)/documents/actions";
 import { centsToInput } from "@/lib/catalog";
-import { PAYMENT_METHOD_LABELS } from "@/lib/validation";
+import { PAYMENT_METHOD_LABELS } from "@/lib/constants";
 import { whatsappLink } from "@/lib/text";
 import { Field, FormError, Icon, TextInput, buttonStyles, cx, type IconName } from "../ui";
 import { SubmitButton } from "../submit-button";

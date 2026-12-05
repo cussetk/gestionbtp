@@ -642,7 +642,8 @@ export function finishBlockers(d: {
   return out;
 }
 
-export async function finishIntervention(ctx: Ctx, id: string): Promise<{ number: string }> {
+/** `opts.at` : date de fin imposée (données de démonstration uniquement). */
+export async function finishIntervention(ctx: Ctx, id: string, opts: { at?: Date } = {}): Promise<{ number: string }> {
   // Noms de l'équipe lus avant la transaction (connexion distincte).
   const names = await allMemberNames(ctx.orgId);
   return withTenant(ctx.orgId, async (tx) => {
@@ -680,7 +681,7 @@ export async function finishIntervention(ctx: Ctx, id: string): Promise<{ number
     });
     if (blockers.length) throw new InterventionError(blockers.join(" "));
 
-    const now = new Date();
+    const now = opts.at ?? new Date();
     const today = localDate(tz, now);
     const number = await allocateNumber(tx, ctx.orgId, "intervention", now, tz);
     const technicianNames = techs.map((t) => names.get(t) ?? "?");
@@ -881,7 +882,7 @@ export async function sharedInterventionPdfData(token: string) {
     const [row] = await tx.select().from(interventions).where(eq(interventions.id, ref.id));
     if (!row?.snapshot) return null;
     const snapshot = row.snapshot as InterventionSnapshot;
-    return { snapshot, sha256: row.snapshotSha256!, photos: await loadPhotos(tx, snapshot) };
+    return { orgId: ref.orgId, snapshot, sha256: row.snapshotSha256!, photos: await loadPhotos(tx, snapshot) };
   });
 }
 

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { loadSettingsPage } from "@/lib/settings-page";
 import { Icon, PageHeader, cx } from "@/components/ui";
 import { SETTINGS_SECTIONS } from "@/lib/settings-sections";

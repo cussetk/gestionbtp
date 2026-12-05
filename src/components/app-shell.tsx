@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/link";
 import Form from "next/form";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
@@ -13,6 +13,7 @@ export type ShellUser = {
   fullName: string;
   roleLabel: string;
   orgName: string;
+  isDemo: boolean;
   isPlatformAdmin: boolean;
   canCreateClient: boolean;
   canManageTeam: boolean;
@@ -45,7 +46,7 @@ export function Sidebar({ nav, user }: { nav: NavSection[]; user: ShellUser }) {
         </span>
         <div className="min-w-0">
           <p className="truncate text-[15px] font-bold leading-tight">{user.orgName}</p>
-          <p className="text-xs text-glacier-300">{APP_NAME}</p>
+          {user.isDemo ? <p className="text-xs font-bold text-amber-300">Espace de démonstration</p> : <p className="text-xs text-glacier-300">{APP_NAME}</p>}
         </div>
       </div>
 
@@ -185,7 +186,10 @@ export function MobileHeader({ user }: { user: ShellUser }) {
     <header className="sticky top-0 z-30 bg-glacier-950 text-white lg:hidden" style={{ paddingTop: "env(safe-area-inset-top)" }}>
       <div className="flex h-14 items-center gap-3 px-4">
         <div className="min-w-0 flex-1">
-          <p className="truncate font-bold leading-tight">{user.orgName}</p>
+          <p className="flex items-center gap-2 font-bold leading-tight">
+            <span className="truncate">{user.orgName}</span>
+            {user.isDemo && <span className="shrink-0 rounded-full bg-amber-300 px-2 py-px text-[11px] font-bold text-amber-950">Démo</span>}
+          </p>
           <p className="truncate text-xs text-glacier-300">
             {user.fullName}, {user.roleLabel.toLowerCase()}
           </p>

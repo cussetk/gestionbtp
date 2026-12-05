@@ -35,6 +35,7 @@ import { NotFoundError, type Ctx } from "./clients";
 import { allocateNumber, loadBundle, type SettingsBundle } from "./settings";
 import { buildDocData, fromSnapshot, snapshotHash, toSnapshot, type DocSnapshot } from "./pdf/build";
 import { renderDocumentPdf, type DocSignature } from "./pdf/document";
+import { stampIfDemo } from "./pdf/demo-stamp";
 
 export class DocumentError extends Error {
   constructor(
@@ -351,7 +352,8 @@ function complianceErrors(bundle: SettingsBundle, hasLogo: boolean): string[] {
     .map((i) => `${i.label} : ${i.why}`);
 }
 
-export async function finalizeDocument(ctx: Ctx, id: string): Promise<{ number: string }> {
+/** `opts.at` : date d'émission imposée (données de démonstration uniquement, jamais exposé aux formulaires). */
+export async function finalizeDocument(ctx: Ctx, id: string, opts: { at?: Date } = {}): Promise<{ number: string }> {
   return withTenant(ctx.orgId, async (tx) => {
     const [doc] = await tx
       .select()
@@ -396,7 +398,7 @@ export async function finalizeDocument(ctx: Ctx, id: string): Promise<{ number: 
     if (problems.length) throw new DocumentError("Ce document ne peut pas encore être validé.", problems);
 
     const tz = bundle.org.timezone;
-    const now = new Date();
+    const now = opts.at ?? new Date();
     const issueDate = localDate(tz, now);
     const number = await allocateNumber(tx, ctx.orgId, type, now, tz);
     const patch: Partial<DocumentRow> = { status: "finalise", number, issueDate, finalizedAt: now, finalizedBy: ctx.userId };
@@ -961,7 +963,7 @@ async function renderPdfFor(orgId: string, id: string): Promise<{ pdf: Buffer; f
     return { doc, data, signed: null, facturx: null };
   });
   if (!loaded) return null;
-  let pdf = await renderDocumentPdf(loaded.data, loaded.signed);
+  let pdf = await stampIfDemo(orgId, await renderDocumentPdf(loaded.data, loaded.signed));
   if (loaded.facturx) pdf = await attachFacturX(pdf, loaded.facturx, loaded.doc.number!);
   const base = loaded.doc.number ?? `brouillon-${loaded.doc.type}`;
   return { pdf, filename: `${base}.pdf` };
