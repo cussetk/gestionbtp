@@ -327,6 +327,13 @@ export const companySettings = pgTable("company_settings", {
   // Catalogue
   /** Coefficient de marge proposé par défaut (×1000 : 1400 = prix d'achat × 1,4). */
   defaultCoefX1000: integer("default_coef_x1000").notNull().default(1400),
+  // Fluides frigorigènes (lot F) — imprimés sur chaque fiche d'intervention
+  /** Attestation de capacité (le n° est dans organizations) : organisme agréé et fin de validité. */
+  fluidCertificateBody: text("fluid_certificate_body"),
+  fluidCertificateExpiry: date("fluid_certificate_expiry", { mode: "string" }),
+  /** Détecteur manuel de fuite : identification et date de son dernier contrôle. */
+  leakDetectorId: text("leak_detector_id"),
+  leakDetectorCheckedOn: date("leak_detector_checked_on", { mode: "string" }),
   ...syncColumns,
 });
 
@@ -372,7 +379,7 @@ export const taxRates = pgTable(
   ],
 );
 
-export const docType = pgEnum("doc_type", ["devis", "facture", "avoir", "acompte", "commande"]);
+export const docType = pgEnum("doc_type", ["devis", "facture", "avoir", "acompte", "commande", "intervention"]);
 export const numberReset = pgEnum("number_reset", ["annuel", "jamais"]);
 
 /** Numérotation des documents : une séquence continue par type de document. */
@@ -941,3 +948,335 @@ export type PurchaseOrderLine = typeof purchaseOrderLines.$inferSelect;
 export type PurchaseInvoice = typeof purchaseInvoices.$inferSelect;
 export type StockMovement = typeof stockMovements.$inferSelect;
 export type SerialNumber = typeof serialNumbers.$inferSelect;
+
+
+// ─── Lot F : parc d'équipements, interventions, fluides frigorigènes ───────
+
+export const equipmentKind = pgEnum("equipment_kind", [
+  "split_mural",
+  "console",
+  "cassette",
+  "gainable",
+  "groupe_exterieur",
+  "pac_air_eau",
+  "vrv",
+  "chauffe_eau_thermo",
+  "froid_commercial",
+  "autre",
+]);
+export const equipmentStatus = pgEnum("equipment_status", ["en_service", "hors_service"]);
+
+/**
+ * Équipement installé chez un client (parc). La charge et le fluide servent au calcul de
+ * l'équivalent CO2 et de la périodicité des contrôles d'étanchéité (règlement UE 2024/573).
+ */
+export const equipments = pgTable(
+  "equipments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    clientId: uuid("client_id").notNull(),
+    siteId: uuid("site_id"),
+    kind: equipmentKind("kind").notNull().default("split_mural"),
+    status: equipmentStatus("status").notNull().default("en_service"),
+    brand: text("brand"),
+    model: text("model"),
+    serial: text("serial"),
+    /** Appareil issu du stock (lot E) : lien vers son numéro de série. */
+    serialNumberId: uuid("serial_number_id"),
+    itemId: uuid("item_id"),
+    /** Emplacement chez le client : « Chambre 1 », « Toiture »… */
+    location: text("location"),
+    powerKw: text("power_kw"),
+    /** Code du fluide (R32, R410A…) ; « autre » : PRG saisi. */
+    refrigerant: text("refrigerant"),
+    customGwp: doublePrecision("custom_gwp"),
+    /** Charge totale (usine + complément), en grammes. */
+    chargeGrams: integer("charge_grams"),
+    hermeticallySealed: boolean("hermetically_sealed").notNull().default(false),
+    /** Système permanent de détection des fuites. */
+    leakDetection: boolean("leak_detection").notNull().default(false),
+    installedOn: date("installed_on", { mode: "string" }),
+    warrantyUntil: date("warranty_until", { mode: "string" }),
+    /** Dernier contrôle d'étanchéité et fuite constatée non réparée (tenus à jour par les interventions). */
+    lastLeakCheckOn: date("last_leak_check_on", { mode: "string" }),
+    nextLeakCheckOn: date("next_leak_check_on", { mode: "string" }),
+    leakOpen: boolean("leak_open").notNull().default(false),
+    lastServiceOn: date("last_service_on", { mode: "string" }),
+    /** Jeton du QR code collé sur l'appareil. */
+    qrToken: text("qr_token").notNull(),
+    notes: text("notes"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    ...syncColumns,
+  },
+  (t) => [
+    unique("equipments_org_id_uq").on(t.orgId, t.id),
+    uniqueIndex("equipments_qr_uq").on(t.qrToken),
+    uniqueIndex("equipments_serial_number_uq").on(t.orgId, t.serialNumberId),
+    foreignKey({ name: "equipments_client_fk", columns: [t.orgId, t.clientId], foreignColumns: [clients.orgId, clients.id] }),
+    foreignKey({ name: "equipments_site_fk", columns: [t.orgId, t.siteId], foreignColumns: [sites.orgId, sites.id] }),
+    foreignKey({ name: "equipments_serial_fk", columns: [t.orgId, t.serialNumberId], foreignColumns: [serialNumbers.orgId, serialNumbers.id] }),
+    foreignKey({ name: "equipments_item_fk", columns: [t.orgId, t.itemId], foreignColumns: [catalogItems.orgId, catalogItems.id] }),
+    index("equipments_client_idx").on(t.orgId, t.clientId),
+    index("equipments_site_idx").on(t.orgId, t.siteId),
+    index("equipments_leak_idx").on(t.orgId, t.nextLeakCheckOn),
+  ],
+);
+
+export const interventionType = pgEnum("intervention_type", [
+  "installation",
+  "mise_en_service",
+  "entretien",
+  "depannage",
+  "controle_etancheite",
+  "demontage",
+  "visite",
+  "autre",
+]);
+export const interventionStatus = pgEnum("intervention_status", ["planifiee", "en_cours", "terminee", "annulee"]);
+
+/**
+ * Intervention chez un client. Terminée : numérotée, rapport et fiches fluides figés
+ * (instantané + empreinte SHA-256), plus aucune modification possible.
+ */
+export const interventions = pgTable(
+  "interventions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    number: text("number"),
+    type: interventionType("type").notNull().default("entretien"),
+    status: interventionStatus("status").notNull().default("planifiee"),
+    clientId: uuid("client_id").notNull(),
+    siteId: uuid("site_id"),
+    /** Devis ou facture à l'origine (chantier). */
+    documentId: uuid("document_id"),
+    title: text("title").notNull(),
+    /** Ce qu'il faut faire (consigne du bureau). */
+    instructions: text("instructions"),
+    scheduledStart: timestamp("scheduled_start", { withTimezone: true }),
+    scheduledEnd: timestamp("scheduled_end", { withTimezone: true }),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    /** Rapport : travaux réalisés, puis recommandations au client. */
+    report: text("report"),
+    recommendations: text("recommendations"),
+    signerName: text("signer_name"),
+    signature: bytea("signature"),
+    signedAt: timestamp("signed_at", { withTimezone: true }),
+    clientAbsent: boolean("client_absent").notNull().default(false),
+    snapshot: jsonb("snapshot"),
+    snapshotSha256: text("snapshot_sha256"),
+    shareTokenHash: text("share_token_hash"),
+    shareExpiresAt: timestamp("share_expires_at", { withTimezone: true }),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    finishedBy: uuid("finished_by").references(() => users.id, { onDelete: "set null" }),
+    ...syncColumns,
+  },
+  (t) => [
+    unique("interventions_org_id_uq").on(t.orgId, t.id),
+    uniqueIndex("interventions_number_uq").on(t.orgId, t.number),
+    uniqueIndex("interventions_share_uq").on(t.shareTokenHash),
+    foreignKey({ name: "interventions_client_fk", columns: [t.orgId, t.clientId], foreignColumns: [clients.orgId, clients.id] }),
+    foreignKey({ name: "interventions_site_fk", columns: [t.orgId, t.siteId], foreignColumns: [sites.orgId, sites.id] }),
+    foreignKey({ name: "interventions_document_fk", columns: [t.orgId, t.documentId], foreignColumns: [documents.orgId, documents.id] }),
+    index("interventions_schedule_idx").on(t.orgId, t.scheduledStart),
+    index("interventions_client_idx").on(t.orgId, t.clientId),
+    check("interventions_finished_ck", sql`(${t.status} = 'terminee') = (${t.number} is not null)`),
+  ],
+);
+
+/** Techniciens affectés à une intervention. */
+export const interventionTechnicians = pgTable(
+  "intervention_technicians",
+  {
+    interventionId: uuid("intervention_id").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    ...syncColumns,
+  },
+  (t) => [
+    primaryKey({ columns: [t.interventionId, t.userId] }),
+    foreignKey({ name: "intervention_technicians_intervention_fk", columns: [t.orgId, t.interventionId], foreignColumns: [interventions.orgId, interventions.id] }).onDelete("cascade"),
+    index("intervention_technicians_user_idx").on(t.orgId, t.userId),
+  ],
+);
+
+/** Équipements concernés par une intervention. */
+export const interventionEquipments = pgTable(
+  "intervention_equipments",
+  {
+    interventionId: uuid("intervention_id").notNull(),
+    equipmentId: uuid("equipment_id").notNull(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    /** Constat ou travaux propres à cet appareil. */
+    note: text("note"),
+    ...syncColumns,
+  },
+  (t) => [
+    primaryKey({ columns: [t.interventionId, t.equipmentId] }),
+    foreignKey({ name: "intervention_equipments_intervention_fk", columns: [t.orgId, t.interventionId], foreignColumns: [interventions.orgId, interventions.id] }).onDelete("cascade"),
+    foreignKey({ name: "intervention_equipments_equipment_fk", columns: [t.orgId, t.equipmentId], foreignColumns: [equipments.orgId, equipments.id] }),
+    index("intervention_equipments_equipment_idx").on(t.orgId, t.equipmentId),
+  ],
+);
+
+/** Photos d'intervention (réduites sur le téléphone avant envoi). */
+export const interventionPhotos = pgTable(
+  "intervention_photos",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    interventionId: uuid("intervention_id").notNull(),
+    caption: text("caption"),
+    mime: text("mime").notNull(),
+    data: bytea("data").notNull(),
+    width: integer("width").notNull(),
+    height: integer("height").notNull(),
+    sha256: text("sha256").notNull(),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    ...syncColumns,
+  },
+  (t) => [
+    foreignKey({ name: "intervention_photos_intervention_fk", columns: [t.orgId, t.interventionId], foreignColumns: [interventions.orgId, interventions.id] }).onDelete("cascade"),
+    index("intervention_photos_intervention_idx").on(t.orgId, t.interventionId),
+  ],
+);
+
+/**
+ * Fiche d'intervention fluides (CERFA 15497*04) : une par équipement manipulé ou contrôlé.
+ * Quantités en grammes.
+ */
+export const fluidRecords = pgTable(
+  "fluid_records",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    interventionId: uuid("intervention_id").notNull(),
+    equipmentId: uuid("equipment_id").notNull(),
+    /** Cases « nature de l'intervention » : assemblage, mise_en_service, modification, maintenance, controle_periodique, controle_non_periodique, demantelement, autre. */
+    natures: text("natures").array().notNull().default(sql`'{}'::text[]`),
+    natureOther: text("nature_other"),
+    leakFound: boolean("leak_found").notNull().default(false),
+    leakLocation: text("leak_location"),
+    leakRepaired: boolean("leak_repaired").notNull().default(false),
+    chargedVirginGrams: integer("charged_virgin_grams").notNull().default(0),
+    chargedRecycledGrams: integer("charged_recycled_grams").notNull().default(0),
+    chargedRegeneratedGrams: integer("charged_regenerated_grams").notNull().default(0),
+    /** Changement de fluide : dénomination du fluide chargé. */
+    newRefrigerant: text("new_refrigerant"),
+    recoveredTreatmentGrams: integer("recovered_treatment_grams").notNull().default(0),
+    recoveredReuseGrams: integer("recovered_reuse_grams").notNull().default(0),
+    bsffNumber: text("bsff_number"),
+    /** Bouteilles utilisées (registre). */
+    chargeCylinderId: uuid("charge_cylinder_id"),
+    recoveryCylinderId: uuid("recovery_cylinder_id"),
+    containerIds: text("container_ids"),
+    wasteUnCode: text("waste_un_code"),
+    wasteDestination: text("waste_destination"),
+    observations: text("observations"),
+    ...syncColumns,
+  },
+  (t) => [
+    unique("fluid_records_org_id_uq").on(t.orgId, t.id),
+    uniqueIndex("fluid_records_intervention_equipment_uq").on(t.orgId, t.interventionId, t.equipmentId),
+    foreignKey({ name: "fluid_records_intervention_fk", columns: [t.orgId, t.interventionId], foreignColumns: [interventions.orgId, interventions.id] }).onDelete("cascade"),
+    foreignKey({ name: "fluid_records_equipment_fk", columns: [t.orgId, t.equipmentId], foreignColumns: [equipments.orgId, equipments.id] }),
+    check(
+      "fluid_records_qty_ck",
+      sql`${t.chargedVirginGrams} >= 0 and ${t.chargedRecycledGrams} >= 0 and ${t.chargedRegeneratedGrams} >= 0 and ${t.recoveredTreatmentGrams} >= 0 and ${t.recoveredReuseGrams} >= 0`,
+    ),
+  ],
+);
+
+export const cylinderKind = pgEnum("cylinder_kind", ["neuve", "recuperation"]);
+export const cylinderStatus = pgEnum("cylinder_status", ["en_service", "vide", "rendue"]);
+
+/** Bouteille de fluide (neuve chez le distributeur, ou de récupération). */
+export const fluidCylinders = pgTable(
+  "fluid_cylinders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    identifier: text("identifier").notNull(),
+    refrigerant: text("refrigerant").notNull(),
+    kind: cylinderKind("kind").notNull(),
+    status: cylinderStatus("status").notNull().default("en_service"),
+    supplierId: uuid("supplier_id"),
+    capacityGrams: integer("capacity_grams"),
+    receivedOn: date("received_on", { mode: "string" }).notNull(),
+    returnedOn: date("returned_on", { mode: "string" }),
+    /** Bon de retour, n° BSFF / Trackdéchets. */
+    returnReference: text("return_reference"),
+    notes: text("notes"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    ...syncColumns,
+  },
+  (t) => [
+    unique("fluid_cylinders_org_id_uq").on(t.orgId, t.id),
+    uniqueIndex("fluid_cylinders_identifier_uq").on(t.orgId, t.identifier),
+    foreignKey({ name: "fluid_cylinders_supplier_fk", columns: [t.orgId, t.supplierId], foreignColumns: [suppliers.orgId, suppliers.id] }),
+  ],
+);
+
+export const fluidMoveKind = pgEnum("fluid_move_kind", ["achat", "charge", "recuperation", "retour", "cession", "pesee"]);
+export const fluidQuality = pgEnum("fluid_quality", ["vierge", "recycle", "regenere", "dechet"]);
+
+/**
+ * Registre des fluides : chaque entrée ou sortie, en grammes (toujours positif ; le sens
+ * vient du type). « pesee » corrige le contenu d'une bouteille (écart signé).
+ */
+export const fluidMovements = pgTable(
+  "fluid_movements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    on: date("on", { mode: "string" }).notNull(),
+    kind: fluidMoveKind("kind").notNull(),
+    quality: fluidQuality("quality").notNull(),
+    refrigerant: text("refrigerant").notNull(),
+    /** Grammes ; signé uniquement pour une pesée. */
+    grams: integer("grams").notNull(),
+    cylinderId: uuid("cylinder_id"),
+    interventionId: uuid("intervention_id"),
+    fluidRecordId: uuid("fluid_record_id"),
+    equipmentId: uuid("equipment_id"),
+    reference: text("reference"),
+    note: text("note"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    ...syncColumns,
+  },
+  (t) => [
+    foreignKey({ name: "fluid_movements_cylinder_fk", columns: [t.orgId, t.cylinderId], foreignColumns: [fluidCylinders.orgId, fluidCylinders.id] }),
+    foreignKey({ name: "fluid_movements_intervention_fk", columns: [t.orgId, t.interventionId], foreignColumns: [interventions.orgId, interventions.id] }),
+    foreignKey({ name: "fluid_movements_record_fk", columns: [t.orgId, t.fluidRecordId], foreignColumns: [fluidRecords.orgId, fluidRecords.id] }),
+    foreignKey({ name: "fluid_movements_equipment_fk", columns: [t.orgId, t.equipmentId], foreignColumns: [equipments.orgId, equipments.id] }),
+    index("fluid_movements_org_on_idx").on(t.orgId, t.on),
+    index("fluid_movements_cylinder_idx").on(t.orgId, t.cylinderId),
+    check("fluid_movements_grams_ck", sql`${t.grams} <> 0 and (${t.kind} = 'pesee' or ${t.grams} > 0)`),
+  ],
+);
+
+export type Equipment = typeof equipments.$inferSelect;
+export type Intervention = typeof interventions.$inferSelect;
+export type FluidRecord = typeof fluidRecords.$inferSelect;
+export type FluidCylinder = typeof fluidCylinders.$inferSelect;
+export type FluidMovement = typeof fluidMovements.$inferSelect;

@@ -3,7 +3,7 @@
  * Partagé serveur / navigateur (aperçu en direct).
  */
 
-export type DocType = "devis" | "facture" | "avoir" | "acompte" | "commande";
+export type DocType = "devis" | "facture" | "avoir" | "acompte" | "commande" | "intervention";
 export type NumberReset = "annuel" | "jamais";
 
 export const DOC_TYPES: { key: DocType; label: string; plural: string; legal: boolean }[] = [
@@ -12,6 +12,7 @@ export const DOC_TYPES: { key: DocType; label: string; plural: string; legal: bo
   { key: "acompte", label: "Facture d'acompte", plural: "factures d'acompte", legal: true },
   { key: "avoir", label: "Avoir", plural: "avoirs", legal: true },
   { key: "commande", label: "Bon de commande", plural: "bons de commande", legal: false },
+  { key: "intervention", label: "Rapport d'intervention", plural: "rapports d'intervention", legal: false },
 ];
 
 export const DEFAULT_SERIES: Record<DocType, { pattern: string; padding: number; reset: NumberReset }> = {
@@ -20,6 +21,7 @@ export const DEFAULT_SERIES: Record<DocType, { pattern: string; padding: number;
   acompte: { pattern: "ACP-{AAAA}-{N}", padding: 4, reset: "annuel" },
   avoir: { pattern: "AV-{AAAA}-{N}", padding: 4, reset: "annuel" },
   commande: { pattern: "BC-{AAAA}-{N}", padding: 4, reset: "annuel" },
+  intervention: { pattern: "INT-{AAAA}-{N}", padding: 4, reset: "annuel" },
 };
 
 const TOKEN = /\{(AAAA|AA|MM|N)\}/g;

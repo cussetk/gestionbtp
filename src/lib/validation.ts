@@ -9,6 +9,16 @@ import { isPermission } from "./permissions";
 import { isValidFrenchVatNumber, isValidIban, LEGAL_FORMS } from "./company";
 import { parseRate } from "./tax";
 import { ITEM_KINDS, UNITS, parseCoef, parseEuros, salePriceFromCoef, type ItemKind, type Unit } from "./catalog";
+import {
+  EQUIPMENT_KINDS,
+  FLUID_NATURES,
+  INTERVENTION_TYPES,
+  findFluid,
+  parseKg,
+  type EquipmentKind,
+  type FluidNature,
+  type InterventionType,
+} from "./fluids";
 
 z.config(z.locales.fr());
 
@@ -658,6 +668,158 @@ export const stockIssueInput = z.object({
     .max(300),
 });
 export type StockIssueInput = z.output<typeof stockIssueInput>;
+
+// ─── Lot F : parc, interventions, fluides ──────────────────────────────────
+
+/** Masse saisie en kg (« 1,25 ») → grammes ; vide → null. */
+const kgField = (label: string) =>
+  z
+    .string()
+    .nullish()
+    .transform((v, ctx) => {
+      const g = parseKg(v);
+      if (g !== null && Number.isNaN(g)) {
+        ctx.addIssue({ code: "custom", message: `${label} : masse invalide (en kg, ex. 1,25)` });
+        return z.NEVER;
+      }
+      return g;
+    });
+
+const kgRequiredZero = (label: string) => kgField(label).transform((v) => v ?? 0);
+
+export const equipmentInput = z
+  .object({
+    id: uuidField.optional().or(z.literal("").transform(() => undefined)),
+    clientId: z.uuid({ error: "Choisissez le client" }),
+    siteId: optionalUuid,
+    kind: z.enum(EQUIPMENT_KINDS.map((k) => k.key) as [EquipmentKind, ...EquipmentKind[]], { error: "Type d'équipement invalide" }),
+    brand: optionalText(80),
+    model: optionalText(120),
+    serial: optionalText(80),
+    location: optionalText(120),
+    powerKw: optionalText(30),
+    refrigerant: optionalText(30),
+    customGwp: z
+      .string()
+      .nullish()
+      .transform((v, ctx) => {
+        const t = (v ?? "").trim().replace(",", ".");
+        if (!t) return null;
+        const n = Number(t);
+        if (!Number.isFinite(n) || n < 0 || n > 30000) {
+          ctx.addIssue({ code: "custom", message: "PRG invalide" });
+          return z.NEVER;
+        }
+        return n;
+      }),
+    charge: kgField("Charge"),
+    hermeticallySealed: checkbox,
+    leakDetection: checkbox,
+    installedOn: isoDate,
+    warrantyUntil: isoDate,
+    notes: optionalText(2000),
+  })
+  .transform(({ charge, ...rest }) => ({ ...rest, chargeGrams: charge }))
+  .refine((v) => !v.refrigerant || findFluid(v.refrigerant) || v.customGwp !== null, {
+    error: "Fluide inconnu : indiquez son PRG",
+    path: ["customGwp"],
+  });
+export type EquipmentInput = z.output<typeof equipmentInput>;
+
+const dateTime = z
+  .string()
+  .nullish()
+  .transform((v) => (v ? v : null))
+  .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v), { error: "Date et heure invalides" });
+
+export const interventionInput = z
+  .object({
+    id: uuidField,
+    clientId: z.uuid({ error: "Choisissez le client" }),
+    siteId: optionalUuid,
+    documentId: optionalUuid,
+    type: z.enum(INTERVENTION_TYPES.map((k) => k.key) as [InterventionType, ...InterventionType[]], { error: "Type d'intervention invalide" }),
+    title: requiredText("Objet", 150),
+    instructions: optionalText(4000),
+    /** Heure locale de l'entreprise, « AAAA-MM-JJTHH:MM ». */
+    start: dateTime,
+    durationMinutes: z.coerce.number().int().min(15).max(24 * 60 * 5).default(120),
+    technicianIds: z.array(uuidField).max(10).default([]),
+    equipmentIds: z.array(uuidField).max(50).default([]),
+  });
+export type InterventionInput = z.output<typeof interventionInput>;
+
+export const interventionReportInput = z.object({
+  id: uuidField,
+  report: optionalText(10000),
+  recommendations: optionalText(4000),
+  equipmentNotes: z.array(z.object({ equipmentId: uuidField, note: optionalText(2000) })).max(50).default([]),
+});
+export type InterventionReportInput = z.output<typeof interventionReportInput>;
+
+export const fluidRecordInput = z
+  .object({
+    interventionId: uuidField,
+    equipmentId: uuidField,
+    natures: z.array(z.enum(FLUID_NATURES.map((n) => n.key) as [FluidNature, ...FluidNature[]])).min(1, { error: "Cochez la nature de l'intervention" }),
+    natureOther: optionalText(150),
+    leakFound: checkbox,
+    leakLocation: optionalText(300),
+    leakRepaired: checkbox,
+    chargedVirgin: kgRequiredZero("Fluide vierge chargé"),
+    chargedRecycled: kgRequiredZero("Fluide recyclé chargé"),
+    chargedRegenerated: kgRequiredZero("Fluide régénéré chargé"),
+    newRefrigerant: optionalText(30),
+    recoveredTreatment: kgRequiredZero("Fluide récupéré à traiter"),
+    recoveredReuse: kgRequiredZero("Fluide récupéré réutilisé"),
+    bsffNumber: optionalText(60),
+    chargeCylinderId: optionalUuid,
+    recoveryCylinderId: optionalUuid,
+    containerIds: optionalText(300),
+    wasteUnCode: optionalText(120),
+    wasteDestination: optionalText(300),
+    observations: optionalText(2000),
+  })
+  .refine((v) => !v.natures.includes("autre") || !!v.natureOther, { error: "Précisez la nature « autre »", path: ["natureOther"] })
+  .refine((v) => !v.leakFound || !!v.leakLocation, { error: "Indiquez où se trouve la fuite", path: ["leakLocation"] });
+export type FluidRecordInput = z.output<typeof fluidRecordInput>;
+
+export const cylinderInput = z.object({
+  id: uuidField.optional().or(z.literal("").transform(() => undefined)),
+  identifier: requiredText("N° de la bouteille", 60),
+  refrigerant: requiredText("Fluide", 30),
+  kind: z.enum(["neuve", "recuperation"]),
+  supplierId: optionalUuid,
+  capacity: kgField("Contenance"),
+  content: kgField("Contenu"),
+  receivedOn: z.string({ error: "Date obligatoire" }).regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Date obligatoire" }),
+  reference: optionalText(80),
+  notes: optionalText(1000),
+});
+export type CylinderInput = z.output<typeof cylinderInput>;
+
+export const cylinderReturnInput = z.object({
+  id: uuidField,
+  returnedOn: z.string({ error: "Date obligatoire" }).regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Date obligatoire" }),
+  returnReference: optionalText(80),
+  status: z.enum(["vide", "rendue"]),
+});
+
+export const cylinderWeighInput = z.object({
+  id: uuidField,
+  content: kgField("Contenu pesé").refine((v) => v !== null, { error: "Contenu pesé obligatoire" }),
+  on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Date obligatoire" }),
+  note: optionalText(300),
+});
+
+export const fluidSettingsInput = z.object({
+  fluidCapacityCertificate: optionalText(100),
+  fluidCertificateBody: optionalText(120),
+  fluidCertificateExpiry: isoDate,
+  leakDetectorId: optionalText(80),
+  leakDetectorCheckedOn: isoDate,
+});
+export type FluidSettingsInput = z.output<typeof fluidSettingsInput>;
 
 /** Transforme les erreurs zod en { champ: message } pour les formulaires. */
 export function fieldErrors(error: z.ZodError): Record<string, string> {

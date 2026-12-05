@@ -12,6 +12,7 @@ import {
   clients,
   documentLines,
   documents,
+  organizations,
   purchaseOrders,
   serialNumbers,
   sites,
@@ -21,7 +22,9 @@ import {
 import { assertCan, can } from "@/lib/permissions";
 import { escapeLike, normalizeSearch } from "@/lib/text";
 import type { StockAdjustInput, StockIssueInput } from "@/lib/validation";
+import { localDate } from "@/lib/dates";
 import { NotFoundError, type Ctx } from "./clients";
+import { createEquipmentsFromSerials } from "./equipments";
 
 export class StockError extends Error {}
 
@@ -341,6 +344,13 @@ export async function issueStockForDocument(ctx: Ctx, input: StockIssueInput): P
         await tx.insert(stockMovements).values(
           chosen.map((s) => ({ orgId: ctx.orgId, itemId: item.id, quantityX1000: -1000, kind: "sortie" as const, unitCostCents: item.purchasePriceCents, documentId: doc.id, serialId: s.id, createdBy: ctx.userId })),
         );
+        // Chaque appareil posé entre dans le parc du client (lot F)
+        const [org] = await tx.select({ tz: organizations.timezone }).from(organizations).where(eq(organizations.id, ctx.orgId));
+        await createEquipmentsFromSerials(tx, ctx.orgId, ctx.userId, l.serialIds, {
+          clientId: doc.clientId,
+          siteId: doc.siteId,
+          installedOn: localDate(org?.tz ?? "Europe/Paris", now),
+        });
         count += chosen.length;
       } else if (l.quantityX1000 > 0) {
         await tx.insert(stockMovements).values({

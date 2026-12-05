@@ -20,6 +20,8 @@ import { OrderStatusBadge } from "@/components/purchases/order-status";
 import { StockIssue } from "@/components/stock/stock-issue";
 import { listOrders, listPurchaseInvoices } from "@/server/purchases";
 import { stockIssuePreview } from "@/server/stock";
+import { interventionsFor } from "@/server/interventions";
+import { InterventionSection } from "@/components/terrain/sections";
 import { deleteDraftAction, removePaymentAction } from "../actions";
 
 export async function generateMetadata({ params }: PageProps<"/documents/[id]">): Promise<Metadata> {
@@ -96,6 +98,8 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
   const hasProducts = lines.some((l) => l.kind === "article" && l.itemKind === "produit");
   const activeOrders = orders.filter((o) => o.status !== "annule");
   const purchasesHt = purchaseInvoices.reduce((s, p) => s + p.totalHtCents, 0);
+  const canPlanJob = isJob && (can(session, "planning.tous") || can(session, "interventions.realiser"));
+  const jobInterventions = canPlanJob ? await interventionsFor(ctx, { documentId: doc.id }) : [];
 
   return (
     <>
@@ -315,6 +319,10 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
                 )}
               </ul>
             </section>
+          )}
+
+          {canPlanJob && (
+            <InterventionSection rows={jobInterventions} tz={session.orgTimezone} newHref={`/interventions/nouvelle?devis=${doc.id}`} title="Interventions du chantier" />
           )}
 
           {doc.internalNotes && (

@@ -6,9 +6,11 @@ import { SitePositionButton } from "@/components/site-position-button";
 import { getSite } from "@/server/clients";
 import { loadOr404, mapsUrl, wazeUrl } from "@/lib/page-helpers";
 import { formatPhone } from "@/lib/text";
-import { ActionRow, ButtonLink, Card, Icon, PageHeader, SectionTitle } from "@/components/ui";
+import { ActionRow, ButtonLink, Card, Icon, PageHeader } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { archiveSiteAction } from "@/app/(app)/clients/actions";
+import { listEquipments } from "@/server/equipments";
+import { EquipmentSection } from "@/components/terrain/sections";
 
 export async function generateMetadata({ params }: PageProps<"/sites/[id]">): Promise<Metadata> {
   const session = await requirePermission("clients.voir");
@@ -21,6 +23,7 @@ export default async function SitePage({ params }: PageProps<"/sites/[id]">) {
   const session = await requirePermission("clients.voir");
   const { id } = await params;
   const { site, client } = await loadOr404(id, () => getSite(toCtx(session), id));
+  const parc = await listEquipments(toCtx(session), { siteId: site.id });
   const canEdit = can(session, "clients.modifier");
   const canArchive = can(session, "clients.archiver");
   const sourceLabel =
@@ -111,8 +114,19 @@ export default async function SitePage({ params }: PageProps<"/sites/[id]">) {
         </Card>
       )}
 
-      <SectionTitle>Équipements</SectionTitle>
-      <Card className="text-sm text-slate-500">Le parc d&apos;équipements de ce site arrive avec le module 2.</Card>
+      <EquipmentSection
+        rows={parc.rows}
+        today={parc.today}
+        newHref={can(session, "parc.modifier") ? `/parc/nouveau?client=${client.id}&site=${site.id}` : null}
+        labelsHref={`/etiquettes?site=${site.id}`}
+      />
+      {(can(session, "planning.tous") || can(session, "interventions.realiser")) && (
+        <div className="mt-4">
+          <a href={`/interventions/nouvelle?client=${client.id}&site=${site.id}`} className="text-sm font-bold text-brand-700">
+            Planifier une intervention sur ce lieu
+          </a>
+        </div>
+      )}
 
       <div className="mt-8 flex flex-col gap-2">
         {canEdit && <ButtonLink href={`/sites/${site.id}/modifier`} variant="secondary">

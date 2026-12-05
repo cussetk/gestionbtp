@@ -20,9 +20,9 @@ export default async function MorePage() {
     { href: "/equipe", label: "Mon équipe", hint: "Sous-comptes et autorisations", icon: "badge", ready: true, show: can(session, "equipe.gerer") },
     { href: "/admin", label: "Espace gestionnaire", hint: "Valider et gérer les comptes", icon: "shield", ready: true, show: session.isPlatformAdmin },
     { href: "/reglages", label: "Réglages de l'entreprise", hint: "TVA, numérotation, mise en page des documents", icon: "settings", ready: true, show: can(session, "reglages.gerer") },
-    { href: "#", label: "Planning", hint: "Interventions de l'équipe", icon: "calendar", ready: false, show: true },
-    { href: "#", label: "Parc d'équipements", hint: "Climatiseurs posés, QR codes", icon: "box", ready: false, show: true },
-    { href: "#", label: "Fluides frigorigènes", hint: "Registre et bouteilles", icon: "drop", ready: false, show: true },
+    { href: "/planning", label: "Planning", hint: "Interventions de l'équipe", icon: "calendar", ready: true, show: can(session, "planning.tous") || can(session, "interventions.realiser") },
+    { href: "/parc", label: "Parc d'équipements", hint: "Climatiseurs posés, QR codes, contrôles d'étanchéité", icon: "box", ready: true, show: can(session, "clients.voir") },
+    { href: "/fluides", label: "Fluides frigorigènes", hint: "Bouteilles, registre, bilan annuel", icon: "drop", ready: true, show: can(session, "fluides.registre") },
   ];
   return (
     <div className="lg:max-w-3xl">

@@ -4,16 +4,17 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon, cx, type IconName } from "./ui";
 
-const ITEMS: { href: string; label: string; icon: IconName; ready: boolean; match?: string[]; permission?: string }[] = [
+const ITEMS: { href: string; label: string; icon: IconName; ready: boolean; match?: string[]; permission?: string; anyOf?: string[] }[] = [
+  { href: "/planning", label: "Planning", icon: "calendar", ready: true, match: ["/planning", "/interventions"], anyOf: ["planning.tous", "interventions.realiser"] },
   { href: "/clients", label: "Clients", icon: "users", ready: true, match: ["/clients", "/sites"], permission: "clients.voir" },
   { href: "/devis", label: "Devis", icon: "doc", ready: true, match: ["/devis"], permission: "devis.voir" },
   { href: "/factures", label: "Factures", icon: "receipt", ready: true, match: ["/factures"], permission: "factures.voir" },
-  { href: "/plus", label: "Plus", icon: "menu", ready: true, match: ["/plus", "/equipe", "/reglages", "/catalogue", "/fournisseurs", "/commandes", "/factures-achat", "/stock"] },
+  { href: "/plus", label: "Plus", icon: "menu", ready: true, match: ["/plus", "/equipe", "/reglages", "/catalogue", "/fournisseurs", "/commandes", "/factures-achat", "/stock", "/parc", "/fluides"] },
 ];
 
 export function BottomNav({ permissions }: { permissions: readonly string[] }) {
   const pathname = usePathname();
-  const items = ITEMS.filter((i) => !i.permission || permissions.includes(i.permission));
+  const items = ITEMS.filter((i) => (!i.permission || permissions.includes(i.permission)) && (!i.anyOf || i.anyOf.some((p) => permissions.includes(p))));
   return (
     <nav
       aria-label="Navigation principale"

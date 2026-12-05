@@ -19,10 +19,10 @@ export const PERMISSION_GROUPS = [
   {
     label: "Terrain",
     permissions: [
-      { key: "interventions.realiser", label: "Réaliser ses interventions (rapport, photos, signature)", ready: false },
-      { key: "planning.tous", label: "Voir et organiser le planning de toute l'équipe", ready: false },
-      { key: "parc.modifier", label: "Modifier le parc d'équipements", ready: false },
-      { key: "fluides.registre", label: "Tenir le registre des fluides", ready: false },
+      { key: "interventions.realiser", label: "Réaliser ses interventions (rapport, photos, signature, fiche fluides)", ready: true },
+      { key: "planning.tous", label: "Voir et organiser le planning de toute l'équipe", ready: true },
+      { key: "parc.modifier", label: "Créer et modifier le parc d'équipements", ready: true },
+      { key: "fluides.registre", label: "Tenir le registre des fluides (bouteilles, bilan annuel)", ready: true },
     ],
   },
   {

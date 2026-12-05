@@ -12,6 +12,8 @@ export type NavItem = {
   ready: boolean;
   /** Droit nécessaire pour voir la rubrique (sinon visible par tous). */
   permission?: Permission;
+  /** Visible si l'un de ces droits est accordé. */
+  anyOf?: Permission[];
   /** Préfixes d'URL considérés comme « dans » la rubrique. */
   match?: string[];
 };
@@ -31,9 +33,9 @@ export const NAV: NavSection[] = [
   {
     label: "Terrain",
     items: [
-      { href: "/planning", label: "Planning", icon: "calendar", ready: false },
-      { href: "/parc", label: "Parc", icon: "box", ready: false },
-      { href: "/fluides", label: "Fluides", icon: "drop", ready: false, permission: "fluides.registre" },
+      { href: "/planning", label: "Planning", icon: "calendar", ready: true, anyOf: ["planning.tous", "interventions.realiser"], match: ["/planning", "/interventions"] },
+      { href: "/parc", label: "Parc", icon: "box", ready: true, permission: "clients.voir" },
+      { href: "/fluides", label: "Fluides", icon: "drop", ready: true, permission: "fluides.registre" },
     ],
   },
   {
@@ -58,7 +60,7 @@ export const NAV: NavSection[] = [
 export function visibleNav(permissions: readonly string[]): NavSection[] {
   return NAV.map((s) => ({
     ...s,
-    items: s.items.filter((i) => !i.permission || permissions.includes(i.permission)),
+    items: s.items.filter((i) => (!i.permission || permissions.includes(i.permission)) && (!i.anyOf || i.anyOf.some((p) => permissions.includes(p)))),
   })).filter((s) => s.items.length > 0);
 }
 

@@ -19,6 +19,9 @@ import { DocStatusBadge } from "@/components/documents/doc-status";
 import { listDocuments } from "@/server/documents";
 import { DOC_LABELS, type DocKind } from "@/lib/documents";
 import { euros } from "@/lib/catalog";
+import { listEquipments } from "@/server/equipments";
+import { interventionsFor } from "@/server/interventions";
+import { EquipmentSection, InterventionSection } from "@/components/terrain/sections";
 import { archiveClientAction } from "../actions";
 
 export async function generateMetadata({
@@ -47,6 +50,8 @@ export default async function ClientPage({
     canInvoices ? listDocuments(ctx, { family: "factures", clientId: client.id, limit: 50 }) : null,
   ]);
   const docs = [...(quotes?.rows ?? []), ...(invoices?.rows ?? [])].sort((a, b) => +b.createdAt - +a.createdAt);
+  const canPlan = can(session, "planning.tous") || can(session, "interventions.realiser");
+  const [parc, interventions] = await Promise.all([listEquipments(ctx, { clientId: client.id }), interventionsFor(ctx, { clientId: client.id })]);
   const billing = [
     client.addressLine1,
     client.addressLine2,
@@ -199,6 +204,15 @@ export default async function ClientPage({
               ))}
             </ul>
           )}
+
+          <EquipmentSection
+            rows={parc.rows}
+            today={parc.today}
+            newHref={can(session, "parc.modifier") ? `/parc/nouveau?client=${client.id}` : null}
+            labelsHref={`/etiquettes?client=${client.id}`}
+          />
+
+          {canPlan && <InterventionSection rows={interventions} tz={session.orgTimezone} newHref={`/interventions/nouvelle?client=${client.id}`} />}
 
           {(canQuotes || canInvoices) && (
             <>
