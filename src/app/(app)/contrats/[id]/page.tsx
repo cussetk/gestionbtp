@@ -9,7 +9,7 @@ import { equipmentKindLabel } from "@/lib/fluids";
 import { formatRate } from "@/lib/tax";
 import { displayStatus, type DocKind } from "@/lib/documents";
 import { getContract } from "@/server/contracts";
-import { ButtonLink, Card, Icon, PageHeader, SectionTitle, buttonStyles, cx } from "@/components/ui";
+import { ButtonLink, Card, Icon, PageHeader, SectionTitle, cx } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { DocStatusBadge } from "@/components/documents/doc-status";
 import { InterventionStatusBadge } from "@/components/terrain/badges";
@@ -184,7 +184,7 @@ export default async function ContractPage({ params }: PageProps<"/contrats/[id]
           )}
           <p className={cx("mt-4 text-xs text-slate-500")}>
             Les factures sont préparées en brouillon avec la période couverte : rien n&apos;est émis sans votre validation.{" "}
-            <Link href="/relances" className={cx(buttonStyles.ghost, "inline min-h-0 p-0 text-xs")}>
+            <Link href="/relances" className="font-bold text-brand-700 hover:underline">
               Voir les relances
             </Link>
           </p>
