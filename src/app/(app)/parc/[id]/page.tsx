@@ -127,9 +127,14 @@ export default async function EquipmentPage({ params }: PageProps<"/parc/[id]">)
             <div className="size-28 shrink-0" aria-label="QR code de l'appareil" role="img" dangerouslySetInnerHTML={{ __html: svg }} />
             <div className="min-w-0 space-y-2">
               <p className="text-sm text-slate-600">À coller sur l&apos;appareil : en le scannant, votre client retrouve l&apos;appareil et vous contacte ; vos techniciens ouvrent directement cette fiche.</p>
-              <a href={`/etiquettes?ids=${e.id}`} target="_blank" rel="noopener" className={cx(buttonStyles.secondary, "min-h-10 px-3 text-sm")}>
-                Imprimer l&apos;étiquette
-              </a>
+              <div className="flex flex-wrap gap-2">
+                <a href={`/etiquettes?ids=${e.id}`} target="_blank" rel="noopener" className={cx(buttonStyles.secondary, "min-h-10 px-3 text-sm")}>
+                  Imprimer l&apos;étiquette
+                </a>
+                <a href={`${qrUrl}?apercu=1`} target="_blank" rel="noopener" className="flex min-h-10 items-center px-2 text-sm font-bold text-brand-700">
+                  Page vue par le client
+                </a>
+              </div>
             </div>
           </Card>
 

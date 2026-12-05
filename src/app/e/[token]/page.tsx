@@ -13,12 +13,13 @@ export const metadata: Metadata = { title: "Équipement", robots: { index: false
  * Page ouverte en scannant le QR code collé sur l'appareil. Aucun nom ni adresse de client :
  * seulement l'appareil et l'entreprise qui l'entretient.
  */
-export default async function PublicEquipmentPage({ params }: PageProps<"/e/[token]">) {
+export default async function PublicEquipmentPage({ params, searchParams }: PageProps<"/e/[token]">) {
   const { token } = await params;
+  const preview = "apercu" in (await searchParams);
   const e = await equipmentByQr(token);
   if (!e) notFound();
   const session = await currentSession();
-  if (session && session.orgId === e.orgId && session.orgStatus === "active") redirect(`/parc/${e.id}`);
+  if (!preview && session && session.orgId === e.orgId && session.orgStatus === "active") redirect(`/parc/${e.id}`);
   const title = [e.brand, e.model].filter(Boolean).join(" ") || equipmentKindLabel(e.kind);
   const message = `Bonjour, je vous contacte au sujet de mon appareil ${title}${e.serial ? ` (n° de série ${e.serial})` : ""}${e.city ? ` à ${e.city}` : ""}.`;
   const wa = whatsappLink(e.company.phone, message);
