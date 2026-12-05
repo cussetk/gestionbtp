@@ -8,7 +8,7 @@
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { and, asc, eq, gt, lt } from "drizzle-orm";
-import { getDb, perfLog } from "@/db";
+import { getDb, perfLog, SLOW_MS } from "@/db";
 import { memberships, organizations, sessions, users } from "@/db/schema";
 import type { SignUpInput } from "@/lib/validation";
 import { effectivePermissions, type Permission } from "@/lib/permissions";
@@ -188,7 +188,7 @@ export async function getSessionContext(token: string | undefined): Promise<Sess
     )
     .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, now)));
 
-  perfLog(`session : ${Math.round(performance.now() - t0)} ms`);
+  if (performance.now() - t0 > SLOW_MS) perfLog(`session lente : ${Math.round(performance.now() - t0)} ms`);
   if (!row) return null;
 
   // Prolonge si la moitié de la durée est écoulée (évite une écriture à chaque page).

@@ -58,8 +58,10 @@ export function getDb(): Promise<Db> {
   return globalForDb.__dbPromise;
 }
 
-/** Mesures (journal Vercel) : temps d'attente d'une connexion et durée de chaque transaction. */
+/** Surveillance (journal Vercel) : transactions lentes et ouvertures de connexion. */
 const PERF = process.env.VERCEL === "1" || process.env.DB_PERF === "1";
+/** Seules les opérations lentes sont notées (veille de la base, connexion bloquée…). */
+export const SLOW_MS = 500;
 export function perfLog(message: string) {
   if (PERF) console.log(`[db] ${message}`);
 }
@@ -72,7 +74,7 @@ export async function withTenant<T>(orgId: string, fn: (tx: Tx) => Promise<T>): 
   try {
     return await runTenant(db, orgId, fn, () => (t1 = performance.now()));
   } finally {
-    perfLog(`transaction : attente ${Math.round((t1 || performance.now()) - t0)} ms, total ${Math.round(performance.now() - t0)} ms`);
+    if (performance.now() - t0 > SLOW_MS) perfLog(`transaction lente : attente ${Math.round((t1 || performance.now()) - t0)} ms, total ${Math.round(performance.now() - t0)} ms`);
   }
 }
 
