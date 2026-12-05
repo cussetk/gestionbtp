@@ -908,13 +908,26 @@ export async function addPayment(ctx: Ctx, input: PaymentRecordInput): Promise<v
   });
 }
 
-export async function removePayment(ctx: Ctx, paymentId: string): Promise<{ documentId: string }> {
+/**
+ * Annule un règlement saisi par erreur (chèque rejeté, mauvaise facture…). Rien n'est effacé :
+ * le règlement reste visible, barré, avec la date, l'auteur et le motif ; la comptabilité passe
+ * l'écriture inverse à la date d'annulation.
+ */
+export async function cancelPayment(ctx: Ctx, paymentId: string, reason: string): Promise<{ documentId: string }> {
   assertCan(ctx, "factures.emettre");
+  const why = reason.trim().slice(0, 300);
+  if (!why) throw new DocumentError("Indiquez le motif de l'annulation.");
   return withTenant(ctx.orgId, async (tx) => {
-    const [p] = await tx.select().from(documentPayments).where(eq(documentPayments.id, paymentId));
+    const [p] = await tx.select().from(documentPayments).where(eq(documentPayments.id, paymentId)).for("update");
     if (!p) throw new NotFoundError("Règlement introuvable");
+    if (p.cancelledAt) throw new DocumentError("Ce règlement est déjà annulé.");
     const doc = await lockedDoc(tx, p.documentId);
-    await tx.delete(documentPayments).where(eq(documentPayments.id, paymentId));
+    const tzRows = (await tx.execute(sql`select timezone from organizations where id = ${ctx.orgId}`)) as unknown as { rows: { timezone: string }[] };
+    const now = new Date();
+    await tx
+      .update(documentPayments)
+      .set({ cancelledAt: now, cancelledOn: localDate(tzRows.rows[0]?.timezone ?? "Europe/Paris", now), cancelledBy: ctx.userId, cancelReason: why })
+      .where(eq(documentPayments.id, paymentId));
     await tx.update(documents).set({ paidCents: Math.max(0, doc.paidCents - p.amountCents) }).where(eq(documents.id, doc.id));
     return { documentId: doc.id };
   });

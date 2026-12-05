@@ -39,10 +39,10 @@ export async function GET(req: Request) {
   }
   if (type === "reglements") {
     const rows = [
-      ...data.payments.map((p) => [p.paidOn, "Encaissement", data.client.get(p.clientId)!.name, p.number ?? "", PAYMENT_METHOD_LABELS[p.method as keyof typeof PAYMENT_METHOD_LABELS] ?? p.method, p.reference ?? "", amount(p.amountCents), p.bankCheckedOn ?? ""]),
-      ...data.paidPurchases.map((p) => [p.paidOn!, "Paiement fournisseur", data.supplier.get(p.supplierId)!.name, p.supplierNumber, p.paymentMethod ? PAYMENT_METHOD_LABELS[p.paymentMethod] : "", "", amount(-p.totalTtcCents), p.bankCheckedOn ?? ""]),
+      ...data.payments.map((p) => [p.paidOn, "Encaissement", data.client.get(p.clientId)!.name, p.number ?? "", PAYMENT_METHOD_LABELS[p.method as keyof typeof PAYMENT_METHOD_LABELS] ?? p.method, p.reference ?? "", amount(p.amountCents), p.bankCheckedOn ?? "", p.cancelledOn ? `Annulé le ${p.cancelledOn} : ${p.cancelReason ?? ""}` : ""]),
+      ...data.paidPurchases.map((p) => [p.paidOn!, "Paiement fournisseur", data.supplier.get(p.supplierId)!.name, p.supplierNumber, p.paymentMethod ? PAYMENT_METHOD_LABELS[p.paymentMethod] : "", "", amount(-p.totalTtcCents), p.bankCheckedOn ?? "", ""]),
     ].sort((a, b) => String(a[0]).localeCompare(String(b[0])));
-    return file(toCsv(["Date", "Sens", "Tiers", "Pièce", "Mode", "Référence", "Montant", "Pointé le"], rows), `reglements_${suffix}.csv`, "text/csv");
+    return file(toCsv(["Date", "Sens", "Tiers", "Pièce", "Mode", "Référence", "Montant", "Pointé le", "Annulation"], rows), `reglements_${suffix}.csv`, "text/csv");
   }
   if (type === "ecritures") {
     const rows = data.entries

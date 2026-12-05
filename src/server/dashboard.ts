@@ -100,7 +100,7 @@ export async function salesFigures(ctx: Ctx): Promise<SalesFigures> {
       const collected = (await tx.execute(sql`
         select coalesce(sum(p.amount_cents), 0) as total
         from document_payments p join documents d on d.id = p.document_id
-        where p.deleted_at is null and d.deleted_at is null and p.paid_on >= ${monthStart}`)) as unknown as { rows: { total: unknown }[] };
+        where p.deleted_at is null and p.cancelled_at is null and d.deleted_at is null and p.paid_on >= ${monthStart}`)) as unknown as { rows: { total: unknown }[] };
       const byMonth = new Map(months.rows.map((r) => [r.month, n(r.ht)]));
       const list: { month: string; htCents: number }[] = [];
       for (let k = 0; k < 12; k++) {

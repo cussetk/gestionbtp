@@ -169,12 +169,13 @@ function PeriodView({ view, data, periodKey }: { view: Exclude<View, "plan">; da
   }
   if (view === "reglements") {
     const rows = [
-      ...data.clientPayments.map((p) => ({ kind: "client" as const, id: p.id, on: p.paidOn, who: p.client.name, piece: p.number ?? "", method: PAYMENT_METHOD_LABELS[p.method as keyof typeof PAYMENT_METHOD_LABELS] ?? p.method, cents: p.amountCents, checked: !!p.bankCheckedOn, href: `/documents/${p.documentId}` })),
-      ...data.supplierPayments.map((p) => ({ kind: "fournisseur" as const, id: p.id, on: p.paidOn!, who: p.supplier.name, piece: p.supplierNumber, method: p.paymentMethod ? PAYMENT_METHOD_LABELS[p.paymentMethod] : "", cents: -p.totalTtcCents, checked: !!p.bankCheckedOn, href: `/factures-achat/${p.id}` })),
+      ...data.clientPayments.map((p) => ({ kind: "client" as const, id: p.id, on: p.paidOn, who: p.client.name, piece: p.number ?? "", method: PAYMENT_METHOD_LABELS[p.method as keyof typeof PAYMENT_METHOD_LABELS] ?? p.method, cents: p.amountCents, checked: !!p.bankCheckedOn, href: `/documents/${p.documentId}`, cancelled: p.cancelledOn ? `annulé le ${formatIsoDate(p.cancelledOn, "medium")} : ${p.cancelReason ?? ""}` : null })),
+      ...data.supplierPayments.map((p) => ({ kind: "fournisseur" as const, id: p.id, on: p.paidOn!, who: p.supplier.name, piece: p.supplierNumber, method: p.paymentMethod ? PAYMENT_METHOD_LABELS[p.paymentMethod] : "", cents: -p.totalTtcCents, checked: !!p.bankCheckedOn, href: `/factures-achat/${p.id}`, cancelled: null as string | null })),
     ].sort((a, b) => a.on.localeCompare(b.on));
-    const inSum = rows.filter((r) => r.cents > 0).reduce((t, r) => t + r.cents, 0);
-    const outSum = -rows.filter((r) => r.cents < 0).reduce((t, r) => t + r.cents, 0);
-    const unchecked = rows.filter((r) => !r.checked && r.method !== "Espèces");
+    const live = rows.filter((r) => !r.cancelled);
+    const inSum = live.filter((r) => r.cents > 0).reduce((t, r) => t + r.cents, 0);
+    const outSum = -live.filter((r) => r.cents < 0).reduce((t, r) => t + r.cents, 0);
+    const unchecked = live.filter((r) => !r.checked && r.method !== "Espèces");
     return (
       <>
         <Kpis
@@ -200,8 +201,9 @@ function PeriodView({ view, data, periodKey }: { view: Exclude<View, "plan">; da
                       {formatIsoDate(r.on, "medium")}, {r.piece}
                       {r.method ? `, ${r.method}` : ""}
                     </span>
+                    {r.cancelled && <span className="block truncate text-xs font-medium text-slate-600">Règlement {r.cancelled}</span>}
                   </span>
-                  <span className={cx("shrink-0 font-bold tabular-nums", r.cents > 0 ? "text-emerald-800" : "text-ink")}>
+                  <span className={cx("shrink-0 font-bold tabular-nums", r.cents > 0 ? "text-emerald-800" : "text-ink", r.cancelled && "text-slate-400 line-through")}>
                     {r.cents > 0 ? "+ " : "− "}
                     {euros(Math.abs(r.cents))}
                   </span>

@@ -7,11 +7,12 @@
  */
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import { and, asc, eq, gt, lt } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, lt } from "drizzle-orm";
 import { getDb, perfLog, SLOW_MS } from "@/db";
-import { memberships, organizations, sessions, users } from "@/db/schema";
+import { memberships, organizations, passwordResets, sessions, users } from "@/db/schema";
 import type { SignUpInput } from "@/lib/validation";
 import { effectivePermissions, type Permission } from "@/lib/permissions";
+import { TERMS_VERSION } from "@/lib/legal";
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number, opts: object) => Promise<Buffer>;
 
@@ -91,11 +92,13 @@ export async function createSession(userId: string, orgId: string) {
   return { token, expiresAt };
 }
 
+export { TERMS_VERSION };
+
 /**
  * Crée l'espace d'un nouveau climaticien et son compte propriétaire.
  * L'espace reste « en attente » jusqu'à sa validation par le gestionnaire de la plateforme.
  */
-export async function signUp(input: SignUpInput) {
+export async function signUp(input: SignUpInput, opts: { acceptedTerms?: boolean } = {}) {
   const db = await getDb();
   const passwordHash = await hashPassword(input.password);
 
@@ -105,7 +108,12 @@ export async function signUp(input: SignUpInput) {
 
     const [org] = await tx
       .insert(organizations)
-      .values({ name: input.orgName, timezone: input.timezone, status: "en_attente" })
+      .values({
+        name: input.orgName,
+        timezone: input.timezone,
+        status: "en_attente",
+        ...(opts.acceptedTerms ? { termsAcceptedAt: new Date(), termsVersion: TERMS_VERSION } : {}),
+      })
       .returning({ id: organizations.id });
     const [user] = await tx
       .insert(users)
@@ -124,6 +132,14 @@ export async function signUp(input: SignUpInput) {
   return createSession(userId, orgId);
 }
 
+export const MAX_FAILED_LOGINS = 5;
+export const LOCK_MINUTES = 15;
+
+function lockedMessage(until: Date): string {
+  const minutes = Math.max(1, Math.ceil((until.getTime() - Date.now()) / 60_000));
+  return `Trop d'essais ratés : réessayez dans ${minutes} minute${minutes > 1 ? "s" : ""}, ou demandez un lien de réinitialisation à votre responsable.`;
+}
+
 export async function signIn(email: string, password: string) {
   const db = await getDb();
   const [user] = await db.select().from(users).where(eq(users.email, email.trim().toLowerCase()));
@@ -133,9 +149,17 @@ export async function signIn(email: string, password: string) {
     await verifyPassword(password, await dummyHash);
     throw new AuthError("E-mail ou mot de passe incorrect");
   }
-  if (!(await verifyPassword(password, user.passwordHash))) {
-    throw new AuthError("E-mail ou mot de passe incorrect");
+  if (user.lockedUntil && user.lockedUntil > new Date()) {
+    throw new AuthError(lockedMessage(user.lockedUntil));
   }
+  if (!(await verifyPassword(password, user.passwordHash))) {
+    // Trop d'essais ratés d'affilée : compte bloqué quelques minutes (contre les essais en série).
+    const failed = user.failedLogins + 1;
+    const lockedUntil = failed >= MAX_FAILED_LOGINS ? new Date(Date.now() + LOCK_MINUTES * 60_000) : null;
+    await db.update(users).set({ failedLogins: lockedUntil ? 0 : failed, lockedUntil }).where(eq(users.id, user.id));
+    throw new AuthError(lockedUntil ? lockedMessage(lockedUntil) : "E-mail ou mot de passe incorrect");
+  }
+  if (user.failedLogins || user.lockedUntil) await db.update(users).set({ failedLogins: 0, lockedUntil: null }).where(eq(users.id, user.id));
   if (!user.isPlatformAdmin && isBootstrapAdmin(user.email)) {
     await db.update(users).set({ isPlatformAdmin: true }).where(eq(users.id, user.id));
   }
@@ -232,4 +256,50 @@ export async function revokeSessions(userId: string, orgId: string) {
 export async function purgeExpiredSessions() {
   const db = await getDb();
   await db.delete(sessions).where(lt(sessions.expiresAt, new Date()));
+}
+
+// ─── Réinitialisation du mot de passe (sans e-mail) ──────────────────────
+
+export const RESET_HOURS = 24;
+
+/**
+ * Crée un lien de réinitialisation pour `userId`, à transmettre à la personne (WhatsApp, SMS…).
+ * Le droit de le faire (responsable de l'entreprise ou gestionnaire) est vérifié par l'appelant.
+ */
+export async function createPasswordReset(userId: string, createdBy: string): Promise<{ token: string; expiresAt: Date }> {
+  const db = await getDb();
+  const token = randomBytes(32).toString("base64url");
+  const expiresAt = new Date(Date.now() + RESET_HOURS * 3_600_000);
+  await db.transaction(async (tx) => {
+    // Un seul lien valable à la fois.
+    await tx.update(passwordResets).set({ usedAt: new Date() }).where(and(eq(passwordResets.userId, userId), isNull(passwordResets.usedAt)));
+    await tx.insert(passwordResets).values({ userId, tokenHash: hashToken(token), expiresAt, createdBy });
+  });
+  return { token, expiresAt };
+}
+
+/** Lien encore valable ? (Pour afficher le formulaire.) */
+export async function peekPasswordReset(token: string): Promise<{ fullName: string; email: string } | null> {
+  const db = await getDb();
+  const [row] = await db
+    .select({ fullName: users.fullName, email: users.email, expiresAt: passwordResets.expiresAt, usedAt: passwordResets.usedAt })
+    .from(passwordResets)
+    .innerJoin(users, eq(users.id, passwordResets.userId))
+    .where(eq(passwordResets.tokenHash, hashToken(token)));
+  if (!row || row.usedAt || row.expiresAt < new Date()) return null;
+  return { fullName: row.fullName, email: row.email };
+}
+
+/** Nouveau mot de passe : le lien est consommé, toutes les sessions ouvertes sont fermées. */
+export async function consumePasswordReset(token: string, password: string): Promise<{ email: string }> {
+  const db = await getDb();
+  const passwordHash = await hashPassword(password);
+  return db.transaction(async (tx) => {
+    const [reset] = await tx.select().from(passwordResets).where(eq(passwordResets.tokenHash, hashToken(token))).for("update");
+    if (!reset || reset.usedAt || reset.expiresAt < new Date()) throw new AuthError("Ce lien n'est plus valable : demandez-en un nouveau à votre responsable.");
+    await tx.update(passwordResets).set({ usedAt: new Date() }).where(eq(passwordResets.id, reset.id));
+    const [u] = await tx.update(users).set({ passwordHash, failedLogins: 0, lockedUntil: null }).where(eq(users.id, reset.userId)).returning({ email: users.email });
+    await tx.delete(sessions).where(eq(sessions.userId, reset.userId));
+    return { email: u.email };
+  });
 }

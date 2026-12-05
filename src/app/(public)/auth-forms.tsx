@@ -4,7 +4,7 @@ import Link from "@/components/link";
 import { useActionState } from "react";
 import { Field, FormError, TextInput } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
-import { signInAction, signUpAction, type AuthState } from "./actions";
+import { resetPasswordAction, signInAction, signUpAction, type AuthState } from "./actions";
 
 export function SignInForm() {
   const [state, action] = useActionState<AuthState, FormData>(signInAction, {});
@@ -19,6 +19,11 @@ export function SignInForm() {
         <TextInput name="password" type="password" autoComplete="current-password" required error={e.password} />
       </Field>
       <SubmitButton className="w-full" pendingLabel="Connexion…">Se connecter</SubmitButton>
+      <p className="text-center text-sm">
+        <Link href="/mot-de-passe-oublie" className="font-medium text-slate-600 underline">
+          Mot de passe oublié ?
+        </Link>
+      </p>
       <p className="text-center text-sm text-slate-600">
         Pas encore de compte ?{" "}
         <Link href="/inscription" className="font-bold text-brand-700 underline">
@@ -69,6 +74,25 @@ export function SignUpForm() {
       <Field label="Mot de passe" name="password" error={e.password} hint="10 caractères minimum.">
         <TextInput name="password" type="password" autoComplete="new-password" minLength={10} required error={e.password} />
       </Field>
+      <label className="flex items-start gap-3 text-sm text-slate-700">
+        <input type="checkbox" name="acceptTerms" className="mt-0.5 size-5 shrink-0 accent-brand-600" defaultChecked={v.acceptTerms === "on"} aria-invalid={e.acceptTerms ? true : undefined} />
+        <span>
+          J&apos;accepte les{" "}
+          <a href="/conditions" target="_blank" className="font-bold text-brand-700 underline">
+            conditions de la bêta
+          </a>{" "}
+          (dont le{" "}
+          <a href="/sous-traitance" target="_blank" className="font-bold text-brand-700 underline">
+            contrat de sous-traitance des données
+          </a>
+          ) et j&apos;ai lu la{" "}
+          <a href="/confidentialite" target="_blank" className="font-bold text-brand-700 underline">
+            politique de confidentialité
+          </a>
+          .
+        </span>
+      </label>
+      {e.acceptTerms && <p className="-mt-2 text-sm font-medium text-red-600">{e.acceptTerms}</p>}
       <SubmitButton className="w-full" pendingLabel="Création…">Créer mon espace</SubmitButton>
       <p className="text-center text-xs text-slate-500">
         Vos données sont hébergées dans l&apos;Union européenne et ne sont jamais revendues.
@@ -79,6 +103,26 @@ export function SignUpForm() {
           Se connecter
         </Link>
       </p>
+    </form>
+  );
+}
+
+export function ResetPasswordForm({ token }: { token: string }) {
+  const [state, action] = useActionState<AuthState, FormData>(resetPasswordAction, {});
+  const e = state.errors ?? {};
+  return (
+    <form action={action} className="space-y-4">
+      <input type="hidden" name="token" value={token} />
+      <FormError message={e._form} />
+      <Field label="Nouveau mot de passe" name="password" error={e.password} hint="10 caractères minimum.">
+        <TextInput name="password" type="password" autoComplete="new-password" required minLength={10} error={e.password} />
+      </Field>
+      <Field label="Confirmez le mot de passe" name="confirm" error={e.confirm}>
+        <TextInput name="confirm" type="password" autoComplete="new-password" required minLength={10} error={e.confirm} />
+      </Field>
+      <SubmitButton className="w-full" pendingLabel="Enregistrement…">
+        Enregistrer le mot de passe
+      </SubmitButton>
     </form>
   );
 }

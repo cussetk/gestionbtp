@@ -989,3 +989,11 @@ export const accountingSettingsInput = z.object({
     cash: z.object({ code: journalCode, label: requiredText("Libellé du journal", 60) }),
   }),
 });
+
+export const passwordResetInput = z
+  .object({
+    token: z.string().min(20).max(200),
+    password: z.string().min(10, { error: "10 caractères minimum" }).max(200, { error: "200 caractères maximum" }),
+    confirm: z.string(),
+  })
+  .refine((v) => v.password === v.confirm, { error: "Les deux mots de passe ne sont pas identiques", path: ["confirm"] });

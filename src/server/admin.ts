@@ -5,6 +5,7 @@
  * volumes (nombre de clients…), jamais le contenu métier (fiches clients, devis…).
  * Chaque action est inscrite au journal.
  */
+import { createPasswordReset } from "./auth";
 import { and, desc, eq, ilike, ne, or, sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
 import { adminEvents, memberships, organizations, users } from "@/db/schema";
@@ -186,4 +187,19 @@ export async function addAdminNote(ctx: AdminCtx, orgId: string, note: string) {
   assertAdmin(ctx);
   const db = await getDb();
   await db.insert(adminEvents).values({ orgId, adminUserId: ctx.userId, action: "note", detail: note });
+}
+
+/** Lien de réinitialisation du mot de passe d'un compte d'une entreprise (journalisé). */
+export async function adminResetLink(ctx: AdminCtx, orgId: string, userId: string): Promise<{ token: string; expiresAt: Date; fullName: string; phone: string | null }> {
+  assertAdmin(ctx);
+  const db = await getDb();
+  const [m] = await db
+    .select({ fullName: users.fullName, email: users.email, phone: users.phone })
+    .from(memberships)
+    .innerJoin(users, eq(users.id, memberships.userId))
+    .where(and(eq(memberships.orgId, orgId), eq(memberships.userId, userId)));
+  if (!m) throw new NotFoundError("Compte introuvable");
+  const { token, expiresAt } = await createPasswordReset(userId, ctx.userId);
+  await db.insert(adminEvents).values({ orgId, adminUserId: ctx.userId, action: "lien de réinitialisation du mot de passe", detail: m.email });
+  return { token, expiresAt, fullName: m.fullName, phone: m.phone };
 }

@@ -6,7 +6,8 @@ import { redirect } from "next/navigation";
 import { requirePermission, toCtx } from "@/lib/session";
 import { ForbiddenError } from "@/lib/permissions";
 import { fieldErrors, formList, formToObject, invitationInput, memberUpdateInput } from "@/lib/validation";
-import { createInvitation, revokeInvitation, setMemberActive, TeamError, updateMember } from "@/server/team";
+import { createInvitation, memberResetLink, revokeInvitation, setMemberActive, TeamError, updateMember } from "@/server/team";
+import { requestOrigin } from "@/lib/origin";
 import { NotFoundError } from "@/server/clients";
 
 export type InviteState = {
@@ -76,4 +77,18 @@ export async function revokeInvitationAction(form: FormData) {
   await revokeInvitation(ctx, String(form.get("id")));
   revalidatePath("/equipe");
   redirect("/equipe");
+}
+
+export type ResetLinkState = { url?: string; name?: string; phone?: string | null; error?: string; at?: number };
+
+/** Lien de réinitialisation du mot de passe d'un membre (pas d'e-mail : on le transmet soi-même). */
+export async function memberResetLinkAction(_prev: ResetLinkState, form: FormData): Promise<ResetLinkState> {
+  const c = toCtx(await requirePermission("equipe.gerer"));
+  try {
+    const r = await memberResetLink(c, String(form.get("userId") ?? ""));
+    return { url: `${await requestOrigin()}/reinitialiser/${r.token}`, name: r.fullName, phone: r.phone, at: Date.now() };
+  } catch (err) {
+    if (err instanceof TeamError || err instanceof NotFoundError || err instanceof ForbiddenError) return { error: err.message };
+    throw err;
+  }
 }

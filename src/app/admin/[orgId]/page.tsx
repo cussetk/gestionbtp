@@ -1,3 +1,5 @@
+import { ResetLinkPanel } from "@/components/reset-link";
+import { adminResetLinkAction } from "../actions";
 import type { Metadata } from "next";
 import { requirePlatformAdmin } from "@/lib/session";
 import { getOrganizationForAdmin } from "@/server/admin";
@@ -80,6 +82,9 @@ export default async function AdminOrgPage({ params }: PageProps<"/admin/[orgId]
             <p className="text-slate-500">
               {m.email} · dernière connexion {formatDateTime(m.lastLoginAt)}
             </p>
+            <div className="mt-2">
+              <ResetLinkPanel action={adminResetLinkAction} fields={{ orgId: org.id, userId: m.userId }} who={m.fullName} />
+            </div>
           </li>
         ))}
       </ul>

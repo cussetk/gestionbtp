@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { requirePlatformAdmin } from "@/lib/session";
 import { adminNoteInput, adminPlanInput, adminStatusInput, demoResetInput, demoSpaceInput, fieldErrors, formToObject } from "@/lib/validation";
-import { addAdminNote, setOrganizationPlan, setOrganizationStatus } from "@/server/admin";
+import { addAdminNote, adminResetLink, setOrganizationPlan, setOrganizationStatus } from "@/server/admin";
+import { requestOrigin } from "@/lib/origin";
+import { NotFoundError } from "@/server/clients";
 import { createDemoSpace, resetDemoSpace } from "@/server/demo";
 import { AuthError } from "@/server/auth";
 
@@ -73,4 +75,18 @@ export async function resetDemoAction(_prev: DemoFormState, form: FormData): Pro
   revalidatePath("/admin");
   revalidatePath("/admin/demo");
   return { ok: "Données remises à zéro : un jeu neuf, daté d'aujourd'hui.", at: Date.now() };
+}
+
+export type AdminResetState = { url?: string; name?: string; phone?: string | null; error?: string; at?: number };
+
+export async function adminResetLinkAction(_prev: AdminResetState, form: FormData): Promise<AdminResetState> {
+  const ctx = await adminCtx();
+  try {
+    const r = await adminResetLink(ctx, String(form.get("orgId") ?? ""), String(form.get("userId") ?? ""));
+    revalidatePath(`/admin/${form.get("orgId")}`);
+    return { url: `${await requestOrigin()}/reinitialiser/${r.token}`, name: r.fullName, phone: r.phone, at: Date.now() };
+  } catch (err) {
+    if (err instanceof NotFoundError) return { error: err.message };
+    throw err;
+  }
 }

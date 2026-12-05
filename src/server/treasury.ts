@@ -35,7 +35,7 @@ export async function getTreasury(ctx: Ctx) {
       const [a] = await tx
         .select({ total: sql<number>`coalesce(sum(${documentPayments.amountCents}), 0)::int` })
         .from(documentPayments)
-        .where(and(isNull(documentPayments.deletedAt), gt(documentPayments.paidOn, balanceOn), sql`${documentPayments.paidOn} <= ${today}`));
+        .where(and(isNull(documentPayments.deletedAt), isNull(documentPayments.cancelledAt), gt(documentPayments.paidOn, balanceOn), sql`${documentPayments.paidOn} <= ${today}`));
       const [b] = await tx
         .select({ total: sql<number>`coalesce(sum(${purchaseInvoices.totalTtcCents}), 0)::int` })
         .from(purchaseInvoices)

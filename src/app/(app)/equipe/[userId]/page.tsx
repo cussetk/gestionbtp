@@ -8,7 +8,8 @@ import { formatPhone } from "@/lib/text";
 import { ActionRow, Card, PageHeader } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { MemberForm } from "@/components/member-form";
-import { setMemberActiveAction } from "../actions";
+import { memberResetLinkAction, setMemberActiveAction } from "../actions";
+import { ResetLinkPanel } from "@/components/reset-link";
 
 export const metadata: Metadata = { title: "Membre de l'équipe" };
 
@@ -36,6 +37,11 @@ export default async function MemberPage({ params }: PageProps<"/equipe/[userId]
           </ActionRow>
         )}
         <p className="pt-1 text-xs text-slate-500">Dernière connexion : {formatDateTime(member.lastLoginAt, session.orgTimezone)}</p>
+        {member.active && member.userId !== session.userId && (
+          <div className="pt-3">
+            <ResetLinkPanel action={memberResetLinkAction} fields={{ userId: member.userId }} who={member.fullName} />
+          </div>
+        )}
       </Card>
 
       <MemberForm userId={member.userId} title={member.title} permissions={member.permissions} grantable={session.permissions} />

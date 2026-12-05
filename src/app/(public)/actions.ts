@@ -1,9 +1,9 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { AuthError, signIn, signOut, signUp } from "@/server/auth";
+import { AuthError, consumePasswordReset, signIn, signOut, signUp } from "@/server/auth";
 import { clearSessionCookie, readSessionToken, setSessionCookie } from "@/lib/session";
-import { acceptInvitationInput, fieldErrors, formToObject, signInInput, signUpInput } from "@/lib/validation";
+import { acceptInvitationInput, fieldErrors, formToObject, passwordResetInput, signInInput, signUpInput } from "@/lib/validation";
 import { acceptInvitation } from "@/server/team";
 
 export type AuthState = { errors?: Record<string, string>; values?: Record<string, string> };
@@ -11,9 +11,11 @@ export type AuthState = { errors?: Record<string, string>; values?: Record<strin
 export async function signUpAction(_prev: AuthState, form: FormData): Promise<AuthState> {
   const values = formToObject(form);
   const parsed = signUpInput.safeParse(values);
-  if (!parsed.success) return { errors: fieldErrors(parsed.error), values: { ...values, password: "" } };
+  const termsError: Record<string, string> = values.acceptTerms === "on" ? {} : { acceptTerms: "Acceptez les conditions de la bêta pour créer votre espace." };
+  if (!parsed.success) return { errors: { ...fieldErrors(parsed.error), ...termsError }, values: { ...values, password: "" } };
+  if (values.acceptTerms !== "on") return { errors: termsError, values: { ...values, password: "" } };
   try {
-    const { token, expiresAt } = await signUp(parsed.data);
+    const { token, expiresAt } = await signUp(parsed.data, { acceptedTerms: true });
     await setSessionCookie(token, expiresAt);
   } catch (err) {
     if (err instanceof AuthError) return { errors: { [err.field ?? "_form"]: err.message }, values: { ...values, password: "" } };
@@ -55,4 +57,17 @@ export async function signOutAction() {
   await signOut(await readSessionToken());
   await clearSessionCookie();
   redirect("/connexion");
+}
+
+export async function resetPasswordAction(_prev: AuthState, form: FormData): Promise<AuthState> {
+  const values = formToObject(form);
+  const parsed = passwordResetInput.safeParse(values);
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+  try {
+    await consumePasswordReset(parsed.data.token, parsed.data.password);
+  } catch (err) {
+    if (err instanceof AuthError) return { errors: { _form: err.message } };
+    throw err;
+  }
+  redirect("/connexion?reinitialise=1");
 }

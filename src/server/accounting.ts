@@ -81,6 +81,9 @@ async function loadEntries(tx: Tx, orgId: string, p: Period, s: AccountingSettin
       reference: documentPayments.reference,
       createdAt: documentPayments.createdAt,
       bankCheckedOn: documentPayments.bankCheckedOn,
+      cancelledOn: documentPayments.cancelledOn,
+      cancelledAt: documentPayments.cancelledAt,
+      cancelReason: documentPayments.cancelReason,
       number: documents.number,
       clientId: documents.clientId,
     })
@@ -88,6 +91,21 @@ async function loadEntries(tx: Tx, orgId: string, p: Period, s: AccountingSettin
     .innerJoin(documents, eq(documents.id, documentPayments.documentId))
     .where(and(isNull(documentPayments.deletedAt), isNull(documents.deletedAt), between(documentPayments.paidOn, p.from, p.to)))
     .orderBy(asc(documentPayments.paidOn));
+  // Règlements annulés pendant la période : écriture inverse à la date d'annulation.
+  const cancellations = await tx
+    .select({
+      id: documentPayments.id,
+      documentId: documentPayments.documentId,
+      amountCents: documentPayments.amountCents,
+      method: documentPayments.method,
+      cancelledOn: documentPayments.cancelledOn,
+      cancelledAt: documentPayments.cancelledAt,
+      number: documents.number,
+      clientId: documents.clientId,
+    })
+    .from(documentPayments)
+    .innerJoin(documents, eq(documents.id, documentPayments.documentId))
+    .where(and(isNull(documentPayments.deletedAt), isNull(documents.deletedAt), isNotNull(documentPayments.cancelledOn), between(documentPayments.cancelledOn, p.from, p.to)));
   const purchases = await tx
     .select()
     .from(purchaseInvoices)
@@ -99,7 +117,7 @@ async function loadEntries(tx: Tx, orgId: string, p: Period, s: AccountingSettin
     .where(and(isNull(purchaseInvoices.deletedAt), isNotNull(purchaseInvoices.paidOn), between(purchaseInvoices.paidOn, p.from, p.to)))
     .orderBy(asc(purchaseInvoices.paidOn));
 
-  const clientIds = [...new Set([...docs.map((d) => d.clientId), ...payments.map((x) => x.clientId)])];
+  const clientIds = [...new Set([...docs.map((d) => d.clientId), ...payments.map((x) => x.clientId), ...cancellations.map((x) => x.clientId)])];
   const supplierIds = [...new Set([...purchases, ...paidPurchases].map((x) => x.supplierId))];
   await ensureCodes(tx, orgId, "clients", clientIds);
   await ensureCodes(tx, orgId, "suppliers", supplierIds);
@@ -144,11 +162,17 @@ async function loadEntries(tx: Tx, orgId: string, p: Period, s: AccountingSettin
   for (const pay of payments) {
     entries.push(clientPaymentEntry({ id: pay.id, documentId: pay.documentId, documentNumber: pay.number ?? "", paidOn: pay.paidOn, validDate: day(pay.createdAt, pay.paidOn), amountCents: pay.amountCents, method: pay.method, client: client.get(pay.clientId)! }, s));
   }
+  for (const c of cancellations) {
+    const e = clientPaymentEntry({ id: c.id, documentId: c.documentId, documentNumber: c.number ?? "", paidOn: c.cancelledOn!, validDate: day(c.cancelledAt, c.cancelledOn!), amountCents: c.amountCents, method: c.method, client: client.get(c.clientId)! }, s);
+    e.label = e.label.replace(/^Règlement/, "Annulation règlement");
+    for (const l of e.lines) [l.debit, l.credit] = [l.credit, l.debit];
+    entries.push(e);
+  }
   for (const pi of paidPurchases) {
     entries.push(supplierPaymentEntry({ id: pi.id, number: pi.supplierNumber, paidOn: pi.paidOn!, validDate: pi.paidOn!, amountCents: pi.totalTtcCents, method: pi.paymentMethod, supplier: supplier.get(pi.supplierId)! }, s));
   }
   applyLettering(entries);
-  return { entries, salesDocs, docs, payments, purchases, paidPurchases, client, supplier };
+  return { entries, salesDocs, docs, payments, cancellations, purchases, paidPurchases, client, supplier };
 }
 
 export async function accountingSettingsFor(ctx: Ctx): Promise<AccountingSettings> {
@@ -183,7 +207,7 @@ export async function accountingPeriod(ctx: Ctx, period: Period) {
       }
     }
     // Encaissements : la TVA de chaque règlement au prorata de la facture réglée.
-    const paidDocIds = [...new Set(data.payments.map((p) => p.documentId))];
+    const paidDocIds = [...new Set([...data.payments, ...data.cancellations].map((p) => p.documentId))];
     const paidDocs = paidDocIds.length
       ? await tx.select({ id: documents.id, ttc: documents.totalTtcCents }).from(documents).where(inArray(documents.id, paidDocIds))
       : [];
@@ -191,7 +215,11 @@ export async function accountingPeriod(ctx: Ctx, period: Period) {
       ? await tx.select({ documentId: documentLines.documentId, kind: documentLines.kind, ht: documentLines.totalHtCents, bp: documentLines.taxRateBp }).from(documentLines).where(inArray(documentLines.documentId, paidDocIds))
       : [];
     const onPayments = new Map<number, { base: number; vat: number }>();
-    for (const pay of data.payments) {
+    const movements = [
+      ...data.payments.map((p) => ({ documentId: p.documentId, amountCents: p.amountCents })),
+      ...data.cancellations.map((c) => ({ documentId: c.documentId, amountCents: -c.amountCents })),
+    ];
+    for (const pay of movements) {
       const ttc = paidDocs.find((d) => d.id === pay.documentId)?.ttc ?? 0;
       if (ttc <= 0) continue;
       const ratio = pay.amountCents / ttc;

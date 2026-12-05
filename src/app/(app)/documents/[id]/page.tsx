@@ -26,7 +26,7 @@ import { InterventionSection } from "@/components/terrain/sections";
 import { jobSummary } from "@/server/jobs";
 import { marginTone } from "@/lib/jobs";
 import { MarginBadge } from "@/components/jobs/margin";
-import { deleteDraftAction, removePaymentAction } from "../actions";
+import { cancelPaymentAction, deleteDraftAction } from "../actions";
 
 export async function generateMetadata({ params }: PageProps<"/documents/[id]">): Promise<Metadata> {
   const session = await requireActiveSession();
@@ -227,23 +227,35 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
               <SectionTitle>Règlements</SectionTitle>
               <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
                 {payments.map((p) => (
-                  <li key={p.id} className="flex items-center gap-3 px-4 py-3">
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-medium">{PAYMENT_METHOD_LABELS[p.method]}</span>
-                      <span className="block text-xs text-slate-500">
-                        {formatIsoDate(p.paidOn, "medium")}
-                        {p.reference ? `, ${p.reference}` : ""}
+                  <li key={p.id} className="px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <span className={cx("min-w-0 flex-1", p.cancelledAt && "text-slate-400")}>
+                        <span className={cx("block font-medium", p.cancelledAt && "line-through")}>{PAYMENT_METHOD_LABELS[p.method]}</span>
+                        <span className="block text-xs text-slate-500">
+                          {formatIsoDate(p.paidOn, "medium")}
+                          {p.reference ? `, ${p.reference}` : ""}
+                        </span>
                       </span>
-                    </span>
-                    <span className="font-bold tabular-nums">{euros(p.amountCents)}</span>
-                    {canSend && (
-                      <form action={removePaymentAction}>
-                        <input type="hidden" name="id" value={p.id} />
-                        <SubmitButton variant="ghost" className="min-h-10 px-2 text-red-700" pendingLabel="…" confirm="Supprimer ce règlement ?">
-                          <span aria-hidden>✕</span>
-                          <span className="sr-only">Supprimer le règlement</span>
-                        </SubmitButton>
-                      </form>
+                      <span className={cx("font-bold tabular-nums", p.cancelledAt && "text-slate-400 line-through")}>{euros(p.amountCents)}</span>
+                    </div>
+                    {p.cancelledAt ? (
+                      <p className="mt-1 text-xs font-medium text-slate-600">
+                        Annulé le {formatIsoDate(p.cancelledOn, "medium")} : {p.cancelReason}
+                      </p>
+                    ) : (
+                      canSend && (
+                        <details className="mt-1">
+                          <summary className="cursor-pointer text-xs font-bold text-slate-500">Annuler ce règlement</summary>
+                          <form action={cancelPaymentAction} className="mt-2 flex flex-wrap gap-2">
+                            <input type="hidden" name="id" value={p.id} />
+                            <input name="reason" required maxLength={300} placeholder="Motif (ex. chèque rejeté)" className="input min-h-10 min-w-0 flex-1 text-sm" aria-label="Motif de l'annulation" />
+                            <SubmitButton variant="danger" className="min-h-10 px-3 text-sm" pendingLabel="…">
+                              Annuler
+                            </SubmitButton>
+                          </form>
+                          <p className="mt-1 text-xs text-slate-500">Le règlement reste visible, barré : un règlement enregistré ne s&apos;efface pas.</p>
+                        </details>
+                      )
                     )}
                   </li>
                 ))}

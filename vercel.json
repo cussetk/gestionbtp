@@ -1,1 +1,4 @@
-{ "regions": ["fra1"] }
+{
+  "regions": ["fra1"],
+  "crons": [{ "path": "/api/sauvegarde", "schedule": "0 7 * * *" }]
+}

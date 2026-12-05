@@ -24,7 +24,7 @@ import {
   getSharedDocument,
   listDocuments,
   refuseQuote,
-  removePayment,
+  cancelPayment,
   saveDraft,
   sharedPdf,
   signShared,
@@ -287,8 +287,13 @@ describe("cycle complet : devis → signature → acompte → facture → règle
       addPayment(owner, paymentRecordInput.parse({ documentId: invoiceId, paidOn: "2026-11-10", amount: String(inv.totalTtcCents), method: "cheque" })),
     ).rejects.toBeInstanceOf(DocumentError);
     const { payments } = await getDocument(owner, invoiceId);
-    await removePayment(owner, payments[0].id);
-    expect((await getDocument(owner, invoiceId)).doc.paidCents).toBe(0);
+    // Un règlement ne se supprime pas : il s'annule (motif obligatoire), et reste visible.
+    await expect(cancelPayment(owner, payments[0].id, " ")).rejects.toBeInstanceOf(DocumentError);
+    await cancelPayment(owner, payments[0].id, "Chèque rejeté");
+    const after = await getDocument(owner, invoiceId);
+    expect(after.doc.paidCents).toBe(0);
+    expect(after.payments[0]).toMatchObject({ cancelReason: "Chèque rejeté" });
+    await expect(cancelPayment(owner, payments[0].id, "encore")).rejects.toBeInstanceOf(DocumentError);
   });
 
   it("avoir total : la facture est annulée, l'avoir est numéroté dans sa propre série", async () => {

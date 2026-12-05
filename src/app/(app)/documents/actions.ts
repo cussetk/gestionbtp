@@ -20,7 +20,7 @@ import {
   duplicateDocument,
   finalizeDocument,
   refuseQuote,
-  removePayment,
+  cancelPayment,
   saveDraft,
   searchCatalogForDocument,
   searchClientsForDocument,
@@ -181,10 +181,15 @@ export async function addPaymentAction(_prev: PaymentState, form: FormData): Pro
   return { ok: "Règlement enregistré", at: Date.now() };
 }
 
-export async function removePaymentAction(form: FormData) {
+export async function cancelPaymentAction(form: FormData) {
   const c = await ctx();
-  const { documentId } = await removePayment(c, String(form.get("id")));
-  refresh(documentId);
+  try {
+    const { documentId } = await cancelPayment(c, String(form.get("id")), String(form.get("reason") ?? ""));
+    refresh(documentId);
+  } catch (err) {
+    if (err instanceof DocumentError || err instanceof NotFoundError) return;
+    throw err;
+  }
 }
 
 export async function searchCatalogAction(q: string) {

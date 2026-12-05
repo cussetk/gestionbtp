@@ -13,7 +13,7 @@ import { getDb } from "@/db";
 import { invitations, memberships, organizations, users } from "@/db/schema";
 import { assertCan, type Permission } from "@/lib/permissions";
 import type { AcceptInvitationInput, InvitationInput, MemberUpdateInput } from "@/lib/validation";
-import { AuthError, createSession, hashPassword, hashToken, revokeSessions } from "./auth";
+import { AuthError, createSession, hashPassword, hashToken, revokeSessions, createPasswordReset } from "./auth";
 import { NotFoundError, type Ctx } from "./clients";
 
 const INVITATION_DAYS = 7;
@@ -257,4 +257,12 @@ export async function setMemberActive(ctx: Ctx, userId: string, active: boolean)
     .set({ active })
     .where(and(eq(memberships.orgId, ctx.orgId), eq(memberships.userId, userId)));
   if (!active) await revokeSessions(userId, ctx.orgId);
+}
+
+/** Lien de réinitialisation du mot de passe d'un membre (le propriétaire ne peut pas être visé). */
+export async function memberResetLink(ctx: Ctx, userId: string): Promise<{ token: string; expiresAt: Date; fullName: string; phone: string | null }> {
+  assertCan(ctx, "equipe.gerer");
+  const member = await editableMember(ctx, userId);
+  const { token, expiresAt } = await createPasswordReset(userId, ctx.userId);
+  return { token, expiresAt, fullName: member.fullName, phone: member.phone };
 }

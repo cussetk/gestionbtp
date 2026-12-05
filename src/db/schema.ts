@@ -74,6 +74,9 @@ export const organizations = pgTable("organizations", {
   statusChangedAt: timestamp("status_changed_at", { withTimezone: true }),
   /** Motif de suspension, visible par le client. */
   statusReason: text("status_reason"),
+  /** Conditions de la bêta (et contrat de sous-traitance) acceptées à l'inscription. */
+  termsAcceptedAt: timestamp("terms_accepted_at", { withTimezone: true }),
+  termsVersion: text("terms_version"),
   /** Formule commerciale (pilote, essai, payant…), gérée par le gestionnaire. */
   plan: text("plan").notNull().default("pilote"),
   ...timestamps,
@@ -91,9 +94,32 @@ export const users = pgTable(
     /** Gestionnaire de la plateforme (accès à l'espace de validation des comptes). */
     isPlatformAdmin: boolean("is_platform_admin").notNull().default(false),
     lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+    /** Connexions ratées d'affilée ; au-delà du seuil, le compte est bloqué un moment. */
+    failedLogins: integer("failed_logins").notNull().default(0),
+    lockedUntil: timestamp("locked_until", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [uniqueIndex("users_email_uq").on(t.email)],
+);
+
+/**
+ * Lien de réinitialisation du mot de passe (pas de service d'e-mail) : créé par le responsable
+ * de l'entreprise ou le gestionnaire de la plateforme, transmis à la personne, valable 24 h, une fois.
+ */
+export const passwordResets = pgTable(
+  "password_resets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("password_resets_token_uq").on(t.tokenHash), index("password_resets_user_idx").on(t.userId)],
 );
 
 export const memberships = pgTable(
@@ -740,6 +766,14 @@ export const documentPayments = pgTable(
     reference: text("reference"),
     /** Pointé sur le relevé bancaire (rapprochement). */
     bankCheckedOn: date("bank_checked_on", { mode: "string" }),
+    /**
+     * Un règlement enregistré ne se supprime ni ne se modifie (inaltérabilité) : il s'annule,
+     * avec la date, l'auteur et le motif. Un déclencheur en base l'impose.
+     */
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelledOn: date("cancelled_on", { mode: "string" }),
+    cancelledBy: uuid("cancelled_by").references(() => users.id, { onDelete: "set null" }),
+    cancelReason: text("cancel_reason"),
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
     ...syncColumns,
   },
