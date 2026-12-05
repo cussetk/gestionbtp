@@ -78,6 +78,13 @@
       "when": 1796444833452,
       "tag": "0010_lot_h_entretien",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796479809041,
+      "tag": "0011_lot_i_pilotage",
+      "breakpoints": true
     }
   ]
 }

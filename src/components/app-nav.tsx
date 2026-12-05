@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Icon, cx, type IconName } from "./ui";
 
 const ITEMS: { href: string; label: string; icon: IconName; ready: boolean; match?: string[]; permission?: string; anyOf?: string[] }[] = [
+  { href: "/tableau-de-bord", label: "Accueil", icon: "home", ready: true, match: ["/tableau-de-bord", "/pipeline", "/tresorerie"], anyOf: ["devis.voir", "factures.voir", "tresorerie.gerer", "chantiers.rentabilite"] },
   { href: "/planning", label: "Planning", icon: "calendar", ready: true, match: ["/planning", "/interventions"], anyOf: ["planning.tous", "interventions.realiser"] },
   { href: "/clients", label: "Clients", icon: "users", ready: true, match: ["/clients", "/sites"], permission: "clients.voir" },
   { href: "/devis", label: "Devis", icon: "doc", ready: true, match: ["/devis"], permission: "devis.voir" },
@@ -14,7 +15,12 @@ const ITEMS: { href: string; label: string; icon: IconName; ready: boolean; matc
 
 export function BottomNav({ permissions }: { permissions: readonly string[] }) {
   const pathname = usePathname();
-  const items = ITEMS.filter((i) => (!i.permission || permissions.includes(i.permission)) && (!i.anyOf || i.anyOf.some((p) => permissions.includes(p))));
+  let items = ITEMS.filter((i) => (!i.permission || permissions.includes(i.permission)) && (!i.anyOf || i.anyOf.some((p) => permissions.includes(p))));
+  // Cinq onglets au plus : les factures passent alors dans « Plus » (et sur le tableau de bord).
+  if (items.length > 5) {
+    const dropped = items.find((i) => i.href === "/factures");
+    items = items.filter((i) => i !== dropped).map((i) => (i.href === "/plus" && dropped ? { ...i, match: [...(i.match ?? []), ...(dropped.match ?? [])] } : i));
+  }
   return (
     <nav
       aria-label="Navigation principale"

@@ -22,6 +22,14 @@ export type NavSection = { label: string; items: NavItem[] };
 
 export const NAV: NavSection[] = [
   {
+    label: "Pilotage",
+    items: [
+      { href: "/tableau-de-bord", label: "Tableau de bord", icon: "home", ready: true, anyOf: ["devis.voir", "factures.voir", "tresorerie.gerer", "chantiers.rentabilite"] },
+      { href: "/pipeline", label: "Pipeline des devis", icon: "funnel", ready: true, permission: "devis.voir" },
+      { href: "/tresorerie", label: "Trésorerie", icon: "wallet", ready: true, permission: "tresorerie.gerer" },
+    ],
+  },
+  {
     label: "Commercial",
     items: [
       { href: "/clients", label: "Clients", icon: "users", ready: true, permission: "clients.voir", match: ["/clients", "/sites"] },

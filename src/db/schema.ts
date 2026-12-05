@@ -112,6 +112,8 @@ export const memberships = pgTable(
     permissions: text("permissions").array().notNull().default(sql`'{}'::text[]`),
     /** Un membre désactivé ne peut plus se connecter ; son historique est conservé. */
     active: boolean("active").notNull().default(true),
+    /** Tableau de bord : tuiles affichées, dans l'ordre choisi (null = disposition par défaut). */
+    dashboardTiles: text("dashboard_tiles").array(),
     ...timestamps,
   },
   (t) => [primaryKey({ columns: [t.orgId, t.userId] })],
@@ -345,6 +347,9 @@ export const companySettings = pgTable("company_settings", {
   unpaidReminderDays: integer("unpaid_reminder_days").notNull().default(7),
   /** Modèles des messages (WhatsApp / e-mail), par type d'opportunité. */
   messageTemplates: jsonb("message_templates").notNull().default({}),
+  /** Trésorerie : solde bancaire saisi par l'utilisateur et sa date (point de départ des prévisions). */
+  cashBalanceCents: integer("cash_balance_cents"),
+  cashBalanceOn: date("cash_balance_on", { mode: "string" }),
   ...syncColumns,
 });
 
@@ -646,6 +651,9 @@ export const documents = pgTable(
     finalizedAt: timestamp("finalized_at", { withTimezone: true }),
     finalizedBy: uuid("finalized_by").references(() => users.id, { onDelete: "set null" }),
     respondedAt: timestamp("responded_at", { withTimezone: true }),
+    /** Suivi commercial d'un devis (pipeline) : prochaine action prévue et note libre. */
+    followUpOn: date("follow_up_on", { mode: "string" }),
+    followUpNote: text("follow_up_note"),
     /** Lien de consultation / signature envoyé au client (empreinte du jeton). */
     shareTokenHash: text("share_token_hash"),
     shareExpiresAt: timestamp("share_expires_at", { withTimezone: true }),
@@ -1436,3 +1444,38 @@ export const opportunityActions = pgTable(
 
 export type MaintenanceContract = typeof maintenanceContracts.$inferSelect;
 export type OpportunityAction = typeof opportunityActions.$inferSelect;
+
+// ─── Lot I : pilotage (trésorerie prévisionnelle) ─────────────────────────
+
+export const cashDirection = pgEnum("cash_direction", ["entree", "sortie"]);
+
+/**
+ * Mouvements prévus saisis à la main : charges fixes (loyer, salaires, URSSAF, crédit véhicule…)
+ * ou rentrées hors factures. Récurrents (tous les N mois) ou ponctuels.
+ */
+export const cashItems = pgTable(
+  "cash_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    label: text("label").notNull(),
+    direction: cashDirection("direction").notNull().default("sortie"),
+    /** Montant débité ou crédité sur le compte (TTC), en centimes. */
+    amountCents: integer("amount_cents").notNull(),
+    /** Prochaine date de passage sur le compte. */
+    nextOn: date("next_on", { mode: "string" }).notNull(),
+    /** Récurrence en mois (1 = mensuel) ; null = ponctuel. */
+    everyMonths: integer("every_months"),
+    active: boolean("active").notNull().default(true),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    ...syncColumns,
+  },
+  (t) => [
+    index("cash_items_org_idx").on(t.orgId, t.nextOn),
+    check("cash_items_amount_ck", sql`${t.amountCents} > 0`),
+    check("cash_items_every_ck", sql`${t.everyMonths} is null or ${t.everyMonths} between 1 and 24`),
+  ],
+);
+export type CashItem = typeof cashItems.$inferSelect;

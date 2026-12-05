@@ -48,6 +48,8 @@ import { addSerials, adjustStock } from "./stock";
 import { savePurchaseInvoice, saveOrderDraft, sendOrder } from "./purchases";
 import { addJobCost, updateCostRates } from "./jobs";
 import { getSettings } from "./settings";
+import { saveCashItem, updateCashBalance } from "./treasury";
+import { updateFollowUp } from "./pipeline";
 
 export const DEMO_TIMEZONE = "America/Guadeloupe";
 /** Membres fictifs : adresse en .invalid (domaine réservé, aucune boîte mail ne peut exister). */
@@ -233,6 +235,12 @@ export async function seedDemoData(orgId: string, ownerId: string): Promise<void
     memberIds.push(u.id);
   }
   const [jordan] = memberIds;
+
+  // Identité fictive (SIRET à zéro, attestation fictive) : rend le jeu autonome.
+  await db
+    .update(organizations)
+    .set({ siret: DEMO_ORG.siret, email: DEMO_ORG.email, phone: DEMO_ORG.phone, addressLine1: DEMO_ORG.addressLine1, postalCode: DEMO_ORG.postalCode, city: DEMO_ORG.city, fluidCapacityCertificate: DEMO_ORG.fluidCapacityCertificate })
+    .where(eq(organizations.id, orgId));
 
   // Réglages de l'entreprise (valeurs fictives).
   const bundle = await getSettings(ctx);
@@ -525,6 +533,23 @@ export async function seedDemoData(orgId: string, ownerId: string): Promise<void
   await signIntervention(ctx, iHotel, { signerName: "Patrick Vainqueur", image: fakeSignaturePng(4), clientAbsent: false });
   await doneOn(iHotel, at(-160, "08:05"), at(-160, "11:50"));
   await finishIntervention(ctx, iHotel, { at: at(-160, "12:00") });
+
+  // Suivi commercial et trésorerie (lot I).
+  await updateFollowUp(ctx, { id: dHibiscus, on: work[1], note: "Le syndic attend l'accord de l'assemblée des copropriétaires." });
+  await updateCashBalance(ctx, { balanceCents: 3_842_060, on: day(-2) });
+  const monthDay = (d: number) => {
+    const next = addMonths(`${T.slice(0, 7)}-01`, 1);
+    return `${next.slice(0, 7)}-${String(d).padStart(2, "0")}`;
+  };
+  for (const [label, amountCents, nextOn, everyMonths] of [
+    ["Loyer de l'atelier", 115_000, monthDay(5), 1],
+    ["Salaires et charges", 520_000, addDays(monthDay(1), -2), 1],
+    ["URSSAF (trimestre)", 230_000, monthDay(15), 3],
+    ["Crédit du fourgon", 42_000, monthDay(10), 1],
+    ["Assurance décennale", 190_000, addDays(T, 45), 12],
+  ] as const) {
+    await saveCashItem(ctx, { id: crypto.randomUUID(), label, direction: "sortie", amountCents, nextOn, everyMonths });
+  }
 
   // Planning des prochains jours.
   const plan = (id: string, v: Record<string, unknown>) => saveIntervention(ctx, interventionInput.parse({ id, ...v }));

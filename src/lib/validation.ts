@@ -906,3 +906,50 @@ export function formToObject(form: FormData): Record<string, string> {
 export function formList(form: FormData, name: string): string[] {
   return form.getAll(name).filter((v): v is string => typeof v === "string");
 }
+
+// ─── Lot I : pilotage ──────────────────────────────────────────────────────
+
+const requiredDate = (label: string) => z.string({ error: `${label} obligatoire` }).regex(/^\d{4}-\d{2}-\d{2}$/, { error: `${label} obligatoire` });
+
+export const cashBalanceInput = z.object({
+  balance: z
+    .string({ error: "Solde obligatoire" })
+    .trim()
+    .transform((v, ctx) => {
+      const negative = /^-|^−/.test(v);
+      const cents = parseEuros(v.replace(/^[-−]\s*/, ""));
+      if (cents === null) {
+        ctx.addIssue({ code: "custom", message: "Solde invalide (ex. 12 450,30 ou -800)" });
+        return z.NEVER;
+      }
+      return negative ? -cents : cents;
+    }),
+  on: requiredDate("Date du solde"),
+}).transform(({ balance, on }) => ({ balanceCents: balance, on }));
+export type CashBalanceInput = z.output<typeof cashBalanceInput>;
+
+export const cashItemInput = z
+  .object({
+    id: uuidField.optional().or(z.literal("").transform(() => undefined)),
+    label: requiredText("Libellé", 120),
+    direction: z.enum(["entree", "sortie"]),
+    amount: euroField("Montant"),
+    nextOn: requiredDate("Prochaine date"),
+    everyMonths: z
+      .string()
+      .nullish()
+      .transform((v) => (v ? Number(v) : null))
+      .refine((v) => v === null || (Number.isInteger(v) && v >= 1 && v <= 24), { error: "Fréquence invalide" }),
+  })
+  .refine((v) => (v.amount ?? 0) > 0, { error: "Montant obligatoire", path: ["amount"] })
+  .transform(({ amount, ...rest }) => ({ ...rest, amountCents: amount ?? 0 }));
+export type CashItemInput = z.output<typeof cashItemInput>;
+
+export const followUpInput = z.object({
+  id: uuidField,
+  on: isoDate,
+  note: optionalText(500),
+});
+export type FollowUpInput = z.output<typeof followUpInput>;
+
+export const dashboardLayoutInput = z.object({ tiles: z.array(z.string().max(40)).max(30).nullable() });

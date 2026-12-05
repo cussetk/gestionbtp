@@ -1,3 +1,4 @@
+import { hasDashboard } from "@/lib/dashboard";
 import type { Metadata } from "next";
 import Link from "@/components/link";
 import { requireActiveSession } from "@/lib/session";
@@ -12,6 +13,10 @@ type Entry = { href: string; label: string; hint: string; icon: IconName; ready:
 export default async function MorePage() {
   const session = await requireActiveSession();
   const entries: Entry[] = [
+    { href: "/tableau-de-bord", label: "Tableau de bord", hint: "Chiffres du mois, devis à suivre, alertes", icon: "home", ready: true, show: hasDashboard(session.permissions) },
+    { href: "/pipeline", label: "Pipeline des devis", hint: "Où en est chaque devis, qui relancer", icon: "funnel", ready: true, show: can(session, "devis.voir") },
+    { href: "/factures", label: "Factures", hint: "Factures, acomptes, avoirs et règlements", icon: "receipt", ready: true, show: can(session, "factures.voir") },
+    { href: "/tresorerie", label: "Trésorerie", hint: "Solde prévu sur 13 semaines, charges à venir", icon: "wallet", ready: true, show: can(session, "tresorerie.gerer") },
     { href: "/relances", label: "Relances", hint: "Entretiens à proposer, devis sans réponse, impayés", icon: "whatsapp", ready: true, show: can(session, "relances.envoyer") },
     { href: "/contrats", label: "Contrats d'entretien", hint: "Visites régulières et facturation périodique", icon: "clock", ready: true, show: can(session, "contrats.gerer") },
     { href: "/catalogue", label: "Catalogue", hint: "Produits, main-d'œuvre, prestations et prix", icon: "tag", ready: true, show: can(session, "catalogue.voir") },

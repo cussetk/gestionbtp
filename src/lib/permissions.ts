@@ -56,6 +56,7 @@ export const PERMISSION_GROUPS = [
   {
     label: "Administration",
     permissions: [
+      { key: "tresorerie.gerer", label: "Voir et tenir la trésorerie (solde, encaissements et charges à venir)", ready: true },
       { key: "compta.acces", label: "Accéder à l'espace comptable et aux exports", ready: false },
       { key: "reglages.gerer", label: "Modifier les réglages (TVA, numérotation, mise en page…)", ready: true },
       { key: "equipe.gerer", label: "Inviter des membres et gérer leurs droits", ready: true },
@@ -107,7 +108,7 @@ export const PRESETS: { key: string; label: string; permissions: Permission[] }[
   {
     key: "comptable",
     label: "Comptable",
-    permissions: ["clients.voir", "catalogue.voir", "devis.voir", "factures.voir", "prix.achat", "chantiers.rentabilite", "compta.acces"],
+    permissions: ["clients.voir", "catalogue.voir", "devis.voir", "factures.voir", "prix.achat", "chantiers.rentabilite", "tresorerie.gerer", "compta.acces"],
   },
   {
     key: "administrateur",

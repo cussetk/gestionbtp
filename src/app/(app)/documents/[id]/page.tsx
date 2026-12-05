@@ -14,6 +14,7 @@ import { Card, Icon, PageHeader, SectionTitle, buttonStyles, cx } from "@/compon
 import { SubmitButton } from "@/components/submit-button";
 import { DocumentEditor } from "@/components/documents/document-editor";
 import { DocumentActions } from "@/components/documents/document-actions";
+import { FollowUpButton } from "@/components/pipeline/follow-up";
 import { DocStatusBadge } from "@/components/documents/doc-status";
 import { OrderFromDocument } from "@/components/purchases/order-from-document";
 import { OrderStatusBadge } from "@/components/purchases/order-status";
@@ -338,6 +339,13 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
         </div>
 
         <aside className="mt-6 space-y-3 lg:sticky lg:top-24 lg:mt-0">
+          {isQuote && (display === "a_signer" || display === "expire" || display === "accepte") && (canEdit || canSend) && (
+            <div className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200/70">
+              <p className="mb-2 text-sm font-medium text-slate-500">Suivi commercial</p>
+              {doc.followUpNote && <p className="mb-2 text-sm text-slate-700">{doc.followUpNote}</p>}
+              <FollowUpButton id={doc.id} label={client.displayName} on={doc.followUpOn} note={doc.followUpNote} today={d.today} />
+            </div>
+          )}
           <DocumentActions
             c={{
               id: doc.id,
