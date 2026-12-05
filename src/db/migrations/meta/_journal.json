@@ -85,6 +85,13 @@
       "when": 1796479809041,
       "tag": "0011_lot_i_pilotage",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796481793475,
+      "tag": "0012_lot_j_compta",
+      "breakpoints": true
     }
   ]
 }

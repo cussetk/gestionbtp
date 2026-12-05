@@ -61,7 +61,7 @@ export const NAV: NavSection[] = [
     label: "Gestion",
     items: [
       { href: "/chantiers", label: "Chantiers", icon: "chart", ready: true, permission: "chantiers.rentabilite" },
-      { href: "/comptabilite", label: "Comptabilité", icon: "chart", ready: false, permission: "compta.acces" },
+      { href: "/comptabilite", label: "Comptabilité", icon: "book", ready: true, permission: "compta.acces" },
       { href: "/equipe", label: "Mon équipe", icon: "badge", ready: true, permission: "equipe.gerer" },
       { href: "/reglages", label: "Réglages", icon: "settings", ready: true, permission: "reglages.gerer" },
     ],

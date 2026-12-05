@@ -953,3 +953,39 @@ export const followUpInput = z.object({
 export type FollowUpInput = z.output<typeof followUpInput>;
 
 export const dashboardLayoutInput = z.object({ tiles: z.array(z.string().max(40)).max(30).nullable() });
+
+// ─── Lot J : comptabilité ─────────────────────────────────────────────────
+
+const accountNumber = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[0-9A-Z]{3,15}$/, { error: "Numéro de compte invalide (chiffres, 3 à 15 caractères)" });
+const journalCode = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[0-9A-Z]{1,5}$/, { error: "Code journal : 1 à 5 lettres ou chiffres" });
+
+export const accountingSettingsInput = z.object({
+  fiscalYearStartMonth: z.coerce.number().int().min(1).max(12),
+  accounts: z.object({
+    clients: accountNumber,
+    suppliers: accountNumber,
+    bank: accountNumber,
+    cash: accountNumber,
+    salesGoods: accountNumber,
+    salesServices: accountNumber,
+    advances: accountNumber,
+    vatCollected: accountNumber,
+    vatDeductible: accountNumber,
+    purchases: z.object(Object.fromEntries(Object.keys(PURCHASE_CATEGORIES).map((k) => [k, accountNumber])) as Record<keyof typeof PURCHASE_CATEGORIES, typeof accountNumber>),
+  }),
+  vatByRate: z.record(z.string().regex(/^\d{1,5}$/), z.union([accountNumber, z.literal("")])).transform((m) => Object.fromEntries(Object.entries(m).filter(([, v]) => v))),
+  journals: z.object({
+    sales: z.object({ code: journalCode, label: requiredText("Libellé du journal", 60) }),
+    purchases: z.object({ code: journalCode, label: requiredText("Libellé du journal", 60) }),
+    bank: z.object({ code: journalCode, label: requiredText("Libellé du journal", 60) }),
+    cash: z.object({ code: journalCode, label: requiredText("Libellé du journal", 60) }),
+  }),
+});

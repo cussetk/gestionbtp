@@ -45,6 +45,7 @@ const paths = {
   camera: "M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
   tag: "M3 12V4h8l10 10-8 8zM7.5 8.5h.01",
   upload: "M12 16V4M7 9l5-5 5 5M4 20h16",
+  book: "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6",
   wallet: "M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a1 1 0 0 1-1-1zM4 7V6a2 2 0 0 1 2-2h10v3M16 13.5h.01",
   funnel: "M4 5h16l-6 7.5V18l-4 2v-7.5z",
   grip: "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01",

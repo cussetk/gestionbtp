@@ -15,7 +15,7 @@ Chaque lot est testé (tests automatisés + parcours au format téléphone) puis
 | G | **Chantiers et rentabilité** : coûts réels (factures d'achat, main-d'œuvre, frais saisis à la main) contre le vendu, marge en temps réel | D, E, F | ✅ en ligne |
 | H | **Entretien et opportunités** : contrats d'entretien, visites planifiées, facturation récurrente ; opportunités automatiques (ex. installation facturée il y a 11 mois) avec message WhatsApp pré-rempli en 1–2 clics ; délai réglable dans les réglages ; relances e-mail (impayés, entretiens) | D, F | ✅ en ligne |
 | I | **Pilotage** : tableau de bord personnalisable (glisser les tuiles), devis émis / à valider / à facturer, CRM (pipeline des devis), trésorerie | D, E, G, H | ✅ en ligne |
-| J | **Pré-comptabilité et espace comptable** : journaux ventes/achats, rapprochement des règlements, export FEC et CSV, accès dédié pour le comptable (droit « Accéder à l'espace comptable ») | D, E | à faire |
+| J | **Pré-comptabilité et espace comptable** : journaux ventes/achats, rapprochement des règlements, export FEC et CSV, accès dédié pour le comptable (droit « Accéder à l'espace comptable ») | D, E | ✅ en ligne |
 | K | **Facturation électronique** via une plateforme agréée (obligation d'émission des TPE au 1er septembre 2027), lecture de plaque signalétique par photo, aide au diagnostic par code erreur | D, F | à faire |
 
 Hors lots (décembre 2026) : **espace de démonstration** créé depuis l'espace gestionnaire (entreprise fictive remplie, sans validation ni blocage légal, PDF marqués « Démonstration », remise à zéro) et **vitesse** (plus de préchargement automatique des liens, réveil du serveur au retour dans l'application, moins de requêtes par page, zod retiré du navigateur). ✅ en ligne

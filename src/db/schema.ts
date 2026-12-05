@@ -202,6 +202,8 @@ export const clients = pgTable(
     notes: text("notes"),
     /** Nom affiché et clé de tri (calculé par l'application). */
     displayName: text("display_name").notNull(),
+    /** Compte auxiliaire en comptabilité (C0001…), attribué au premier export. */
+    accountCode: text("account_code"),
     /** Texte de recherche normalisé (minuscules, sans accents), calculé par l'application. */
     searchText: text("search_text").notNull().default(""),
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
@@ -210,6 +212,7 @@ export const clients = pgTable(
   (t) => [
     unique("clients_org_id_uq").on(t.orgId, t.id),
     index("clients_org_name_idx").on(t.orgId, t.displayName),
+    uniqueIndex("clients_account_code_uq").on(t.orgId, t.accountCode),
     index("clients_org_version_idx").on(t.orgId, t.rowVersion),
     check(
       "clients_identity_ck",
@@ -350,6 +353,8 @@ export const companySettings = pgTable("company_settings", {
   /** Trésorerie : solde bancaire saisi par l'utilisateur et sa date (point de départ des prévisions). */
   cashBalanceCents: integer("cash_balance_cents"),
   cashBalanceOn: date("cash_balance_on", { mode: "string" }),
+  /** Plan comptable et journaux (lot J) ; vide = valeurs par défaut (voir src/lib/accounting.ts). */
+  accounting: jsonb("accounting").notNull().default({}),
   ...syncColumns,
 });
 
@@ -449,6 +454,8 @@ export const suppliers = pgTable(
     /** N° de compte client chez ce fournisseur (rappelé sur les bons de commande). */
     customerAccount: text("customer_account"),
     paymentTermsDays: integer("payment_terms_days"),
+    /** Compte auxiliaire en comptabilité (F0001…), attribué au premier export. */
+    accountCode: text("account_code"),
     notes: text("notes"),
     searchText: text("search_text").notNull().default(""),
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
@@ -457,6 +464,7 @@ export const suppliers = pgTable(
   (t) => [
     unique("suppliers_org_id_uq").on(t.orgId, t.id),
     index("suppliers_org_name_idx").on(t.orgId, t.name),
+    uniqueIndex("suppliers_account_code_uq").on(t.orgId, t.accountCode),
   ],
 );
 
@@ -730,6 +738,8 @@ export const documentPayments = pgTable(
     amountCents: integer("amount_cents").notNull(),
     method: paymentMethod("method").notNull(),
     reference: text("reference"),
+    /** Pointé sur le relevé bancaire (rapprochement). */
+    bankCheckedOn: date("bank_checked_on", { mode: "string" }),
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
     ...syncColumns,
   },
@@ -861,6 +871,8 @@ export const purchaseInvoices = pgTable(
     documentId: uuid("document_id"),
     paidOn: date("paid_on", { mode: "string" }),
     paymentMethod: paymentMethod("payment_method"),
+    /** Pointé sur le relevé bancaire (rapprochement). */
+    bankCheckedOn: date("bank_checked_on", { mode: "string" }),
     notes: text("notes"),
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
     ...syncColumns,
