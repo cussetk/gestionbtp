@@ -22,6 +22,7 @@ export type ShellUser = {
   canManageSuppliers: boolean;
   canCreateIntervention: boolean;
   canEditParc: boolean;
+  canManageContracts: boolean;
 };
 
 function initials(name: string) {
@@ -123,6 +124,7 @@ function CreateMenu({ user }: { user: ShellUser }) {
     { href: "/factures/nouveau", label: "Facture", icon: "receipt", ready: true, show: user.canCreateInvoice },
     { href: "/interventions/nouvelle", label: "Intervention", icon: "calendar", ready: true, show: user.canCreateIntervention },
     { href: "/parc/nouveau", label: "Équipement", icon: "box", ready: true, show: user.canEditParc },
+    { href: "/contrats/nouveau", label: "Contrat d'entretien", icon: "clock", ready: true, show: user.canManageContracts },
     { href: "/catalogue/nouveau", label: "Article du catalogue", icon: "tag", ready: true, show: user.canCreateItem },
     { href: "/commandes/nouvelle", label: "Bon de commande", icon: "truck", ready: true, show: user.canManageSuppliers },
     { href: "/factures-achat/nouvelle", label: "Facture d'achat", icon: "receipt", ready: true, show: user.canManageSuppliers },

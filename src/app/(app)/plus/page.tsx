@@ -12,6 +12,8 @@ type Entry = { href: string; label: string; hint: string; icon: IconName; ready:
 export default async function MorePage() {
   const session = await requireActiveSession();
   const entries: Entry[] = [
+    { href: "/relances", label: "Relances", hint: "Entretiens à proposer, devis sans réponse, impayés", icon: "whatsapp", ready: true, show: can(session, "relances.envoyer") },
+    { href: "/contrats", label: "Contrats d'entretien", hint: "Visites régulières et facturation périodique", icon: "clock", ready: true, show: can(session, "contrats.gerer") },
     { href: "/catalogue", label: "Catalogue", hint: "Produits, main-d'œuvre, prestations et prix", icon: "tag", ready: true, show: can(session, "catalogue.voir") },
     { href: "/fournisseurs", label: "Fournisseurs", hint: "Coordonnées et grilles de prix", icon: "building", ready: true, show: can(session, "achats.gerer") },
     { href: "/commandes", label: "Bons de commande", hint: "Commandes fournisseurs et réceptions", icon: "truck", ready: true, show: can(session, "achats.gerer") },

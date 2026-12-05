@@ -21,6 +21,7 @@ import {
   interventionPhotos,
   interventionTechnicians,
   interventions,
+  maintenanceContracts,
   organizations,
   sites,
   type Client,
@@ -36,6 +37,7 @@ import {
   equipmentKindLabel,
   fluidLabel,
   interventionTypeLabel,
+  addMonths,
   isLeakCheck,
   leakRule,
   nextLeakCheck,
@@ -203,6 +205,13 @@ export async function saveIntervention(ctx: Ctx, input: InterventionInput): Prom
       const [d] = await tx.select({ clientId: documents.clientId }).from(documents).where(and(eq(documents.id, input.documentId), isNull(documents.deletedAt)));
       if (!d || d.clientId !== input.clientId) throw new InterventionError("Ce devis n'appartient pas au client.");
     }
+    if (input.contractId) {
+      const [ct] = await tx
+        .select({ clientId: maintenanceContracts.clientId })
+        .from(maintenanceContracts)
+        .where(and(eq(maintenanceContracts.id, input.contractId), isNull(maintenanceContracts.deletedAt)));
+      if (!ct || ct.clientId !== input.clientId) throw new InterventionError("Ce contrat n'appartient pas au client.");
+    }
     if (input.equipmentIds.length) {
       const eqs = await tx.select({ id: equipments.id, clientId: equipments.clientId }).from(equipments).where(inArray(equipments.id, input.equipmentIds));
       if (eqs.length !== new Set(input.equipmentIds).size || eqs.some((e) => e.clientId !== input.clientId)) {
@@ -217,6 +226,7 @@ export async function saveIntervention(ctx: Ctx, input: InterventionInput): Prom
       clientId: input.clientId,
       siteId: input.siteId,
       documentId: input.documentId,
+      contractId: input.contractId ?? null,
       type: input.type,
       title: input.title,
       instructions: input.instructions,
@@ -787,6 +797,17 @@ export async function finishIntervention(ctx: Ctx, id: string): Promise<{ number
       }
       if (!l.e.installedOn && (row.type === "installation" || row.type === "mise_en_service")) patch.installedOn = today;
       await tx.update(equipments).set(patch).where(eq(equipments.id, l.e.id));
+    }
+
+    // Contrat d'entretien : visite faite, prochaine visite calculée
+    if (row.contractId) {
+      const [ct] = await tx.select().from(maintenanceContracts).where(eq(maintenanceContracts.id, row.contractId));
+      if (ct) {
+        await tx
+          .update(maintenanceContracts)
+          .set({ lastVisitOn: today, nextVisitOn: addMonths(today, ct.visitEveryMonths) })
+          .where(eq(maintenanceContracts.id, ct.id));
+      }
     }
 
     // Registre des fluides : charges et récupérations de chaque fiche

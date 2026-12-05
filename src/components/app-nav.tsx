@@ -9,7 +9,7 @@ const ITEMS: { href: string; label: string; icon: IconName; ready: boolean; matc
   { href: "/clients", label: "Clients", icon: "users", ready: true, match: ["/clients", "/sites"], permission: "clients.voir" },
   { href: "/devis", label: "Devis", icon: "doc", ready: true, match: ["/devis"], permission: "devis.voir" },
   { href: "/factures", label: "Factures", icon: "receipt", ready: true, match: ["/factures"], permission: "factures.voir" },
-  { href: "/plus", label: "Plus", icon: "menu", ready: true, match: ["/plus", "/equipe", "/reglages", "/catalogue", "/fournisseurs", "/commandes", "/factures-achat", "/stock", "/parc", "/fluides", "/chantiers"] },
+  { href: "/plus", label: "Plus", icon: "menu", ready: true, match: ["/plus", "/equipe", "/reglages", "/catalogue", "/fournisseurs", "/commandes", "/factures-achat", "/stock", "/parc", "/fluides", "/chantiers", "/relances", "/contrats"] },
 ];
 
 export function BottomNav({ permissions }: { permissions: readonly string[] }) {

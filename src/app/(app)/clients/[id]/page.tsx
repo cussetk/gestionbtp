@@ -20,6 +20,8 @@ import { listDocuments } from "@/server/documents";
 import { DOC_LABELS, type DocKind } from "@/lib/documents";
 import { euros } from "@/lib/catalog";
 import { listEquipments } from "@/server/equipments";
+import { listContracts } from "@/server/contracts";
+import { formatIsoDate } from "@/lib/dates";
 import { interventionsFor } from "@/server/interventions";
 import { EquipmentSection, InterventionSection } from "@/components/terrain/sections";
 import { archiveClientAction } from "../actions";
@@ -51,7 +53,12 @@ export default async function ClientPage({
   ]);
   const docs = [...(quotes?.rows ?? []), ...(invoices?.rows ?? [])].sort((a, b) => +b.createdAt - +a.createdAt);
   const canPlan = can(session, "planning.tous") || can(session, "interventions.realiser");
-  const [parc, interventions] = await Promise.all([listEquipments(ctx, { clientId: client.id }), interventionsFor(ctx, { clientId: client.id })]);
+  const canContracts = can(session, "contrats.gerer");
+  const [parc, interventions, contracts] = await Promise.all([
+    listEquipments(ctx, { clientId: client.id }),
+    interventionsFor(ctx, { clientId: client.id }),
+    canContracts ? listContracts(ctx, { clientId: client.id }) : Promise.resolve(null),
+  ]);
   const billing = [
     client.addressLine1,
     client.addressLine2,
@@ -211,6 +218,37 @@ export default async function ClientPage({
             newHref={can(session, "parc.modifier") ? `/parc/nouveau?client=${client.id}` : null}
             labelsHref={`/etiquettes?client=${client.id}`}
           />
+
+          {contracts && (
+            <>
+              <SectionTitle
+                action={
+                  <Link href={`/contrats/nouveau?client=${client.id}`} className="flex min-h-11 items-center gap-1 px-2 text-sm font-bold text-brand-700">
+                    <Icon name="plus" className="size-4" /> Contrat
+                  </Link>
+                }
+              >
+                Contrats d&apos;entretien
+              </SectionTitle>
+              {contracts.rows.length === 0 ? (
+                <Card className="text-sm text-slate-500">Aucun contrat d&apos;entretien.</Card>
+              ) : (
+                <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+                  {contracts.rows.map((k) => (
+                    <li key={k.id}>
+                      <Link href={`/contrats/${k.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2.5 active:bg-slate-50">
+                        <Icon name="clock" className="size-5 shrink-0 text-slate-400" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium">{k.title}</span>
+                          <span className="block text-xs text-slate-500">{k.status === "termine" ? "Terminé" : k.nextVisitOn ? `Prochaine visite : ${formatIsoDate(k.nextVisitOn, "medium")}` : "Actif"}</span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
 
           {canPlan && <InterventionSection rows={interventions} tz={session.orgTimezone} newHref={`/interventions/nouvelle?client=${client.id}`} />}
 

@@ -336,6 +336,15 @@ export const companySettings = pgTable("company_settings", {
   leakDetectorCheckedOn: date("leak_detector_checked_on", { mode: "string" }),
   // Rentabilité (lot G) : coût horaire chargé par défaut de la main-d'œuvre
   labourHourCostCents: integer("labour_hour_cost_cents"),
+  // Relances et opportunités (lot H)
+  /** Entretien conseillé : mois depuis la pose ou le dernier passage. */
+  maintenanceReminderMonths: integer("maintenance_reminder_months").notNull().default(11),
+  /** Relance d'un devis sans réponse après N jours. */
+  quoteFollowUpDays: integer("quote_follow_up_days").notNull().default(7),
+  /** Nouvelle relance d'une facture impayée tous les N jours. */
+  unpaidReminderDays: integer("unpaid_reminder_days").notNull().default(7),
+  /** Modèles des messages (WhatsApp / e-mail), par type d'opportunité. */
+  messageTemplates: jsonb("message_templates").notNull().default({}),
   ...syncColumns,
 });
 
@@ -616,6 +625,8 @@ export const documents = pgTable(
     dueDate: date("due_date", { mode: "string" }),
     /** N° de bon de commande du client (mention obligatoire s'il en a émis un). */
     purchaseOrderRef: text("purchase_order_ref"),
+    /** Facture d'un contrat d'entretien (lot H). */
+    contractId: uuid("contract_id"),
     /** Pourcentage d'une facture d'acompte. */
     depositPercent: integer("deposit_percent"),
     /** Texte imprimé sur le document (conditions particulières). */
@@ -1057,6 +1068,8 @@ export const interventions = pgTable(
     siteId: uuid("site_id"),
     /** Devis ou facture à l'origine (chantier). */
     documentId: uuid("document_id"),
+    /** Visite d'un contrat d'entretien (lot H). */
+    contractId: uuid("contract_id"),
     title: text("title").notNull(),
     /** Ce qu'il faut faire (consigne du bureau). */
     instructions: text("instructions"),
@@ -1334,3 +1347,92 @@ export const jobCosts = pgTable(
 );
 
 export type JobCost = typeof jobCosts.$inferSelect;
+
+
+// ─── Lot H : contrats d'entretien et relances ──────────────────────────────
+
+export const contractStatus = pgEnum("contract_status", ["actif", "termine"]);
+export const contractBilling = pgEnum("contract_billing", ["periodique", "aucune"]);
+
+/** Contrat d'entretien : visites régulières et, si prévu, facture périodique (préparée en brouillon). */
+export const maintenanceContracts = pgTable(
+  "maintenance_contracts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    clientId: uuid("client_id").notNull(),
+    siteId: uuid("site_id"),
+    title: text("title").notNull(),
+    status: contractStatus("status").notNull().default("actif"),
+    startOn: date("start_on", { mode: "string" }).notNull(),
+    /** Fin de la période en cours ; reconduite d'office si tacite reconduction. */
+    endOn: date("end_on", { mode: "string" }),
+    tacitRenewal: boolean("tacit_renewal").notNull().default(true),
+    visitEveryMonths: integer("visit_every_months").notNull().default(12),
+    nextVisitOn: date("next_visit_on", { mode: "string" }),
+    lastVisitOn: date("last_visit_on", { mode: "string" }),
+    billing: contractBilling("billing").notNull().default("periodique"),
+    /** Prix HT par période de facturation. */
+    priceCents: integer("price_cents").notNull().default(0),
+    billEveryMonths: integer("bill_every_months").notNull().default(12),
+    taxRateId: uuid("tax_rate_id"),
+    nextInvoiceOn: date("next_invoice_on", { mode: "string" }),
+    lastInvoiceId: uuid("last_invoice_id"),
+    terminatedOn: date("terminated_on", { mode: "string" }),
+    notes: text("notes"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    ...syncColumns,
+  },
+  (t) => [
+    unique("maintenance_contracts_org_id_uq").on(t.orgId, t.id),
+    foreignKey({ name: "maintenance_contracts_client_fk", columns: [t.orgId, t.clientId], foreignColumns: [clients.orgId, clients.id] }),
+    foreignKey({ name: "maintenance_contracts_site_fk", columns: [t.orgId, t.siteId], foreignColumns: [sites.orgId, sites.id] }),
+    index("maintenance_contracts_client_idx").on(t.orgId, t.clientId),
+    index("maintenance_contracts_visit_idx").on(t.orgId, t.nextVisitOn),
+    check("maintenance_contracts_periods_ck", sql`${t.visitEveryMonths} between 1 and 60 and ${t.billEveryMonths} between 1 and 60 and ${t.priceCents} >= 0`),
+  ],
+);
+
+export const contractEquipments = pgTable(
+  "contract_equipments",
+  {
+    contractId: uuid("contract_id").notNull(),
+    equipmentId: uuid("equipment_id").notNull(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    ...syncColumns,
+  },
+  (t) => [
+    primaryKey({ columns: [t.contractId, t.equipmentId] }),
+    foreignKey({ name: "contract_equipments_contract_fk", columns: [t.orgId, t.contractId], foreignColumns: [maintenanceContracts.orgId, maintenanceContracts.id] }).onDelete("cascade"),
+    foreignKey({ name: "contract_equipments_equipment_fk", columns: [t.orgId, t.equipmentId], foreignColumns: [equipments.orgId, equipments.id] }),
+  ],
+);
+
+/**
+ * Suite donnée à une opportunité (message envoyé, plus tard, ignorée) : elle disparaît de la
+ * liste jusqu'à `until` (ou définitivement si ignorée sans date).
+ */
+export const opportunityActions = pgTable(
+  "opportunity_actions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    refId: uuid("ref_id").notNull(),
+    action: text("action").notNull(),
+    channel: text("channel"),
+    until: date("until", { mode: "string" }),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    ...syncColumns,
+  },
+  (t) => [index("opportunity_actions_ref_idx").on(t.orgId, t.kind, t.refId)],
+);
+
+export type MaintenanceContract = typeof maintenanceContracts.$inferSelect;
+export type OpportunityAction = typeof opportunityActions.$inferSelect;

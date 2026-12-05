@@ -16,6 +16,8 @@ export type InterventionFormInitial = {
   siteId: string;
   documentId: string;
   documentLabel: string | null;
+  contractId?: string;
+  contractLabel?: string | null;
   type: string;
   title: string;
   instructions: string;
@@ -57,7 +59,7 @@ export function InterventionForm({
   const [pending, start] = useTransition();
 
   async function pickClient(c: PickedClient | null) {
-    setV({ ...v, client: c, siteId: "", equipmentIds: [], documentId: "", documentLabel: null });
+    setV({ ...v, client: c, siteId: "", equipmentIds: [], documentId: "", documentLabel: null, contractId: "", contractLabel: null });
     if (!c) {
       setSites([]);
       setEqs([]);
@@ -80,6 +82,7 @@ export function InterventionForm({
         clientId: v.client?.id ?? "",
         siteId: v.siteId || null,
         documentId: v.documentId || null,
+        contractId: v.contractId || null,
         type: v.type,
         title: v.title,
         instructions: v.instructions || null,
@@ -126,6 +129,7 @@ export function InterventionForm({
           </label>
         )}
         {v.documentLabel && <p className="text-sm text-slate-600">Chantier : {v.documentLabel}</p>}
+        {v.contractLabel && <p className="text-sm text-slate-600">Contrat d&apos;entretien : {v.contractLabel}</p>}
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium text-slate-700">Type</span>

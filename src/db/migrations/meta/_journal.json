@@ -71,6 +71,13 @@
       "when": 1796443808619,
       "tag": "0009_lot_g_rentabilite",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796444833452,
+      "tag": "0010_lot_h_entretien",
+      "breakpoints": true
     }
   ]
 }

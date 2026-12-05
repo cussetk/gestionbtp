@@ -19,6 +19,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     canManageSuppliers: can(session, "achats.gerer"),
     canCreateIntervention: can(session, "planning.tous") || can(session, "interventions.realiser"),
     canEditParc: can(session, "parc.modifier"),
+    canManageContracts: can(session, "contrats.gerer"),
   };
   return (
     <>

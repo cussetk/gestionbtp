@@ -27,6 +27,7 @@ export const NAV: NavSection[] = [
       { href: "/clients", label: "Clients", icon: "users", ready: true, permission: "clients.voir", match: ["/clients", "/sites"] },
       { href: "/devis", label: "Devis", icon: "doc", ready: true, permission: "devis.voir", match: ["/devis"] },
       { href: "/factures", label: "Factures", icon: "receipt", ready: true, permission: "factures.voir", match: ["/factures"] },
+      { href: "/relances", label: "Relances", icon: "whatsapp", ready: true, permission: "relances.envoyer" },
       { href: "/catalogue", label: "Catalogue", icon: "tag", ready: true, permission: "catalogue.voir" },
     ],
   },
@@ -35,6 +36,7 @@ export const NAV: NavSection[] = [
     items: [
       { href: "/planning", label: "Planning", icon: "calendar", ready: true, anyOf: ["planning.tous", "interventions.realiser"], match: ["/planning", "/interventions"] },
       { href: "/parc", label: "Parc", icon: "box", ready: true, permission: "clients.voir" },
+      { href: "/contrats", label: "Contrats d'entretien", icon: "clock", ready: true, permission: "contrats.gerer" },
       { href: "/fluides", label: "Fluides", icon: "drop", ready: true, permission: "fluides.registre" },
     ],
   },

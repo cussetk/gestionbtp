@@ -37,6 +37,7 @@ export default async function EditInterventionPage({ params }: PageProps<"/inter
           siteId: i.siteId ?? "",
           documentId: i.documentId ?? "",
           documentLabel: d.document ? `${DOC_LABELS[d.document.type as DocKind].title} ${d.document.number ?? ""}` : null,
+          contractId: i.contractId ?? "",
           type: i.type,
           title: i.title,
           instructions: i.instructions ?? "",

@@ -26,6 +26,13 @@ export const PERMISSION_GROUPS = [
     ],
   },
   {
+    label: "Entretien et relances",
+    permissions: [
+      { key: "contrats.gerer", label: "Gérer les contrats d'entretien (visites, factures périodiques)", ready: true },
+      { key: "relances.envoyer", label: "Voir les opportunités et relancer les clients (WhatsApp, e-mail)", ready: true },
+    ],
+  },
+  {
     label: "Ventes",
     permissions: [
       { key: "devis.voir", label: "Voir les devis", ready: true },
@@ -93,6 +100,8 @@ export const PRESETS: { key: string; label: string; permissions: Permission[] }[
       "factures.emettre",
       "achats.gerer",
       "stock.gerer",
+      "contrats.gerer",
+      "relances.envoyer",
     ],
   },
   {

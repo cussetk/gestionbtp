@@ -738,6 +738,7 @@ export const interventionInput = z
     clientId: z.uuid({ error: "Choisissez le client" }),
     siteId: optionalUuid,
     documentId: optionalUuid,
+    contractId: optionalUuid,
     type: z.enum(INTERVENTION_TYPES.map((k) => k.key) as [InterventionType, ...InterventionType[]], { error: "Type d'intervention invalide" }),
     title: requiredText("Objet", 150),
     instructions: optionalText(4000),
@@ -855,6 +856,43 @@ export const costRatesInput = z.object({
   members: z.array(z.object({ userId: uuidField, cost: euroField("Coût horaire") })).max(100).default([]),
 });
 export type CostRatesInput = z.output<typeof costRatesInput>;
+
+// ─── Lot H : contrats d'entretien et relances ──────────────────────────────
+
+const monthsField = (label: string) =>
+  z.coerce.number({ error: `${label} invalide` }).int({ error: `${label} invalide` }).min(1, { error: `${label} : 1 mois minimum` }).max(60, { error: `${label} : 60 mois maximum` });
+
+export const contractInput = z
+  .object({
+    id: uuidField.optional().or(z.literal("").transform(() => undefined)),
+    clientId: z.uuid({ error: "Choisissez le client" }),
+    siteId: optionalUuid,
+    title: requiredText("Intitulé", 150),
+    startOn: z.string({ error: "Date de début obligatoire" }).regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Date de début obligatoire" }),
+    endOn: isoDate,
+    tacitRenewal: checkbox,
+    visitEveryMonths: monthsField("Fréquence des visites"),
+    nextVisitOn: isoDate,
+    billing: z.enum(["periodique", "aucune"]),
+    price: euroField("Prix"),
+    billEveryMonths: monthsField("Fréquence de facturation"),
+    taxRateId: optionalUuid,
+    nextInvoiceOn: isoDate,
+    notes: optionalText(2000),
+    equipmentIds: z.array(uuidField).max(100).default([]),
+  })
+  .refine((v) => v.billing === "aucune" || (v.price ?? 0) > 0, { error: "Indiquez le prix HT par période", path: ["price"] })
+  .refine((v) => !v.endOn || v.endOn > v.startOn, { error: "La fin doit être après le début", path: ["endOn"] })
+  .transform(({ price, ...rest }) => ({ ...rest, priceCents: price ?? 0 }));
+export type ContractInput = z.output<typeof contractInput>;
+
+export const opportunitySettingsInput = z.object({
+  maintenanceReminderMonths: z.coerce.number({ error: "Nombre de mois invalide" }).int().min(1, { error: "1 mois minimum" }).max(60, { error: "60 mois maximum" }),
+  quoteFollowUpDays: z.coerce.number({ error: "Nombre de jours invalide" }).int().min(1, { error: "1 jour minimum" }).max(120, { error: "120 jours maximum" }),
+  unpaidReminderDays: z.coerce.number({ error: "Nombre de jours invalide" }).int().min(1, { error: "1 jour minimum" }).max(120, { error: "120 jours maximum" }),
+  templates: z.partialRecord(z.enum(["entretien", "etancheite", "devis", "impaye", "contrat"]), z.string().trim().max(1500)).default({}),
+});
+export type OpportunitySettingsInput = z.output<typeof opportunitySettingsInput>;
 
 /** Transforme les erreurs zod en { champ: message } pour les formulaires. */
 export function fieldErrors(error: z.ZodError): Record<string, string> {

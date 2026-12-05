@@ -6,6 +6,7 @@ import { INTERVENTION_TYPES } from "@/lib/fluids";
 import { getClient, NotFoundError } from "@/server/clients";
 import { getDocument } from "@/server/documents";
 import { equipmentOptions } from "@/server/equipments";
+import { getContract } from "@/server/contracts";
 import { teamOptions } from "@/server/members";
 import { PageHeader } from "@/components/ui";
 import { InterventionForm } from "@/components/terrain/intervention-form";
@@ -37,6 +38,22 @@ export default async function NewInterventionPage({ searchParams }: PageProps<"/
       if (!(err instanceof NotFoundError)) throw err;
     }
   }
+  let contractId = "";
+  let contractLabel: string | null = null;
+  let contractEqs: string[] = [];
+  if (UUID.test(one(sp.contrat)) && can(session, "contrats.gerer")) {
+    try {
+      const k = await getContract(ctx, one(sp.contrat));
+      contractId = k.contract.id;
+      contractLabel = k.contract.title;
+      clientId = k.client.id;
+      title = `Visite d'entretien : ${k.contract.title}`;
+      siteFromDoc = k.contract.siteId ?? "";
+      contractEqs = k.equipments.map((e) => e.id);
+    } catch (err) {
+      if (!(err instanceof NotFoundError)) throw err;
+    }
+  }
   let client: { id: string; name: string; city: string | null } | null = null;
   let sites: { id: string; label: string; city: string }[] = [];
   let equipments: Awaited<ReturnType<typeof equipmentOptions>> = [];
@@ -53,7 +70,7 @@ export default async function NewInterventionPage({ searchParams }: PageProps<"/
   const team = await teamOptions(session.orgId);
   const site = one(sp.site) || siteFromDoc;
   const eqParam = one(sp.equipement);
-  const type = INTERVENTION_TYPES.find((t) => t.key === one(sp.type))?.key ?? (documentId ? "installation" : eqParam ? "entretien" : "depannage");
+  const type = INTERVENTION_TYPES.find((t) => t.key === one(sp.type))?.key ?? (contractId ? "entretien" : documentId ? "installation" : eqParam ? "entretien" : "depannage");
   const date = /^\d{4}-\d{2}-\d{2}$/.test(one(sp.date)) ? `${one(sp.date)}T08:00` : "";
 
   return (
@@ -71,13 +88,15 @@ export default async function NewInterventionPage({ searchParams }: PageProps<"/
           siteId: sites.some((s) => s.id === site) ? site : (sites[0]?.id ?? ""),
           documentId,
           documentLabel,
+          contractId,
+          contractLabel,
           type,
           title,
           instructions: "",
           start: date,
           durationMinutes: type === "installation" ? 240 : 90,
           technicianIds: can(session, "interventions.realiser") ? [session.userId] : [],
-          equipmentIds: equipments.some((e) => e.id === eqParam) ? [eqParam] : [],
+          equipmentIds: contractId ? equipments.filter((e) => contractEqs.includes(e.id)).map((e) => e.id) : equipments.some((e) => e.id === eqParam) ? [eqParam] : [],
         }}
       />
     </div>
