@@ -22,6 +22,9 @@ import { listOrders, listPurchaseInvoices } from "@/server/purchases";
 import { stockIssuePreview } from "@/server/stock";
 import { interventionsFor } from "@/server/interventions";
 import { InterventionSection } from "@/components/terrain/sections";
+import { jobSummary } from "@/server/jobs";
+import { marginTone } from "@/lib/jobs";
+import { MarginBadge } from "@/components/jobs/margin";
 import { deleteDraftAction, removePaymentAction } from "../actions";
 
 export async function generateMetadata({ params }: PageProps<"/documents/[id]">): Promise<Metadata> {
@@ -100,6 +103,7 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
   const purchasesHt = purchaseInvoices.reduce((s, p) => s + p.totalHtCents, 0);
   const canPlanJob = isJob && (can(session, "planning.tous") || can(session, "interventions.realiser"));
   const jobInterventions = canPlanJob ? await interventionsFor(ctx, { documentId: doc.id }) : [];
+  const job = (type === "devis" || type === "facture") && can(session, "chantiers.rentabilite") ? await jobSummary(ctx, doc.id) : null;
 
   return (
     <>
@@ -354,6 +358,16 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
               can: { send: canSend && doc.status !== "brouillon", invoice: can(session, "factures.emettre"), duplicate: canEdit },
             }}
           />
+          {job && (job.result.costs.totalCents > 0 || doc.status === "accepte" || type === "facture") && (
+            <Link href={`/chantiers/${job.id}`} className="block rounded-2xl bg-white p-3 ring-1 ring-slate-200 hover:ring-brand-300">
+              <span className="block px-1 text-sm font-bold text-slate-500">Rentabilité du chantier</span>
+              <span className="mt-1 flex items-baseline justify-between px-1">
+                <span className="text-sm text-slate-600">Coûts réels</span>
+                <span className="font-bold tabular-nums">{euros(job.result.costs.totalCents)}</span>
+              </span>
+              <MarginBadge cents={job.result.marginCents} x1000={job.result.marginRateX1000} tone={marginTone(job.result.marginRateX1000)} className="ml-1" />
+            </Link>
+          )}
           {(canBuy || canStock) && (
             <div className="space-y-2 rounded-2xl bg-white p-3 ring-1 ring-slate-200">
               <p className="px-1 text-sm font-bold text-slate-500">Matériel du chantier</p>

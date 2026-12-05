@@ -17,6 +17,7 @@ export default async function MorePage() {
     { href: "/commandes", label: "Bons de commande", hint: "Commandes fournisseurs et réceptions", icon: "truck", ready: true, show: can(session, "achats.gerer") },
     { href: "/factures-achat", label: "Factures d'achat", hint: "Factures fournisseurs à payer, rattachées aux chantiers", icon: "receipt", ready: true, show: can(session, "achats.gerer") },
     { href: "/stock", label: "Stock", hint: "Dépôt, numéros de série, ventes par produit", icon: "archive", ready: true, show: can(session, "stock.gerer") },
+    { href: "/chantiers", label: "Chantiers et rentabilité", hint: "Vendu, coûts réels et marge de chaque chantier", icon: "chart", ready: true, show: can(session, "chantiers.rentabilite") },
     { href: "/equipe", label: "Mon équipe", hint: "Sous-comptes et autorisations", icon: "badge", ready: true, show: can(session, "equipe.gerer") },
     { href: "/admin", label: "Espace gestionnaire", hint: "Valider et gérer les comptes", icon: "shield", ready: true, show: session.isPlatformAdmin },
     { href: "/reglages", label: "Réglages de l'entreprise", hint: "TVA, numérotation, mise en page des documents", icon: "settings", ready: true, show: can(session, "reglages.gerer") },

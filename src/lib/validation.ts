@@ -821,6 +821,41 @@ export const fluidSettingsInput = z.object({
 });
 export type FluidSettingsInput = z.output<typeof fluidSettingsInput>;
 
+// ─── Lot G : rentabilité des chantiers ─────────────────────────────────────
+
+export const jobCostInput = z
+  .object({
+    id: uuidField,
+    documentId: uuidField,
+    kind: z.enum(["main_oeuvre", "materiel", "sous_traitance", "deplacement", "location", "autre"], { error: "Type de coût invalide" }),
+    label: optionalText(150),
+    on: z.string({ error: "Date obligatoire" }).regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Date obligatoire" }),
+    quantity: z
+      .string()
+      .nullish()
+      .transform((v, ctx) => {
+        const t = (v ?? "").trim().replace(/\s/g, "").replace(",", ".");
+        if (!t) return 1000;
+        const n = Number(t);
+        if (!Number.isFinite(n) || n <= 0 || n > 100_000) {
+          ctx.addIssue({ code: "custom", message: "Quantité invalide" });
+          return z.NEVER;
+        }
+        return Math.round(n * 1000);
+      }),
+    unitCost: euroField("Coût unitaire"),
+    userId: optionalUuid,
+  })
+  .refine((v) => v.kind === "main_oeuvre" || v.unitCost !== null, { error: "Indiquez le montant", path: ["unitCost"] })
+  .refine((v) => v.kind === "main_oeuvre" || !!v.label, { error: "Indiquez un libellé", path: ["label"] });
+export type JobCostInput = z.output<typeof jobCostInput>;
+
+export const costRatesInput = z.object({
+  labourHourCost: euroField("Coût horaire"),
+  members: z.array(z.object({ userId: uuidField, cost: euroField("Coût horaire") })).max(100).default([]),
+});
+export type CostRatesInput = z.output<typeof costRatesInput>;
+
 /** Transforme les erreurs zod en { champ: message } pour les formulaires. */
 export function fieldErrors(error: z.ZodError): Record<string, string> {
   const out: Record<string, string> = {};

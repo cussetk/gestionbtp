@@ -43,7 +43,7 @@ export const PERMISSION_GROUPS = [
       { key: "prix.achat", label: "Voir les prix d'achat et les marges, importer les grilles fournisseurs", ready: true },
       { key: "achats.gerer", label: "Fournisseurs, bons de commande, factures d'achat", ready: true },
       { key: "stock.gerer", label: "Gérer le stock, les numéros de série et les sorties chantier", ready: true },
-      { key: "chantiers.rentabilite", label: "Voir la rentabilité des chantiers", ready: false },
+      { key: "chantiers.rentabilite", label: "Voir la rentabilité des chantiers, saisir leurs coûts et les coûts horaires", ready: true },
     ],
   },
   {

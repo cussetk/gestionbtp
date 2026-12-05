@@ -334,6 +334,8 @@ export const companySettings = pgTable("company_settings", {
   /** Détecteur manuel de fuite : identification et date de son dernier contrôle. */
   leakDetectorId: text("leak_detector_id"),
   leakDetectorCheckedOn: date("leak_detector_checked_on", { mode: "string" }),
+  // Rentabilité (lot G) : coût horaire chargé par défaut de la main-d'œuvre
+  labourHourCostCents: integer("labour_hour_cost_cents"),
   ...syncColumns,
 });
 
@@ -1280,3 +1282,55 @@ export type Intervention = typeof interventions.$inferSelect;
 export type FluidRecord = typeof fluidRecords.$inferSelect;
 export type FluidCylinder = typeof fluidCylinders.$inferSelect;
 export type FluidMovement = typeof fluidMovements.$inferSelect;
+
+
+// ─── Lot G : rentabilité des chantiers ─────────────────────────────────────
+
+/** Coût horaire chargé d'un membre (salaire + charges), pour la main-d'œuvre des chantiers. */
+export const memberCosts = pgTable(
+  "member_costs",
+  {
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    hourlyCostCents: integer("hourly_cost_cents").notNull(),
+    ...syncColumns,
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.userId] }), check("member_costs_positive_ck", sql`${t.hourlyCostCents} >= 0`)],
+);
+
+export const jobCostKind = pgEnum("job_cost_kind", ["main_oeuvre", "materiel", "sous_traitance", "deplacement", "location", "autre"]);
+
+/** Coût d'un chantier saisi à la main (heures, frais, matériel acheté sans facture rattachée…). */
+export const jobCosts = pgTable(
+  "job_costs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    /** Devis (ou facture sans devis) qui représente le chantier. */
+    documentId: uuid("document_id").notNull(),
+    kind: jobCostKind("kind").notNull(),
+    label: text("label").notNull(),
+    on: date("on", { mode: "string" }).notNull(),
+    /** Heures (main-d'œuvre) ou quantité, ×1000. */
+    quantityX1000: integer("quantity_x1000").notNull().default(1000),
+    unitCostCents: integer("unit_cost_cents").notNull(),
+    totalCents: integer("total_cents").notNull(),
+    /** Main-d'œuvre : membre concerné (son coût horaire est repris s'il est connu). */
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    ...syncColumns,
+  },
+  (t) => [
+    foreignKey({ name: "job_costs_document_fk", columns: [t.orgId, t.documentId], foreignColumns: [documents.orgId, documents.id] }),
+    index("job_costs_document_idx").on(t.orgId, t.documentId),
+    check("job_costs_amounts_ck", sql`${t.quantityX1000} > 0 and ${t.unitCostCents} >= 0 and ${t.totalCents} >= 0`),
+  ],
+);
+
+export type JobCost = typeof jobCosts.$inferSelect;

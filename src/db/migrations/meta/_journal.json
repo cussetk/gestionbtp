@@ -64,6 +64,13 @@
       "when": 1796430104247,
       "tag": "0008_lot_f_terrain",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796443808619,
+      "tag": "0009_lot_g_rentabilite",
+      "breakpoints": true
     }
   ]
 }
