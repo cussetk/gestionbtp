@@ -140,7 +140,7 @@ export async function salesFigures(ctx: Ctx): Promise<SalesFigures> {
           coalesce(sum(total_ht_cents) filter (where status <> 'brouillon' and issue_date >= ${since}), 0) as issued_ht90,
           coalesce(sum(total_ht_cents) filter (where status = 'accepte' and issue_date >= ${since}), 0) as signed_ht90
         from (
-          select d.*, exists (select 1 from documents f where f.source_id = d.id and f.type = 'facture' and f.status <> 'brouillon' and f.deleted_at is null) as invoiced
+          select d.*, (d.imported_invoiced or exists (select 1 from documents f where f.source_id = d.id and f.type = 'facture' and f.status <> 'brouillon' and f.deleted_at is null)) as invoiced
           from documents d where d.deleted_at is null and d.type = 'devis'
         ) x`)) as unknown as { rows: Record<string, unknown>[] };
       const r = q.rows[0] ?? {};

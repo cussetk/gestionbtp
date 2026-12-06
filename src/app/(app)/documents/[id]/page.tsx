@@ -90,13 +90,15 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
   const netOptions = d.options.filter((o) => o.effect === "net_a_payer" && o.computedCents > 0);
   const primePayer = [...new Set(d.options.filter((o) => o.kind === "prime" && o.effect === "net_a_payer" && o.payer).map((o) => o.payer!))].join(", ") || null;
   const depositOption = d.options.find((o) => o.kind === "acompte" && o.percentBp != null);
-  const hasInvoice = children.some((c) => c.type === "facture");
+  const imported = !!doc.importedAt;
+  const hasInvoice = children.some((c) => c.type === "facture") || doc.importedInvoiced;
   const vat = lines.some((l) => l.taxRateBp > 0);
   // Marge sur les lignes vendues (les acomptes déduits ne changent pas la marge du chantier)
   const soldHt = lines.filter((l) => l.kind === "article").reduce((s, l) => s + l.totalHtCents, 0);
 
   // Matériel du chantier : commandes fournisseurs, sortie de stock, factures d'achat
-  const isJob = (type === "devis" || type === "facture") && doc.status !== "refuse";
+  // Document repris : seul un devis accepté pas encore facturé est un chantier en cours.
+  const isJob = (type === "devis" || type === "facture") && doc.status !== "refuse" && (!imported || (isQuote && doc.status === "accepte" && !doc.importedInvoiced));
   const canBuy = isJob && can(session, "achats.gerer");
   const canStock = isJob && can(session, "stock.gerer");
   const [orders, purchaseInvoices, stock] = await Promise.all([
@@ -109,7 +111,7 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
   const purchasesHt = purchaseInvoices.reduce((s, p) => s + p.totalHtCents, 0);
   const canPlanJob = isJob && (can(session, "planning.tous") || can(session, "interventions.realiser"));
   const jobInterventions = canPlanJob ? await interventionsFor(ctx, { documentId: doc.id }) : [];
-  const job = (type === "devis" || type === "facture") && can(session, "chantiers.rentabilite") ? await jobSummary(ctx, doc.id) : null;
+  const job = (type === "devis" || type === "facture") && (!imported || isJob) && can(session, "chantiers.rentabilite") ? await jobSummary(ctx, doc.id) : null;
 
   return (
     <>
@@ -134,6 +136,22 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-x-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <div className="space-y-4">
+          {imported && (
+            <Card className="bg-slate-50 ring-slate-300">
+              <p className="font-bold text-ink">
+                <Icon name="upload" className="mr-1 inline size-5" /> Repris de {doc.importSource ?? "l'ancien logiciel"} le {formatDateTime(doc.importedAt!, session.orgTimezone)}
+              </p>
+              <p className="mt-1 text-sm text-slate-700">
+                Ce document a été émis par votre ancien logiciel. Il sert ici au suivi (chiffre d&apos;affaires, impayés, relances, parc) et ne se modifie
+                pas. Son PDF officiel reste dans {doc.importSource ?? "l'ancien logiciel"}.
+              </p>
+              {doc.importedPaidCents > 0 && (
+                <p className="mt-1 text-sm text-slate-700">
+                  Déjà réglé dans {doc.importSource ?? "l'ancien logiciel"} : <span className="font-bold tabular-nums">{euros(doc.importedPaidCents)}</span>
+                </p>
+              )}
+            </Card>
+          )}
           <Card>
             <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
               <div>
@@ -190,9 +208,11 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
           <section>
             <SectionTitle
               action={
-                <a href={`/documents/${doc.id}/pdf`} target="_blank" rel="noopener" className="flex min-h-11 items-center gap-1 px-2 text-sm font-bold text-brand-700">
-                  <Icon name="doc" className="size-4" /> Voir le PDF
-                </a>
+                imported ? undefined : (
+                  <a href={`/documents/${doc.id}/pdf`} target="_blank" rel="noopener" className="flex min-h-11 items-center gap-1 px-2 text-sm font-bold text-brand-700">
+                    <Icon name="doc" className="size-4" /> Voir le PDF
+                  </a>
+                )
               }
             >
               Détail
@@ -419,8 +439,9 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
               expired: display === "expire",
               depositPercent: depositOption ? Math.round(depositOption.percentBp! / 100) : depositPercent,
               hasInvoice,
+              imported,
               today,
-              can: { send: canSend && doc.status !== "brouillon", invoice: can(session, "factures.emettre"), duplicate: canEdit },
+              can: { send: canSend && doc.status !== "brouillon" && !imported, invoice: can(session, "factures.emettre"), duplicate: canEdit },
             }}
           />
           {job && (job.result.costs.totalCents > 0 || doc.status === "accepte" || type === "facture") && (
@@ -457,6 +478,7 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
               {canBuy && !hasProducts && (stock?.lines.length ?? 0) === 0 && <p className="px-1 text-xs text-slate-500">Aucun produit du catalogue sur ce document : rien à commander.</p>}
             </div>
           )}
+          {!imported && (
           <div className="grid grid-cols-2 gap-2">
             {/* Liens directs (fichiers) : pas de préchargement de page. */}
             <a href={`/documents/${doc.id}/pdf?telecharger`} className={cx(buttonStyles.secondary, "px-3 text-sm")}>
@@ -468,6 +490,7 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
               </a>
             )}
           </div>
+          )}
           {site && (
             <p className="px-1 text-sm text-slate-500">
               Lieu d&apos;intervention :{" "}
@@ -476,7 +499,7 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
               </Link>
             </p>
           )}
-          {type !== "devis" && doc.status !== "brouillon" && (
+          {type !== "devis" && doc.status !== "brouillon" && !imported && (
             <p className="px-1 text-xs text-slate-500">
               Document émis le {formatIsoDate(doc.issueDate)} : il ne peut plus être modifié. Pour corriger, créez un avoir.
             </p>

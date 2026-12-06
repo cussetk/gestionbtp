@@ -145,8 +145,9 @@ export function rowsFromTable(
 /** Lit un CSV (séparateur ; , ou tabulation détecté, guillemets gérés). */
 export function parseCsv(text: string): string[][] {
   const clean = text.replace(/^﻿/, "");
-  const firstLine = clean.slice(0, clean.indexOf("\n") === -1 ? undefined : clean.indexOf("\n"));
-  const counts = [";", ",", "\t"].map((d) => ({ d, n: firstLine.split(d).length }));
+  // Séparateur le plus présent sur les premières lignes (un titre d'export peut précéder le tableau).
+  const head = clean.split(/\r?\n/, 10);
+  const counts = [";", ",", "\t"].map((d) => ({ d, n: Math.max(...head.map((l) => l.split(d).length)) }));
   const delim = counts.sort((a, b) => b.n - a.n)[0].d;
 
   const rows: string[][] = [];

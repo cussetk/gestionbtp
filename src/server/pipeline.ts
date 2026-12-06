@@ -64,7 +64,7 @@ export async function getPipeline(ctx: Ctx) {
         respondedAt: documents.respondedAt,
         followUpOn: documents.followUpOn,
         followUpNote: documents.followUpNote,
-        invoicedOn: sql<string | null>`(select max(f.issue_date)::text from documents f where f.source_id = "documents"."id" and f.type = 'facture' and f.status <> 'brouillon' and f.deleted_at is null)`,
+        invoicedOn: sql<string | null>`coalesce((select max(f.issue_date)::text from documents f where f.source_id = "documents"."id" and f.type = 'facture' and f.status <> 'brouillon' and f.deleted_at is null), case when "documents"."imported_invoiced" then "documents"."issue_date"::text end)`,
       })
       .from(documents)
       .innerJoin(clients, eq(clients.id, documents.clientId))

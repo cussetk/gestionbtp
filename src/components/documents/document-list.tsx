@@ -105,7 +105,7 @@ export function DocumentList({
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-bold">{r.clientName}</span>
                     <span className="block truncate text-sm text-slate-500">
-                      {[r.number ?? "Brouillon", r.type !== "devis" && r.type !== "facture" ? DOC_LABELS[r.type as DocKind].title : null, r.subject].filter(Boolean).join(", ")}
+                      {[r.number ?? "Brouillon", r.type !== "devis" && r.type !== "facture" ? DOC_LABELS[r.type as DocKind].title : null, r.importSource ? `repris de ${r.importSource}` : null, r.subject].filter(Boolean).join(", ")}
                     </span>
                     <DocStatusBadge status={r.display} className="mt-1" />
                   </span>
@@ -135,6 +135,7 @@ export function DocumentList({
                         {r.number ?? "Brouillon"}
                       </Link>
                       {r.type !== "devis" && r.type !== "facture" && <span className="block text-xs text-slate-500">{DOC_LABELS[r.type as DocKind].title}</span>}
+                      {r.importSource && <span className="block text-xs text-slate-500">Repris de {r.importSource}</span>}
                     </td>
                     <td className="px-5 py-3">{r.clientName}</td>
                     <td className="max-w-xs truncate px-5 py-3 text-slate-600">{r.subject ?? <span className="text-slate-400">—</span>}</td>

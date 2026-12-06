@@ -234,6 +234,8 @@ export const clients = pgTable(
     displayName: text("display_name").notNull(),
     /** Compte auxiliaire en comptabilité (C0001…), attribué au premier export. */
     accountCode: text("account_code"),
+    /** Code du client dans l'ancien logiciel (EBP…) : rapproche les reprises d'historique successives. */
+    externalRef: text("external_ref"),
     /** Texte de recherche normalisé (minuscules, sans accents), calculé par l'application. */
     searchText: text("search_text").notNull().default(""),
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
@@ -241,6 +243,7 @@ export const clients = pgTable(
   },
   (t) => [
     unique("clients_org_id_uq").on(t.orgId, t.id),
+    index("clients_external_ref_idx").on(t.orgId, t.externalRef),
     index("clients_org_name_idx").on(t.orgId, t.displayName),
     uniqueIndex("clients_account_code_uq").on(t.orgId, t.accountCode),
     index("clients_org_version_idx").on(t.orgId, t.rowVersion),
@@ -627,6 +630,34 @@ export const catalogImports = pgTable(
   ],
 );
 
+/**
+ * Reprise de l'historique (devis, factures, avoirs d'un ancien logiciel). Comme pour les grilles de prix,
+ * le fichier lu devient un BROUILLON relu par l'utilisateur ; rien n'est créé avant sa validation.
+ */
+export const historyImports = pgTable(
+  "history_imports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    /** Logiciel d'origine (« EBP », « Excel »…). */
+    label: text("label").notNull(),
+    fileName: text("file_name"),
+    status: importStatus("status").notNull().default("brouillon"),
+    /** Brouillon : documents, clients, équipements et contrats proposés (voir src/lib/history-import.ts). */
+    draft: jsonb("draft").notNull(),
+    summary: jsonb("summary"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    appliedAt: timestamp("applied_at", { withTimezone: true }),
+    appliedBy: uuid("applied_by").references(() => users.id, { onDelete: "set null" }),
+    ...syncColumns,
+  },
+  (t) => [unique("history_imports_org_id_uq").on(t.orgId, t.id), index("history_imports_org_idx").on(t.orgId, t.createdAt)],
+);
+
+export type HistoryImport = typeof historyImports.$inferSelect;
+
 export type Supplier = typeof suppliers.$inferSelect;
 export type CatalogItem = typeof catalogItems.$inferSelect;
 export type ItemPriceHistory = typeof itemPriceHistory.$inferSelect;
@@ -706,11 +737,26 @@ export const documents = pgTable(
     shareExpiresAt: timestamp("share_expires_at", { withTimezone: true }),
     /** Matériel sorti du stock pour ce chantier (évite une double sortie). */
     stockIssuedAt: timestamp("stock_issued_at", { withTimezone: true }),
+    /**
+     * Reprise d'historique : document émis par l'ancien logiciel (EBP…) et recopié ici pour le suivi
+     * (chiffre d'affaires, impayés, parc, contrats). Il garde son numéro d'origine, n'a pas de PDF
+     * ClimTerrain, ne se modifie pas et ne part pas dans les exports comptables (déjà passé par l'ancien logiciel).
+     */
+    importedAt: timestamp("imported_at", { withTimezone: true }),
+    importId: uuid("import_id"),
+    /** Logiciel d'origine affiché (« EBP », « Excel »…). */
+    importSource: text("import_source"),
+    /** Part déjà réglée dans l'ancien logiciel (comprise dans paid_cents, sans règlement enregistré ici). */
+    importedPaidCents: integer("imported_paid_cents").notNull().default(0),
+    /** Devis déjà facturé dans l'ancien logiciel (il n'est plus « à facturer »). */
+    importedInvoiced: boolean("imported_invoiced").notNull().default(false),
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
     ...syncColumns,
   },
   (t) => [
     unique("documents_org_id_uq").on(t.orgId, t.id),
+    index("documents_import_idx").on(t.orgId, t.importId),
+    foreignKey({ name: "documents_import_fk", columns: [t.orgId, t.importId], foreignColumns: [historyImports.orgId, historyImports.id] }),
     uniqueIndex("documents_number_uq").on(t.orgId, t.type, t.number),
     uniqueIndex("documents_share_uq").on(t.shareTokenHash),
     foreignKey({ name: "documents_client_fk", columns: [t.orgId, t.clientId], foreignColumns: [clients.orgId, clients.id] }),

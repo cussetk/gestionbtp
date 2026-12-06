@@ -92,6 +92,8 @@ export type ActionContext = {
   expired: boolean;
   depositPercent: number;
   hasInvoice: boolean;
+  /** Document repris d'un ancien logiciel : pas d'envoi ni de signature à l'écran (pas de PDF ici). */
+  imported?: boolean;
   today: string;
   can: { send: boolean; invoice: boolean; duplicate: boolean };
 };
@@ -132,7 +134,7 @@ export function DocumentActions({ c }: { c: ActionContext }) {
 
       {isQuote && c.status === "finalise" && c.can.send && (
         <>
-          <ActionButton icon="edit" onClick={() => setSheet("sign")}>Faire signer maintenant</ActionButton>
+          {!c.imported && <ActionButton icon="edit" onClick={() => setSheet("sign")}>Faire signer maintenant</ActionButton>}
           <ActionButton icon="check" onClick={() => setSheet("paper")}>Signé sur papier</ActionButton>
           <form action={refuseAction}>
             <input type="hidden" name="id" value={c.id} />

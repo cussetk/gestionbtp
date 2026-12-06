@@ -70,7 +70,8 @@ async function loadEntries(tx: Tx, orgId: string, p: Period, s: AccountingSettin
       clientId: documents.clientId,
     })
     .from(documents)
-    .where(and(isNull(documents.deletedAt), ne(documents.status, "brouillon"), inArray(documents.type, ["facture", "acompte", "avoir"]), between(documents.issueDate, p.from, p.to)))
+    // Les documents repris d'un ancien logiciel y sont déjà comptabilisés : jamais exportés une seconde fois.
+    .where(and(isNull(documents.deletedAt), isNull(documents.importedAt), ne(documents.status, "brouillon"), inArray(documents.type, ["facture", "acompte", "avoir"]), between(documents.issueDate, p.from, p.to)))
     .orderBy(asc(documents.issueDate), asc(documents.number));
   const payments = await tx
     .select({

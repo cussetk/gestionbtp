@@ -96,6 +96,7 @@ export type DocumentListRow = Pick<
   | "primePaidCents"
   | "createdAt"
   | "clientId"
+  | "importSource"
 > & { clientName: string; display: DisplayStatus };
 
 /** Devis : liste avec statut affiché (à signer, expiré, accepté à facturer, facturé…). */
@@ -135,8 +136,9 @@ export async function listDocuments(
         primePaidCents: documents.primePaidCents,
         createdAt: documents.createdAt,
         clientId: documents.clientId,
+        importSource: documents.importSource,
         clientName: clients.displayName,
-        invoiced: sql<boolean>`exists (select 1 from documents f where f.source_id = "documents"."id" and f.type = 'facture' and f.status <> 'brouillon' and f.deleted_at is null)`,
+        invoiced: sql<boolean>`("documents"."imported_invoiced" or exists (select 1 from documents f where f.source_id = "documents"."id" and f.type = 'facture' and f.status <> 'brouillon' and f.deleted_at is null))`,
       })
       .from(documents)
       .innerJoin(clients, eq(clients.id, documents.clientId))
@@ -202,7 +204,7 @@ async function loadDetail(tx: Tx, ctx: Ctx, id: string) {
     .where(and(eq(documents.sourceId, id), isNull(documents.deletedAt)))
     .orderBy(asc(documents.createdAt));
   const today = await orgToday(tx, ctx.orgId);
-  const invoiced = children.some((c) => c.type === "facture" && c.status !== "brouillon");
+  const invoiced = doc.importedInvoiced || children.some((c) => c.type === "facture" && c.status !== "brouillon");
   const showCost = can(ctx, "prix.achat");
   return {
     doc,
@@ -761,6 +763,7 @@ export async function createShareLink(ctx: Ctx, id: string): Promise<{ token: st
     if (!doc) throw new NotFoundError("Document introuvable");
     assertDocRight(ctx, doc.type as DocKind, "valider");
     if (doc.status === "brouillon") throw new DocumentError("Validez le document avant de l'envoyer.");
+    if (doc.importedAt) throw new DocumentError(`Document repris de ${doc.importSource ?? "l'ancien logiciel"} : envoyez-le depuis ce logiciel, son PDF officiel s'y trouve.`);
     const token = randomBytes(24).toString("base64url");
     await tx
       .update(documents)
@@ -966,6 +969,7 @@ export async function createInvoiceFromQuote(ctx: Ctx, quoteId: string): Promise
     if (quote.type !== "devis" || (quote.status !== "accepte" && quote.status !== "finalise")) {
       throw new DocumentError("Seul un devis validé peut être facturé.");
     }
+    if (quote.importedInvoiced) throw new DocumentError(`Ce devis a déjà été facturé dans ${quote.importSource ?? "l'ancien logiciel"}.`);
     const [existing] = await tx
       .select({ id: documents.id })
       .from(documents)
@@ -1117,6 +1121,9 @@ async function renderPdfFor(orgId: string, id: string): Promise<{ pdf: Buffer; f
   const loaded = await withTenant(orgId, async (tx) => {
     const [doc] = await tx.select().from(documents).where(and(eq(documents.id, id), isNull(documents.deletedAt)));
     if (!doc) return null;
+    if (doc.importedAt) {
+      throw new DocumentError(`Document repris de ${doc.importSource ?? "l'ancien logiciel"} : son PDF officiel se trouve dans ce logiciel.`);
+    }
     if (doc.status !== "brouillon" && doc.snapshot) {
       const [sig] = await tx.select().from(documentSignatures).where(eq(documentSignatures.documentId, id));
       const tzRows = (await tx.execute(sql`select timezone from organizations where id = ${orgId}`)) as unknown as { rows: { timezone: string }[] };

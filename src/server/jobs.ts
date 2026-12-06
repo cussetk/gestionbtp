@@ -164,6 +164,8 @@ function anchorCondition(since: string) {
   return and(
     isNull(documents.deletedAt),
     ne(documents.status, "brouillon"),
+    // Repris d'un ancien logiciel : seul un devis accepté pas encore facturé est un chantier à suivre.
+    sql`(${documents.importedAt} is null or (${documents.type} = 'devis' and ${documents.status} = 'accepte' and not ${documents.importedInvoiced}))`,
     gte(documents.issueDate, since),
     or(
       and(
