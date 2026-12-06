@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { requirePlatformAdmin } from "@/lib/session";
-import { adminNoteInput, adminPlanInput, adminStatusInput, demoResetInput, demoSpaceInput, fieldErrors, formToObject } from "@/lib/validation";
-import { addAdminNote, adminResetLink, setOrganizationPlan, setOrganizationStatus } from "@/server/admin";
+import { adminNoteInput, adminPlanInput, adminStatusInput, adminTrialInput, demoResetInput, demoSpaceInput, fieldErrors, formToObject } from "@/lib/validation";
+import { addAdminNote, adminResetLink, setOrganizationPlan, setOrganizationStatus, setTrialEnd } from "@/server/admin";
 import { requestOrigin } from "@/lib/origin";
 import { NotFoundError } from "@/server/clients";
 import { createDemoSpace, resetDemoSpace } from "@/server/demo";
@@ -37,6 +37,20 @@ export async function setPlanAction(_prev: AdminFormState, form: FormData): Prom
   await setOrganizationPlan(ctx, parsed.data.orgId, parsed.data.plan);
   revalidatePath(`/admin/${parsed.data.orgId}`);
   return { ok: "Formule mise à jour" };
+}
+
+export async function setTrialEndAction(_prev: AdminFormState, form: FormData): Promise<AdminFormState> {
+  const ctx = await adminCtx();
+  const parsed = adminTrialInput.safeParse(formToObject(form));
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+  try {
+    await setTrialEnd(ctx, parsed.data.orgId, parsed.data.endsOn);
+  } catch (e) {
+    if (e instanceof NotFoundError) return { errors: { endsOn: e.message } };
+    throw e;
+  }
+  revalidatePath(`/admin/${parsed.data.orgId}`);
+  return { ok: "Fin d'essai enregistrée" };
 }
 
 export async function addNoteAction(_prev: AdminFormState, form: FormData): Promise<AdminFormState> {

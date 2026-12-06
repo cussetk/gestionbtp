@@ -79,6 +79,10 @@ export const organizations = pgTable("organizations", {
   termsVersion: text("terms_version"),
   /** Formule commerciale (pilote, essai, payant…), gérée par le gestionnaire. */
   plan: text("plan").notNull().default("pilote"),
+  /** Essai gratuit : dernier jour d'accès (fuseau de l'entreprise), fixé à la validation. */
+  trialEndsOn: date("trial_ends_on", { mode: "string" }),
+  /** Le client a demandé à continuer après l'essai (« Je veux m'abonner »). */
+  subscribeRequestedAt: timestamp("subscribe_requested_at", { withTimezone: true }),
   ...timestamps,
 });
 

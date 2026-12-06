@@ -3,7 +3,7 @@ import Form from "next/form";
 import Link from "@/components/link";
 import { requirePlatformAdmin } from "@/lib/session";
 import { adminStats, listOrganizations, type OrgStatus } from "@/server/admin";
-import { formatDate } from "@/lib/dates";
+import { formatDate, formatIsoDate } from "@/lib/dates";
 import { formatPhone } from "@/lib/text";
 import { EmptyState, Icon, cx } from "@/components/ui";
 import { StatusBadge } from "@/components/status-badge";
@@ -93,7 +93,9 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
                   </span>
                   <span className="block text-xs text-slate-400">
                     Créé le {formatDate(o.createdAt)} · {o.memberCount} compte(s) · {o.clientCount} client(s) · formule {o.plan}
+                    {o.plan === "essai" && o.trialEndsOn ? ` jusqu'au ${formatIsoDate(o.trialEndsOn, "medium")}` : ""}
                   </span>
+                  {o.subscribeRequestedAt && <span className="mt-1 inline-block rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-900">Veut s&apos;abonner</span>}
                 </span>
                 <Icon name="chevron" className="size-5 text-slate-400" />
               </Link>

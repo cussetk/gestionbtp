@@ -25,7 +25,10 @@ export default async function PendingPage() {
       ) : (
         <p className="text-sm text-slate-600">
           Merci {session.fullName} ! L&apos;espace « {session.orgName} » a bien été créé. Nous le validons rapidement,
-          généralement dans la journée. Vous pourrez alors vous connecter normalement.
+          généralement dans la journée.{" "}
+          {session.orgPlan === "essai"
+            ? "Vos 14 jours d'essai gratuit démarreront à ce moment-là : reconnectez-vous ensuite avec votre e-mail et votre mot de passe."
+            : "Vous pourrez alors vous connecter normalement."}
         </p>
       )}
       <div className="mt-6 inline-flex items-center gap-2 rounded-xl bg-brand-700 px-4 py-1 text-white">

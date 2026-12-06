@@ -1,8 +1,11 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { requestOrigin } from "@/lib/origin";
+import { notifyNewSignup, notifySubscriptionRequest, requestSubscription } from "@/server/notify";
 import { AuthError, consumePasswordReset, signIn, signOut, signUp } from "@/server/auth";
-import { clearSessionCookie, readSessionToken, setSessionCookie } from "@/lib/session";
+import { clearSessionCookie, readSessionToken, requireSession, setSessionCookie } from "@/lib/session";
 import { acceptInvitationInput, fieldErrors, formToObject, passwordResetInput, signInInput, signUpInput } from "@/lib/validation";
 import { acceptInvitation } from "@/server/team";
 
@@ -15,8 +18,11 @@ export async function signUpAction(_prev: AuthState, form: FormData): Promise<Au
   if (!parsed.success) return { errors: { ...fieldErrors(parsed.error), ...termsError }, values: { ...values, password: "" } };
   if (values.acceptTerms !== "on") return { errors: termsError, values: { ...values, password: "" } };
   try {
-    const { token, expiresAt } = await signUp(parsed.data, { acceptedTerms: true });
+    const { token, expiresAt, orgId } = await signUp(parsed.data, { acceptedTerms: true });
     await setSessionCookie(token, expiresAt);
+    const origin = await requestOrigin();
+    // Alerte e-mail au gestionnaire, envoyée après la réponse.
+    after(() => notifyNewSignup(orgId, origin).catch((e) => console.error("[mail] alerte inscription", e)));
   } catch (err) {
     if (err instanceof AuthError) return { errors: { [err.field ?? "_form"]: err.message }, values: { ...values, password: "" } };
     throw err;
@@ -70,4 +76,16 @@ export async function resetPasswordAction(_prev: AuthState, form: FormData): Pro
     throw err;
   }
   redirect("/connexion?reinitialise=1");
+}
+
+/** « Je veux continuer après l'essai » : enregistré, puis e-mail au gestionnaire après la réponse. */
+export async function requestSubscriptionAction(): Promise<void> {
+  const session = await requireSession();
+  if (session.orgStatus !== "active" || (session.trial.kind !== "running" && session.trial.kind !== "expired")) redirect("/");
+  if (!session.subscribeRequestedAt) {
+    await requestSubscription(session.orgId, session.fullName);
+    const origin = await requestOrigin();
+    after(() => notifySubscriptionRequest(session.orgId, session.fullName, origin).catch((e) => console.error("[mail] alerte abonnement", e)));
+  }
+  redirect("/abonnement");
 }

@@ -3,6 +3,7 @@ import { can } from "@/lib/permissions";
 import { visibleNav } from "@/lib/navigation";
 import { BottomNav } from "@/components/app-nav";
 import { MobileHeader, Sidebar, TopBar, type ShellUser } from "@/components/app-shell";
+import Link from "@/components/link";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const session = await requireActiveSession();
@@ -28,6 +29,18 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <div className="flex min-h-dvh flex-col lg:pl-64">
         <MobileHeader user={user} />
         <TopBar user={user} />
+        {session.trial.kind === "running" && (
+          <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-950 lg:px-8">
+            <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-x-3 gap-y-1 lg:max-w-6xl">
+              <span>
+                Essai gratuit : {session.trial.daysLeft === 0 ? "dernier jour" : session.trial.daysLeft === 1 ? "plus qu'un jour" : `${session.trial.daysLeft} jours restants`}
+              </span>
+              <Link href="/abonnement" className="font-bold underline">
+                {session.subscribeRequestedAt ? "Demande d'abonnement envoyée" : "Continuer après l'essai"}
+              </Link>
+            </div>
+          </div>
+        )}
         <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-40 pt-4 lg:max-w-6xl lg:px-8 lg:pb-16 lg:pt-8">{children}</main>
       </div>
       <BottomNav permissions={session.permissions} />

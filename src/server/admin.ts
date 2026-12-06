@@ -10,6 +10,8 @@ import { and, desc, eq, ilike, ne, or, sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
 import { adminEvents, memberships, organizations, users } from "@/db/schema";
 import { escapeLike } from "@/lib/text";
+import { localDate } from "@/lib/dates";
+import { trialEnd } from "@/lib/trial";
 import { NotFoundError } from "./clients";
 
 export type AdminCtx = { userId: string; isPlatformAdmin: boolean };
@@ -75,6 +77,8 @@ export async function listOrganizations(ctx: AdminCtx, opts: { status?: OrgStatu
       name: organizations.name,
       status: organizations.status,
       plan: organizations.plan,
+      trialEndsOn: organizations.trialEndsOn,
+      subscribeRequestedAt: organizations.subscribeRequestedAt,
       timezone: organizations.timezone,
       createdAt: organizations.createdAt,
       ownerName,
@@ -107,6 +111,8 @@ export async function getOrganizationForAdmin(ctx: AdminCtx, orgId: string) {
       statusReason: organizations.statusReason,
       statusChangedAt: organizations.statusChangedAt,
       plan: organizations.plan,
+      trialEndsOn: organizations.trialEndsOn,
+      subscribeRequestedAt: organizations.subscribeRequestedAt,
       createdAt: organizations.createdAt,
       clientCount,
     })
@@ -157,13 +163,25 @@ export async function setOrganizationStatus(ctx: AdminCtx, orgId: string, status
   assertAdmin(ctx);
   const db = await getDb();
   await db.transaction(async (tx) => {
-    const updated = await tx
-      .update(organizations)
-      .set({ status, statusReason: status === "suspendue" ? (reason ?? null) : null, statusChangedAt: new Date() })
+    const [org] = await tx
+      .select({ plan: organizations.plan, trialEndsOn: organizations.trialEndsOn, tz: organizations.timezone })
+      .from(organizations)
       .where(eq(organizations.id, orgId))
-      .returning({ id: organizations.id });
-    if (updated.length === 0) throw new NotFoundError("Entreprise introuvable");
-    await tx.insert(adminEvents).values({ orgId, adminUserId: ctx.userId, action: STATUS_ACTION[status], detail: reason ?? null });
+      .for("update");
+    if (!org) throw new NotFoundError("Entreprise introuvable");
+    // L'essai de 14 jours démarre à la première validation, pas à l'inscription.
+    const startTrial = status === "active" && org.plan === "essai" && !org.trialEndsOn;
+    const trialEndsOn = startTrial ? trialEnd(localDate(org.tz)) : undefined;
+    await tx
+      .update(organizations)
+      .set({ status, statusReason: status === "suspendue" ? (reason ?? null) : null, statusChangedAt: new Date(), ...(trialEndsOn ? { trialEndsOn } : {}) })
+      .where(eq(organizations.id, orgId));
+    await tx.insert(adminEvents).values({
+      orgId,
+      adminUserId: ctx.userId,
+      action: STATUS_ACTION[status],
+      detail: [reason, trialEndsOn ? `essai jusqu'au ${trialEndsOn}` : null].filter(Boolean).join(" ; ") || null,
+    });
   });
 }
 
@@ -173,13 +191,34 @@ export async function setOrganizationPlan(ctx: AdminCtx, orgId: string, plan: st
   if (plan === "demo") throw new AdminForbiddenError();
   const db = await getDb();
   await db.transaction(async (tx) => {
+    const [org] = await tx
+      .select({ status: organizations.status, trialEndsOn: organizations.trialEndsOn, tz: organizations.timezone })
+      .from(organizations)
+      .where(and(eq(organizations.id, orgId), ne(organizations.plan, "demo")))
+      .for("update");
+    if (!org) throw new NotFoundError("Entreprise introuvable");
+    // Passage à l'essai d'un espace déjà ouvert : l'essai démarre maintenant.
+    const trialEndsOn = plan === "essai" && org.status === "active" && !org.trialEndsOn ? trialEnd(localDate(org.tz)) : undefined;
+    await tx
+      .update(organizations)
+      .set({ plan, ...(trialEndsOn ? { trialEndsOn } : {}) })
+      .where(eq(organizations.id, orgId));
+    await tx.insert(adminEvents).values({ orgId, adminUserId: ctx.userId, action: "formule", detail: trialEndsOn ? `${plan} (jusqu'au ${trialEndsOn})` : plan });
+  });
+}
+
+/** Fixe le dernier jour d'essai (prolongation, ou fin anticipée). */
+export async function setTrialEnd(ctx: AdminCtx, orgId: string, endsOn: string) {
+  assertAdmin(ctx);
+  const db = await getDb();
+  await db.transaction(async (tx) => {
     const updated = await tx
       .update(organizations)
-      .set({ plan })
-      .where(and(eq(organizations.id, orgId), ne(organizations.plan, "demo")))
+      .set({ trialEndsOn: endsOn })
+      .where(and(eq(organizations.id, orgId), eq(organizations.plan, "essai")))
       .returning({ id: organizations.id });
-    if (updated.length === 0) throw new NotFoundError("Entreprise introuvable");
-    await tx.insert(adminEvents).values({ orgId, adminUserId: ctx.userId, action: "formule", detail: plan });
+    if (updated.length === 0) throw new NotFoundError("Cet espace n'est pas en essai");
+    await tx.insert(adminEvents).values({ orgId, adminUserId: ctx.userId, action: "fin d'essai", detail: endsOn });
   });
 }
 

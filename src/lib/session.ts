@@ -45,6 +45,7 @@ export async function requireSession(): Promise<SessionContext> {
 export async function requireActiveSession(): Promise<SessionContext> {
   const session = await requireSession();
   if (session.orgStatus !== "active") redirect("/en-attente");
+  if (session.trial.kind === "expired") redirect("/abonnement");
   return session;
 }
 

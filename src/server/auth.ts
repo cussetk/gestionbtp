@@ -13,6 +13,8 @@ import { memberships, organizations, passwordResets, sessions, users } from "@/d
 import type { SignUpInput } from "@/lib/validation";
 import { effectivePermissions, type Permission } from "@/lib/permissions";
 import { TERMS_VERSION } from "@/lib/legal";
+import { trialState, type TrialState } from "@/lib/trial";
+import { localDate } from "@/lib/dates";
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number, opts: object) => Promise<Buffer>;
 
@@ -63,6 +65,10 @@ export type SessionContext = {
   /** Espace de démonstration : données fictives, documents marqués « démonstration ». */
   isDemo: boolean;
   isPlatformAdmin: boolean;
+  orgPlan: string;
+  /** Essai gratuit de 14 jours (formule « essai »). */
+  trial: TrialState;
+  subscribeRequestedAt: Date | null;
 };
 
 export class AuthError extends Error {
@@ -112,6 +118,8 @@ export async function signUp(input: SignUpInput, opts: { acceptedTerms?: boolean
         name: input.orgName,
         timezone: input.timezone,
         status: "en_attente",
+        // Inscription libre = essai de 14 jours (démarré à la validation) ; le compte du gestionnaire n'en est pas un.
+        plan: isBootstrapAdmin(input.email) ? "pilote" : "essai",
         ...(opts.acceptedTerms ? { termsAcceptedAt: new Date(), termsVersion: TERMS_VERSION } : {}),
       })
       .returning({ id: organizations.id });
@@ -129,7 +137,7 @@ export async function signUp(input: SignUpInput, opts: { acceptedTerms?: boolean
     return { userId: user.id, orgId: org.id };
   });
 
-  return createSession(userId, orgId);
+  return { ...(await createSession(userId, orgId)), orgId };
 }
 
 export const MAX_FAILED_LOGINS = 5;
@@ -201,6 +209,8 @@ export async function getSessionContext(token: string | undefined): Promise<Sess
       orgStatus: organizations.status,
       orgStatusReason: organizations.statusReason,
       orgPlan: organizations.plan,
+      trialEndsOn: organizations.trialEndsOn,
+      subscribeRequestedAt: organizations.subscribeRequestedAt,
       expiresAt: sessions.expiresAt,
     })
     .from(sessions)
@@ -237,6 +247,9 @@ export async function getSessionContext(token: string | undefined): Promise<Sess
     orgStatusReason: row.orgStatusReason,
     isDemo: row.orgPlan === "demo",
     isPlatformAdmin: row.isPlatformAdmin,
+    orgPlan: row.orgPlan,
+    trial: trialState(row.orgPlan, row.trialEndsOn, localDate(row.orgTimezone)),
+    subscribeRequestedAt: row.subscribeRequestedAt,
   };
 }
 

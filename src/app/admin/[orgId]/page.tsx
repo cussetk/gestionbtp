@@ -8,7 +8,7 @@ import { formatDate, formatDateTime } from "@/lib/dates";
 import { formatPhone, whatsappLink } from "@/lib/text";
 import { ActionRow, Card, PageHeader, SectionTitle } from "@/components/ui";
 import { StatusBadge } from "@/components/status-badge";
-import { NoteForm, PlanForm, StatusActions } from "@/components/admin-forms";
+import { NoteForm, PlanForm, StatusActions, TrialEndForm } from "@/components/admin-forms";
 
 export const metadata: Metadata = { title: "Entreprise" };
 
@@ -69,6 +69,20 @@ export default async function AdminOrgPage({ params }: PageProps<"/admin/[orgId]
       <SectionTitle>Formule</SectionTitle>
       <Card>
         {org.plan === "demo" ? <p className="text-sm text-slate-600">Espace de démonstration (géré depuis la page Démo).</p> : <PlanForm orgId={org.id} plan={org.plan} />}
+        {org.plan === "essai" && (
+          <div className="mt-4 space-y-3 border-t border-slate-100 pt-4">
+            {org.trialEndsOn ? (
+              <TrialEndForm orgId={org.id} endsOn={org.trialEndsOn} />
+            ) : (
+              <p className="text-sm text-slate-600">L&apos;essai de 14 jours démarrera à la validation de l&apos;espace.</p>
+            )}
+            {org.subscribeRequestedAt && (
+              <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-900">
+                Veut continuer : demande faite le {formatDateTime(org.subscribeRequestedAt)}
+              </p>
+            )}
+          </div>
+        )}
       </Card>
 
       <SectionTitle>Comptes ({members.length})</SectionTitle>
@@ -103,7 +117,7 @@ export default async function AdminOrgPage({ params }: PageProps<"/admin/[orgId]
                   {ev.detail && <span className="text-slate-700"> — {ev.detail}</span>}
                 </p>
                 <p className="text-xs text-slate-400">
-                  {formatDateTime(ev.createdAt)} · {ev.adminName ?? "—"}
+                  {formatDateTime(ev.createdAt)} · {ev.adminName ?? "le client"}
                 </p>
               </li>
             ))}

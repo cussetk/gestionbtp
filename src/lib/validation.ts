@@ -226,6 +226,10 @@ export const adminStatusInput = z.object({
 });
 
 export const adminPlanInput = z.object({ orgId: uuidField, plan: z.enum(PLANS).refine((p) => p !== "demo", { error: "Formule réservée à l'espace de démonstration" }) });
+export const adminTrialInput = z.object({
+  orgId: uuidField,
+  endsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Date invalide" }),
+});
 export const demoSpaceInput = z.object({
   fullName: requiredText("Nom affiché", 100),
   email: z.string().trim().toLowerCase().pipe(z.email({ error: "Adresse e-mail invalide" })),

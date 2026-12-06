@@ -5,7 +5,7 @@
  */
 
 /** À changer à chaque modification de fond des trois documents (enregistrée à l'inscription). */
-export const TERMS_VERSION = "beta-2026-12";
+export const TERMS_VERSION = "beta-2026-12b";
 export const TERMS_DATE = "5 décembre 2026";
 
 export const EDITOR = {
@@ -44,6 +44,13 @@ export const SUBPROCESSORS: Subprocessor[] = [
     where: "États-Unis",
     data: "Uniquement les documents fournisseurs que vous choisissez d'envoyer, aucune donnée de vos clients",
     safeguard: "Utilisé seulement si vous lancez une lecture ; données non utilisées pour entraîner les modèles",
+  },
+  {
+    name: "Brevo (Sendinblue SAS)",
+    role: "Envoi des e-mails de l'application",
+    where: "Union européenne",
+    data: "Adresse e-mail du destinataire et contenu du message (ex. alerte d'inscription)",
+    safeguard: "Société française, données hébergées dans l'Union européenne",
   },
   {
     name: "IGN, Géoplateforme (service public)",

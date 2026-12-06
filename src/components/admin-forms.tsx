@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { addNoteAction, setPlanAction, setStatusAction, type AdminFormState } from "@/app/admin/actions";
+import { addNoteAction, setPlanAction, setStatusAction, setTrialEndAction, type AdminFormState } from "@/app/admin/actions";
 import { CUSTOMER_PLANS } from "@/lib/constants";
 import { Field, FormError, TextArea, buttonStyles, cx } from "./ui";
 import { SubmitButton } from "./submit-button";
@@ -84,6 +84,27 @@ export function PlanForm({ orgId, plan }: { orgId: string; plan: string }) {
           OK
         </SubmitButton>
       </div>
+      <Ok text={state.ok} />
+    </form>
+  );
+}
+
+/** Dernier jour d'essai : prolonger (ou avancer) l'essai d'un client. */
+export function TrialEndForm({ orgId, endsOn }: { orgId: string; endsOn: string }) {
+  const [state, action] = useActionState<AdminFormState, FormData>(setTrialEndAction, {});
+  return (
+    <form action={action} className="space-y-2">
+      <input type="hidden" name="orgId" value={orgId} />
+      <label htmlFor="trial-ends" className="block text-sm font-bold">
+        Dernier jour d&apos;essai
+      </label>
+      <div className="flex gap-2">
+        <input id="trial-ends" type="date" name="endsOn" defaultValue={endsOn} className="input flex-1" required />
+        <SubmitButton variant="secondary" pendingLabel="…">
+          OK
+        </SubmitButton>
+      </div>
+      {state.errors?.endsOn && <p className="text-sm text-red-600">{state.errors.endsOn}</p>}
       <Ok text={state.ok} />
     </form>
   );

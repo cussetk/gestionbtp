@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "@/components/link";
 import { APP_NAME } from "@/lib/config";
 import { DraftNotice, Ed, EditorBlock } from "@/components/legal/editor";
+import { TRIAL_DAYS } from "@/lib/trial";
 
 export const metadata: Metadata = { title: "Conditions de la bêta" };
 
@@ -11,7 +12,7 @@ export default function ConditionsPage() {
       <DraftNotice />
       <h1>Conditions d&apos;utilisation de la bêta</h1>
       <p className="text-slate-600">
-        Ces conditions encadrent l&apos;accès gratuit à {APP_NAME} pendant sa phase de test. Elles s&apos;appliquent avec la{" "}
+        Ces conditions encadrent l&apos;accès gratuit à {APP_NAME} pendant sa phase de test, en essai ou en bêta pilote. Elles s&apos;appliquent avec la{" "}
         <Link href="/confidentialite">politique de confidentialité</Link> et le <Link href="/sous-traitance">contrat de sous-traitance des données</Link>.
       </p>
 
@@ -27,12 +28,18 @@ export default function ConditionsPage() {
       <p>La bêta est réservée aux professionnels. L&apos;éditeur valide chaque espace avant son ouverture et peut limiter le nombre d&apos;entreprises.</p>
 
       <h2>3. Gratuité et durée</h2>
+      <p>Selon la formule indiquée à l&apos;ouverture de votre espace :</p>
       <ul>
-        <li>La bêta est gratuite. Aucun moyen de paiement n&apos;est demandé.</li>
-        <li>Elle dure jusqu&apos;à ce que l&apos;éditeur annonce sa fin, avec un préavis d&apos;au moins 30 jours par e-mail ou dans l&apos;application.</li>
         <li>
-          La fin de la bêta n&apos;entraîne aucun abonnement automatique. Si une offre payante est proposée, vous choisissez librement d&apos;y souscrire ou non.
+          <span className="font-bold">Essai gratuit</span> : {TRIAL_DAYS} jours à partir de la validation de votre espace, avec toutes les fonctions. À la fin de
+          l&apos;essai, l&apos;accès s&apos;arrête si vous n&apos;avez pas choisi de continuer. Vos données sont conservées 30 jours pour que vous puissiez les
+          récupérer ou poursuivre.
         </li>
+        <li>
+          <span className="font-bold">Bêta pilote</span> : accès gratuit jusqu&apos;à ce que l&apos;éditeur annonce sa fin, avec un préavis d&apos;au moins 30
+          jours par e-mail ou dans l&apos;application.
+        </li>
+        <li>Aucun moyen de paiement n&apos;est demandé, et aucun abonnement ne démarre sans votre accord écrit.</li>
       </ul>
 
       <h2>4. Un logiciel en cours de mise au point</h2>

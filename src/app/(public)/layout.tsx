@@ -1,5 +1,6 @@
 import { APP_NAME, APP_TAGLINE } from "@/lib/config";
 import { Icon } from "@/components/ui";
+import Link from "@/components/link";
 
 export default function PublicLayout({ children }: LayoutProps<"/">) {
   return (
@@ -8,7 +9,9 @@ export default function PublicLayout({ children }: LayoutProps<"/">) {
         <div className="mx-auto mb-3 grid size-14 place-items-center rounded-2xl bg-brand-600 text-white shadow-md">
           <Icon name="drop" className="size-8" />
         </div>
-        <p className="text-2xl font-bold tracking-tight">{APP_NAME}</p>
+        <Link href="/" className="text-2xl font-bold tracking-tight">
+          {APP_NAME}
+        </Link>
         <p className="mt-1 text-sm text-slate-500">{APP_TAGLINE}</p>
       </div>
       <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">{children}</div>
