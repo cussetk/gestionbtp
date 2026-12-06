@@ -8,4 +8,6 @@ export const OFFER = {
   priceNote: "par entreprise, sans engagement",
   /** Contact pour les questions avant l'essai (WhatsApp, au format international sans +). */
   whatsapp: "" as string,
+  /** Prénom du créateur, cité dans le bloc « Qui est derrière » (vide = « son créateur »). */
+  founderName: "Kévin",
 };
