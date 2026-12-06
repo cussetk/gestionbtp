@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { requestOrigin } from "@/lib/origin";
 import { notifyNewSignup, notifySubscriptionRequest, requestSubscription } from "@/server/notify";
+import { planByKey, type BillingCycle } from "@/lib/offer";
 import { AuthError, consumePasswordReset, signIn, signOut, signUp } from "@/server/auth";
 import { clearSessionCookie, readSessionToken, requireSession, setSessionCookie } from "@/lib/session";
 import { acceptInvitationInput, fieldErrors, formToObject, passwordResetInput, signInInput, signUpInput } from "@/lib/validation";
@@ -79,13 +80,17 @@ export async function resetPasswordAction(_prev: AuthState, form: FormData): Pro
 }
 
 /** « Je veux continuer après l'essai » : enregistré, puis e-mail au gestionnaire après la réponse. */
-export async function requestSubscriptionAction(): Promise<void> {
+export async function requestSubscriptionAction(form: FormData): Promise<void> {
   const session = await requireSession();
   if (session.orgStatus !== "active" || (session.trial.kind !== "running" && session.trial.kind !== "expired")) redirect("/");
+  const plan = planByKey(String(form.get("plan") ?? "")) ?? planByKey("pro")!;
+  const billing: BillingCycle = form.get("billing") === "annuel" ? "annuel" : "mensuel";
+  const users = Math.min(50, Math.max(1, Math.round(Number(form.get("users")) || 1)));
+  const choice = { plan: plan.key, billing, users };
   if (!session.subscribeRequestedAt) {
-    await requestSubscription(session.orgId, session.fullName);
+    await requestSubscription(session.orgId, session.fullName, choice);
     const origin = await requestOrigin();
-    after(() => notifySubscriptionRequest(session.orgId, session.fullName, origin).catch((e) => console.error("[mail] alerte abonnement", e)));
+    after(() => notifySubscriptionRequest(session.orgId, session.fullName, origin, choice).catch((e) => console.error("[mail] alerte abonnement", e)));
   }
   redirect("/abonnement");
 }

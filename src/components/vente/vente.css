@@ -1,0 +1,372 @@
+/* Page de vente : thème sombre, lumières, 3D et mouvements. Tout s'arrête si l'appareil demande moins d'animations. */
+
+@property --a {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.vente {
+  --ink: #07141c;
+  --cyan: #38bdf8;
+  --copper: #e2b48a;
+  background: var(--ink);
+  color: #fff;
+}
+
+/* Fond : quadrillage technique qui s'efface, et halos de couleur qui dérivent lentement. */
+.grid-bg {
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.05) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 30%, #000 30%, transparent 75%);
+}
+.orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(70px);
+  opacity: 0.55;
+  pointer-events: none;
+  animation: drift 16s ease-in-out infinite alternate;
+}
+@keyframes drift {
+  to {
+    transform: translate3d(8%, 6%, 0) scale(1.15);
+  }
+}
+
+/* Titre d'accueil : les mots arrivent un par un, en 3D et en se défloutant. */
+.hero-words .w {
+  display: inline-block;
+  animation: wordIn 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(120ms + var(--i) * 70ms);
+  transform-origin: 50% 100%;
+}
+@keyframes wordIn {
+  from {
+    opacity: 0;
+    transform: translateY(0.45em) rotateX(-60deg);
+    filter: blur(10px);
+  }
+}
+.rise {
+  animation: rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: var(--d, 0ms);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+    filter: blur(8px);
+  }
+}
+
+/* Entrée et sortie au défilement : flou, glissement, léger zoom. */
+.reveal {
+  transition:
+    opacity 0.85s cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0ms),
+    transform 0.85s cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0ms),
+    filter 0.85s cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0ms);
+}
+.reveal[data-state="before"] {
+  opacity: 0;
+  transform: translateY(56px) scale(0.97);
+  filter: blur(12px);
+}
+.reveal[data-state="after"] {
+  opacity: 0;
+  transform: translateY(-40px) scale(0.97);
+  filter: blur(12px);
+}
+.reveal[data-instant] {
+  transition: none;
+}
+
+/* Verre dépoli. */
+.glass {
+  /* background-image seulement : une couleur de fond posée par une classe utilitaire reste appliquée. */
+  background-image: linear-gradient(160deg, rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.03));
+  border: 1px solid rgb(255 255 255 / 0.12);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+}
+
+/* Bordure lumineuse qui tourne (formule conseillée, vidéo). */
+.edge-glow {
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(160deg, #0f2a38, #0a1d28) padding-box,
+    conic-gradient(from var(--a), transparent 0 55%, var(--copper) 70%, var(--cyan) 82%, transparent 95%) border-box;
+  animation: spin 7s linear infinite;
+  box-shadow:
+    0 0 60px -12px rgb(56 189 248 / 0.35),
+    0 30px 80px -30px rgb(0 0 0 / 0.8);
+}
+@keyframes spin {
+  to {
+    --a: 360deg;
+  }
+}
+
+/* Halo qui suit le doigt ou la souris. */
+.spotlight {
+  position: relative;
+}
+.spotlight::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, -20%), rgb(56 189 248 / 0.14), transparent 60%);
+}
+
+/* Téléphone : reflet de verre et halo. */
+.phone-frame {
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.08),
+    0 40px 90px -25px rgb(0 0 0 / 0.9),
+    0 0 80px -20px rgb(56 189 248 / 0.35);
+}
+.phone-glare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(115deg, transparent 35%, rgb(255 255 255 / 0.22) 48%, transparent 58%);
+  background-size: 250% 100%;
+  background-position: calc(110% - var(--p, 0) * 120%) 0;
+  mix-blend-mode: screen;
+}
+.phone-halo {
+  position: absolute;
+  inset: -18% -30%;
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, rgb(56 189 248 / 0.35), rgb(226 180 138 / 0.12) 55%, transparent);
+  filter: blur(20px);
+  animation: pulse 5s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.6;
+    transform: scale(0.94);
+  }
+}
+
+/* Accueil : la caméra tourne autour du téléphone pendant qu'on descend. */
+.hero-camera {
+  perspective: 1400px;
+}
+.hero-phone {
+  transform-style: preserve-3d;
+  transform: rotateY(calc(-24deg + var(--p) * 30deg)) rotateX(calc(12deg - var(--p) * 18deg)) rotateZ(calc(2deg - var(--p) * 3deg))
+    translateY(calc(var(--p) * -50px));
+  animation: phoneIn 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both 0.25s;
+}
+@keyframes phoneIn {
+  from {
+    opacity: 0;
+    transform: rotateY(-55deg) rotateX(25deg) translateY(80px) scale(0.85);
+    filter: blur(12px);
+  }
+}
+.hero-plate {
+  transform: translateZ(60px) translateY(calc(var(--p) * 60px)) rotate(-4deg);
+  animation: rise 1s cubic-bezier(0.2, 0.7, 0.2, 1) both 0.9s;
+}
+
+/* Plaque signalétique en aluminium, avec un reflet qui passe. */
+.nameplate {
+  position: relative;
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.18) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #e4e9ec 0%, #c9d1d6 55%, #b9c3c9 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.8),
+    inset 0 -1px 0 rgb(0 0 0 / 0.15),
+    0 24px 50px -12px rgb(0 0 0 / 0.7);
+}
+.nameplate::after {
+  content: "";
+  position: absolute;
+  inset: -50% auto -50% -60%;
+  width: 40%;
+  transform: rotate(20deg);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.75), transparent);
+  animation: sweep 5.5s ease-in-out infinite 1.6s;
+}
+@keyframes sweep {
+  0%,
+  60% {
+    left: -60%;
+  }
+  100% {
+    left: 130%;
+  }
+}
+.nameplate .screw {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 35%, #f4f6f7, #8a969d);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25);
+}
+
+/* Fonctions : le téléphone fixe change d'angle et d'écran à chaque point. */
+.feature-scroller .camera {
+  perspective: 1200px;
+}
+.feature-scroller .camera > .phone-frame {
+  transition: transform 1s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transform: rotateY(-14deg) rotateX(6deg);
+}
+.feature-scroller[data-active="1"] .camera > .phone-frame,
+.feature-scroller[data-active="3"] .camera > .phone-frame {
+  transform: rotateY(14deg) rotateX(4deg) rotateZ(-1.5deg);
+}
+.feature-scroller[data-active="2"] .camera > .phone-frame {
+  transform: rotateY(-8deg) rotateX(-6deg) rotateZ(1deg) scale(1.03);
+}
+.fs-screen {
+  opacity: 0;
+  transform: perspective(900px) rotateY(40deg) translateZ(-140px);
+  filter: blur(8px);
+  transition:
+    opacity 0.7s ease,
+    transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1),
+    filter 0.7s ease;
+}
+.feature-scroller[data-active="0"] .fs-screen[data-i="0"],
+.feature-scroller[data-active="1"] .fs-screen[data-i="1"],
+.feature-scroller[data-active="2"] .fs-screen[data-i="2"],
+.feature-scroller[data-active="3"] .fs-screen[data-i="3"],
+.feature-scroller[data-active="4"] .fs-screen[data-i="4"] {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+
+/* Visite animée (en attendant la vidéo). */
+.vsl-stage {
+  cursor: pointer;
+  background:
+    radial-gradient(80% 60% at 75% 50%, rgb(56 189 248 / 0.18), transparent 70%),
+    linear-gradient(160deg, #0f2a38, #0a1d28) padding-box,
+    conic-gradient(from var(--a), transparent 0 55%, var(--copper) 70%, var(--cyan) 82%, transparent 95%) border-box;
+}
+.tour-fill {
+  width: 0;
+  animation: fill linear forwards;
+}
+.vsl-stage[data-paused] .tour-fill {
+  animation-play-state: paused;
+}
+@keyframes fill {
+  to {
+    width: 100%;
+  }
+}
+.tour-caption {
+  opacity: 0;
+  transform: translateY(24px);
+  filter: blur(10px);
+  transition:
+    opacity 0.6s ease,
+    transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1),
+    filter 0.6s ease;
+}
+.tour-caption.is-on {
+  opacity: 1;
+  transform: none;
+  filter: none;
+  transition-delay: 0.15s;
+}
+.tour-camera {
+  perspective: 1200px;
+  aspect-ratio: 390 / 844;
+}
+.tour-camera > .phone-frame {
+  transition: transform 1.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transform: rotateY(-16deg) rotateX(8deg);
+}
+.tour-camera[data-i="1"] > .phone-frame {
+  transform: rotateY(12deg) rotateX(4deg) rotateZ(-1deg);
+}
+.tour-screen {
+  opacity: 0;
+  transform: scale(1.12);
+  filter: blur(6px);
+  transition:
+    opacity 0.6s ease,
+    transform 3.4s ease-out,
+    filter 0.6s ease;
+}
+.tour-screen.is-on {
+  opacity: 1;
+  transform: scale(1);
+  filter: none;
+}
+
+/* Frise de la facturation électronique : la ligne s'allume au défilement. */
+.timeline-fill {
+  transform-origin: top;
+  transform: scaleY(calc(var(--p) * 1.6 - 0.2));
+}
+
+/* Tarifs. */
+.pricing-track {
+  scrollbar-width: none;
+}
+.pricing-track::-webkit-scrollbar {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .price-featured {
+    transform: translateY(-6px) scale(1.04);
+  }
+}
+
+/* FAQ : ouverture en douceur. */
+.faq-answer {
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.faq-item.is-open .faq-answer {
+  grid-template-rows: 1fr;
+}
+.faq-icon {
+  transition: transform 0.35s ease;
+}
+.faq-item.is-open .faq-icon {
+  transform: rotate(45deg);
+}
+.faq-item.is-open {
+  border-color: rgb(226 180 138 / 0.45);
+}
+
+/* Moins d'animations demandées : tout reste en place, net et immobile. */
+@media (prefers-reduced-motion: reduce) {
+  .vente *,
+  .vente *::before,
+  .vente *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .hero-phone,
+  .feature-scroller .camera > .phone-frame,
+  .tour-camera > .phone-frame {
+    transform: none !important;
+  }
+  .reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+  .timeline-fill {
+    transform: none;
+  }
+}

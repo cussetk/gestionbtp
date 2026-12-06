@@ -7,6 +7,7 @@ import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { adminEvents, organizations } from "@/db/schema";
 import { formatIsoDate } from "@/lib/dates";
+import { euros, planByKey, yearlyCents, type BillingCycle } from "@/lib/offer";
 import { adminRecipients, sendMail, simpleMail } from "./mail";
 
 const TZ_LABELS: Record<string, string> = {
@@ -57,18 +58,28 @@ export async function notifyNewSignup(orgId: string, origin: string) {
 }
 
 /** « Je veux continuer » : enregistré une fois (date), journalisé à chaque clic. */
-export async function requestSubscription(orgId: string, userName: string): Promise<void> {
+/** Formule souhaitée, lisible (« Pro, annuel, 4 utilisateurs »). */
+export function describeChoice(c: SubscriptionChoice): string {
+  const plan = planByKey(c.plan);
+  if (!plan) return "";
+  const price = c.billing === "annuel" ? `${euros(yearlyCents(plan))} € HT par an` : `${euros(plan.monthlyCents)} € HT par mois`;
+  return `${plan.name}, ${c.billing} (${price}), ${c.users} utilisateur${c.users > 1 ? "s" : ""}`;
+}
+
+export type SubscriptionChoice = { plan: string; billing: BillingCycle; users: number };
+
+export async function requestSubscription(orgId: string, userName: string, choice?: SubscriptionChoice): Promise<void> {
   const db = await getDb();
   await db.transaction(async (tx) => {
     await tx
       .update(organizations)
       .set({ subscribeRequestedAt: sql`coalesce(${organizations.subscribeRequestedAt}, now())` })
       .where(eq(organizations.id, orgId));
-    await tx.insert(adminEvents).values({ orgId, adminUserId: null, action: "demande d'abonnement", detail: `par ${userName}` });
+    await tx.insert(adminEvents).values({ orgId, adminUserId: null, action: "demande d'abonnement", detail: [`par ${userName}`, choice ? describeChoice(choice) : null].filter(Boolean).join(" : ") });
   });
 }
 
-export async function notifySubscriptionRequest(orgId: string, userName: string, origin: string): Promise<void> {
+export async function notifySubscriptionRequest(orgId: string, userName: string, origin: string, choice?: SubscriptionChoice): Promise<void> {
   const o = await orgOwner(orgId);
   if (!o) return;
   const html = simpleMail({
@@ -79,6 +90,7 @@ export async function notifySubscriptionRequest(orgId: string, userName: string,
       ["Contact", o.full_name],
       ["Téléphone", o.phone],
       ["E-mail", o.email],
+      ["Formule souhaitée", choice ? describeChoice(choice) : null],
       ["Fin d'essai", o.trial_ends_on ? formatIsoDate(o.trial_ends_on, "long") : null],
     ],
     button: { label: "Ouvrir la fiche", href: `${origin}/admin/${orgId}` },
