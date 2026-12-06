@@ -64,6 +64,7 @@ async function loadEntries(tx: Tx, orgId: string, p: Period, s: AccountingSettin
       totalHtCents: documents.totalHtCents,
       totalTaxCents: documents.totalTaxCents,
       totalTtcCents: documents.totalTtcCents,
+      deductionCents: documents.deductionCents,
       paidCents: documents.paidCents,
       creditedCents: documents.creditedCents,
       clientId: documents.clientId,
@@ -147,6 +148,7 @@ async function loadEntries(tx: Tx, orgId: string, p: Period, s: AccountingSettin
     totalHtCents: d.totalHtCents,
     totalTaxCents: d.totalTaxCents,
     totalTtcCents: d.totalTtcCents,
+    deductionCents: d.deductionCents,
     client: client.get(d.clientId)!,
     lines: linesOf.get(d.id) ?? [],
   }));
@@ -243,7 +245,7 @@ export async function accountingPeriod(ctx: Ctx, period: Period) {
       entries: data.entries,
       sales: data.salesDocs.map((d) => {
         const row = data.docs.find((x) => x.id === d.id)!;
-        return { ...d, restCents: Math.max(0, row.totalTtcCents - row.creditedCents - row.paidCents) };
+        return { ...d, restCents: Math.max(0, row.totalTtcCents - row.creditedCents - row.deductionCents - row.paidCents) };
       }),
       purchases: data.purchases.map((p) => ({ ...p, supplier: data.supplier.get(p.supplierId)! })),
       clientPayments: data.payments.map((p) => ({ ...p, client: data.client.get(p.clientId)! })),

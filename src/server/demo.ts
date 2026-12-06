@@ -394,6 +394,7 @@ export async function seedDemoData(orgId: string, ownerId: string): Promise<void
       purchaseOrderRef: null,
       publicNotes: null,
       internalNotes: null,
+      options: [],
       lines: lines(ls),
     });
     return id;

@@ -15,7 +15,7 @@ export const DOC_LABELS: Record<DocKind, { title: string; one: string; article: 
 };
 
 export type LineInput = {
-  kind: "article" | "section" | "deduction";
+  kind: "article" | "section" | "deduction" | "remise";
   quantityX1000: number;
   unitPriceCents: number;
   discountBp: number;
@@ -48,6 +48,140 @@ export function documentTotals(lines: LineInput[]) {
   return { totalHtCents: ht, vat, totalTaxCents: tax, totalTtcCents: ht + tax, totalCostCents: cost };
 }
 
+// ─── Options de fin de document ───────────────────────────────────────────
+
+export type OptionKind = "remise" | "prorata" | "acompte" | "prime" | "autre";
+export type OptionEffect = "avant_tva" | "net_a_payer" | "mention";
+export type PrimeTreatment = "avancee" | "informative";
+
+export const OPTION_KINDS: Record<OptionKind, { label: string; hint: string; defaultLabel: string }> = {
+  remise: { label: "Remise", hint: "Réduit le total HT, avant la TVA", defaultLabel: "Remise commerciale" },
+  prorata: { label: "Prorata", hint: "Retenue du compte prorata, déduite du net à payer", defaultLabel: "Retenue compte prorata" },
+  acompte: { label: "Acompte", hint: "Acompte demandé à la commande (mention, sans effet sur le total)", defaultLabel: "Acompte à la commande" },
+  prime: { label: "Prime", hint: "Prime ou aide (Agir Plus, CEE…) déduite du reste à payer du client", defaultLabel: "Prime" },
+  autre: { label: "Autre", hint: "Ligne libre : avant TVA, déduite du net à payer ou simple mention", defaultLabel: "" },
+};
+
+/** Options proposées selon le document. */
+export function optionKindsFor(type: DocKind): OptionKind[] {
+  if (type === "devis") return ["remise", "prorata", "acompte", "prime", "autre"];
+  if (type === "facture") return ["remise", "prorata", "prime", "autre"];
+  if (type === "avoir") return ["remise"];
+  return [];
+}
+
+export type OptionInput = {
+  kind: OptionKind;
+  /** Pris en compte seulement pour « autre » ; imposé pour les autres types. */
+  effect?: OptionEffect | null;
+  percentBp: number | null;
+  amountCents: number | null;
+  treatment?: PrimeTreatment | null;
+};
+
+/** Effet réel d'une option : imposé par son type, au choix pour « autre ». */
+export function optionEffect(o: Pick<OptionInput, "kind" | "effect" | "treatment">): OptionEffect {
+  switch (o.kind) {
+    case "remise":
+      return "avant_tva";
+    case "prorata":
+      return "net_a_payer";
+    case "acompte":
+      return "mention";
+    case "prime":
+      return o.treatment === "informative" ? "mention" : "net_a_payer";
+    default:
+      return o.effect ?? "mention";
+  }
+}
+
+type PricedLine = LineInput & { taxRateId?: string | null };
+
+/** Répartit un montant entre des bases, au prorata, sans perdre de centime (plus forts restes). */
+export function splitProrata(total: number, bases: number[]): number[] {
+  const sum = bases.reduce((a, b) => a + b, 0);
+  if (sum <= 0 || total === 0) return bases.map(() => 0);
+  const raw = bases.map((b) => (total * b) / sum);
+  const out = raw.map(Math.floor);
+  let rest = total - out.reduce((a, b) => a + b, 0);
+  const order = raw.map((v, i) => [v - Math.floor(v), i] as const).sort((a, b) => b[0] - a[0]);
+  for (const [, i] of order) {
+    if (rest <= 0) break;
+    out[i]++;
+    rest--;
+  }
+  return out;
+}
+
+/**
+ * Totaux d'un document avec ses options.
+ * - Remises (avant TVA) : une ligne négative par taux de TVA des articles, ce qui garde la TVA juste.
+ * - Prorata, primes avancées, autres déductions : retirées du net à payer, après le TTC.
+ * - Acompte, primes « informatives », mentions : montant indicatif, sans effet sur les totaux.
+ * Les pourcentages se calculent sur le montant des articles remisés (hors acomptes déjà facturés) :
+ * le HT pour un prorata, le TTC sinon.
+ */
+export function priceDocument(lines: PricedLine[], options: OptionInput[]) {
+  const kept = lines.filter((l) => l.kind !== "section" && l.kind !== "remise");
+  const groups = new Map<string, { taxRateId: string | null; taxRateBp: number; ht: number }>();
+  for (const l of kept) {
+    if (l.kind !== "article") continue;
+    const key = `${l.taxRateId ?? ""}|${l.taxRateBp}`;
+    const g = groups.get(key) ?? { taxRateId: l.taxRateId ?? null, taxRateBp: l.taxRateBp, ht: 0 };
+    g.ht += lineTotal(l);
+    groups.set(key, g);
+  }
+  const groupList = [...groups.values()];
+  const articlesHt = groupList.reduce((t, g) => t + g.ht, 0);
+
+  const amounts = options.map(() => 0);
+  const discountLines: { optionIndex: number; taxRateId: string | null; taxRateBp: number; amountCents: number }[] = [];
+  let discountLeft = Math.max(0, articlesHt);
+  options.forEach((o, i) => {
+    if (optionEffect(o) !== "avant_tva") return;
+    let parts: number[];
+    if (o.percentBp != null) parts = groupList.map((g) => Math.round((Math.max(0, g.ht) * o.percentBp!) / 10000));
+    else parts = splitProrata(Math.min(o.amountCents ?? 0, discountLeft), groupList.map((g) => Math.max(0, g.ht)));
+    let total = parts.reduce((a, b) => a + b, 0);
+    if (total > discountLeft) {
+      parts = splitProrata(discountLeft, groupList.map((g) => Math.max(0, g.ht)));
+      total = discountLeft;
+    }
+    discountLeft -= total;
+    amounts[i] = total;
+    parts.forEach((p, k) => {
+      if (p > 0) discountLines.push({ optionIndex: i, taxRateId: groupList[k].taxRateId, taxRateBp: groupList[k].taxRateBp, amountCents: -p });
+    });
+  });
+  const asLines: LineInput[] = discountLines.map((d) => ({ kind: "remise", quantityX1000: 1000, unitPriceCents: d.amountCents, discountBp: 0, taxRateBp: d.taxRateBp }));
+  const gross = documentTotals([...kept.filter((l) => l.kind === "article"), ...asLines]);
+  const totals = documentTotals([...kept, ...asLines]);
+
+  let deductionCents = 0;
+  let primeCents = 0;
+  options.forEach((o, i) => {
+    const effect = optionEffect(o);
+    if (effect === "avant_tva") return;
+    const base = o.kind === "prorata" ? gross.totalHtCents : gross.totalTtcCents;
+    const value = o.percentBp != null ? Math.round((Math.max(0, base) * o.percentBp) / 10000) : (o.amountCents ?? 0);
+    amounts[i] = value;
+    if (effect !== "net_a_payer") return;
+    if (o.kind === "prime") primeCents += value;
+    else deductionCents += value;
+  });
+  return {
+    ...totals,
+    discountLines,
+    amounts,
+    articlesHtCents: articlesHt,
+    discountCents: discountLines.reduce((t, d) => t - d.amountCents, 0),
+    deductionCents,
+    primeCents,
+    /** Ce que le client doit payer lui-même (TTC − déductions − primes avancées). */
+    netToPayCents: totals.totalTtcCents - deductionCents - primeCents,
+  };
+}
+
 /** Nature de l'opération (mention obligatoire de la facturation électronique). */
 export function operationNature(kinds: (ItemKind | null | undefined)[]): string | null {
   const known = kinds.filter((k): k is ItemKind => !!k);
@@ -71,6 +205,7 @@ export type DisplayStatus =
   | "en_retard"
   | "partiel"
   | "payee"
+  | "prime_attendue"
   | "annulee"
   | "emis";
 
@@ -85,6 +220,7 @@ export const STATUS_LABELS: Record<DisplayStatus, { label: string; tone: "slate"
   en_retard: { label: "En retard", tone: "red" },
   partiel: { label: "Partiellement payée", tone: "amber" },
   payee: { label: "Payée", tone: "emerald" },
+  prime_attendue: { label: "Prime attendue", tone: "violet" },
   annulee: { label: "Annulée par avoir", tone: "slate" },
   emis: { label: "Émis", tone: "emerald" },
 };
@@ -98,6 +234,9 @@ export function displayStatus(
     totalTtcCents: number;
     paidCents: number;
     creditedCents: number;
+    deductionCents?: number;
+    primeCents?: number;
+    primePaidCents?: number;
     invoiced?: boolean;
   },
   today: string,
@@ -109,17 +248,34 @@ export function displayStatus(
     return d.validUntil && d.validUntil < today ? "expire" : "a_signer";
   }
   if (d.type === "avoir") return "emis";
-  const due = d.totalTtcCents - d.creditedCents;
+  const due = d.totalTtcCents - d.creditedCents - (d.deductionCents ?? 0);
   if (d.creditedCents > 0 && d.creditedCents >= d.totalTtcCents) return "annulee";
   if (d.paidCents >= due) return "payee";
+  // Le client a réglé sa part : il ne manque que la prime avancée, attendue de l'organisme.
+  const primeLeft = (d.primeCents ?? 0) - (d.primePaidCents ?? 0);
+  if (primeLeft > 0 && d.paidCents - (d.primePaidCents ?? 0) >= due - (d.primeCents ?? 0)) return "prime_attendue";
   if (d.dueDate && d.dueDate < today) return "en_retard";
   if (d.paidCents > 0) return "partiel";
   return "a_payer";
 }
 
-/** Reste à payer d'une facture (TTC − avoirs − règlements). */
-export function balanceDue(d: { totalTtcCents: number; paidCents: number; creditedCents: number }): number {
-  return Math.max(0, d.totalTtcCents - d.creditedCents - d.paidCents);
+/** Reste à payer d'une facture (TTC − avoirs − déductions − règlements), primes attendues comprises. */
+export function balanceDue(d: { totalTtcCents: number; paidCents: number; creditedCents: number; deductionCents?: number }): number {
+  return Math.max(0, d.totalTtcCents - d.creditedCents - (d.deductionCents ?? 0) - d.paidCents);
+}
+
+/** Part du client et part des primes dans le reste à payer. */
+export function balanceSplit(d: {
+  totalTtcCents: number;
+  paidCents: number;
+  creditedCents: number;
+  deductionCents?: number;
+  primeCents?: number;
+  primePaidCents?: number;
+}): { clientCents: number; primeCents: number } {
+  const primeLeft = Math.max(0, (d.primeCents ?? 0) - (d.primePaidCents ?? 0));
+  const total = balanceDue(d);
+  return { clientCents: Math.max(0, total - primeLeft), primeCents: Math.min(primeLeft, total) };
 }
 
 /** « 2,5 » → 2500 ; null si invalide. */

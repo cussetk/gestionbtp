@@ -81,14 +81,16 @@ export async function salesFigures(ctx: Ctx): Promise<SalesFigures> {
     if (seeInvoices) {
       // Chiffre d'affaires : factures et acomptes émis, moins les avoirs (HT, date d'émission).
       const signed = sql`case when type = 'avoir' then -total_ht_cents else total_ht_cents end`;
+      // Retard : seulement la part du client (une prime avancée a son propre délai de versement).
+      const clientLeft = sql`(total_ttc_cents - credited_cents - deduction_cents - prime_cents - (paid_cents - prime_paid_cents))`;
       const sales = (await tx.execute(sql`
         select
           coalesce(sum(${signed}) filter (where issue_date >= ${monthStart}), 0) as month,
           coalesce(sum(${signed}) filter (where issue_date between ${lyStart} and ${lyEnd}), 0) as ly,
           coalesce(sum(${signed}) filter (where issue_date >= ${yearStart}), 0) as year,
-          coalesce(sum(greatest(total_ttc_cents - credited_cents - paid_cents, 0)) filter (where type <> 'avoir'), 0) as receivable,
-          coalesce(sum(greatest(total_ttc_cents - credited_cents - paid_cents, 0)) filter (where type <> 'avoir' and due_date < ${today}), 0) as overdue,
-          count(*) filter (where type <> 'avoir' and due_date < ${today} and total_ttc_cents - credited_cents - paid_cents > 0) as overdue_count
+          coalesce(sum(greatest(total_ttc_cents - credited_cents - deduction_cents - paid_cents, 0)) filter (where type <> 'avoir'), 0) as receivable,
+          coalesce(sum(greatest(${clientLeft}, 0)) filter (where type <> 'avoir' and due_date < ${today}), 0) as overdue,
+          count(*) filter (where type <> 'avoir' and due_date < ${today} and ${clientLeft} > 0) as overdue_count
         from documents
         where deleted_at is null and status <> 'brouillon' and type in ('facture', 'acompte', 'avoir')`)) as unknown as { rows: Record<string, unknown>[] };
       const s = sales.rows[0] ?? {};

@@ -14,7 +14,7 @@ import {
   type ChainResult,
   type PaymentState,
 } from "@/app/(app)/documents/actions";
-import { centsToInput } from "@/lib/catalog";
+import { centsToInput, euros } from "@/lib/catalog";
 import { PAYMENT_METHOD_LABELS } from "@/lib/constants";
 import { whatsappLink } from "@/lib/text";
 import { Field, FormError, Icon, TextInput, buttonStyles, cx, type IconName } from "../ui";
@@ -85,6 +85,9 @@ export type ActionContext = {
   companyName: string;
   totalTtcLabel: string;
   balanceCents: number;
+  /** Part des primes avancées encore attendue des organismes (incluse dans balanceCents). */
+  primeDueCents?: number;
+  primePayer?: string | null;
   attestationText: string | null;
   expired: boolean;
   depositPercent: number;
@@ -227,14 +230,29 @@ export function DocumentActions({ c }: { c: ActionContext }) {
 
       {sheet === "payment" && (
         <Sheet title="Enregistrer un règlement" onClose={() => setSheet(null)}>
-          <PaymentForm id={c.id} balanceCents={c.balanceCents} today={c.today} onDone={() => setSheet(null)} />
+          <PaymentForm id={c.id} balanceCents={c.balanceCents} primeDueCents={c.primeDueCents ?? 0} primePayer={c.primePayer ?? null} today={c.today} onDone={() => setSheet(null)} />
         </Sheet>
       )}
     </div>
   );
 }
 
-function PaymentForm({ id, balanceCents, today, onDone }: { id: string; balanceCents: number; today: string; onDone: () => void }) {
+function PaymentForm({
+  id,
+  balanceCents,
+  primeDueCents,
+  primePayer,
+  today,
+  onDone,
+}: {
+  id: string;
+  balanceCents: number;
+  primeDueCents: number;
+  primePayer: string | null;
+  today: string;
+  onDone: () => void;
+}) {
+  const clientDue = Math.max(0, balanceCents - primeDueCents);
   const [state, action] = useActionState<PaymentState, FormData>(async (prev, form) => {
     const res = await addPaymentAction(prev, form);
     if (res.ok) onDone();
@@ -242,21 +260,31 @@ function PaymentForm({ id, balanceCents, today, onDone }: { id: string; balanceC
   }, {});
   const e = state.errors ?? {};
   const v = state.values ?? {};
+  const [method, setMethod] = useState<string>(v.method ?? (clientDue > 0 ? "virement" : "prime"));
+  const suggested = method === "prime" ? primeDueCents : clientDue || balanceCents;
   return (
     <form action={action} className="space-y-4" noValidate>
       <input type="hidden" name="documentId" value={id} />
+      {primeDueCents > 0 && (
+        <p className="rounded-xl bg-violet-50 px-3 py-2 text-sm text-violet-950 ring-1 ring-violet-100">
+          Reste dû par le client : <span className="font-bold">{euros(clientDue)}</span>. Prime attendue{primePayer ? ` de ${primePayer}` : ""} :{" "}
+          <span className="font-bold">{euros(primeDueCents)}</span>.
+        </p>
+      )}
       <FormError message={e._form} />
       <div className="grid grid-cols-2 gap-3">
         <Field label="Montant (€)" name="amount" error={e.amount}>
-          <TextInput name="amount" inputMode="decimal" defaultValue={v.amount ?? centsToInput(balanceCents)} error={e.amount} />
+          <TextInput key={method} name="amount" inputMode="decimal" defaultValue={v.amount ?? centsToInput(suggested)} error={e.amount} />
         </Field>
         <Field label="Date" name="paidOn" error={e.paidOn}>
           <TextInput name="paidOn" type="date" defaultValue={v.paidOn ?? today} error={e.paidOn} />
         </Field>
       </div>
       <Field label="Moyen de paiement" name="method" error={e.method}>
-        <select id="method" name="method" className="input" defaultValue={v.method ?? "virement"}>
-          {Object.entries(PAYMENT_METHOD_LABELS).map(([k, label]) => (
+        <select id="method" name="method" className="input" value={method} onChange={(ev) => setMethod(ev.target.value)}>
+          {Object.entries(PAYMENT_METHOD_LABELS)
+            .filter(([k]) => k !== "prime" || primeDueCents > 0)
+            .map(([k, label]) => (
             <option key={k} value={k}>
               {label}
             </option>

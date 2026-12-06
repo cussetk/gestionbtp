@@ -10,6 +10,7 @@ import {
   formToObject,
   identityInput,
   paymentInput,
+  primeTypeInput,
   seriesInput,
   taxRateInput,
   taxSettingsInput,
@@ -29,6 +30,7 @@ import {
   updateTaxSettings,
 } from "@/server/settings";
 import { lookupCompany, type CompanyLookup } from "@/server/siret-lookup";
+import { savePrimeType, setPrimeTypeActive } from "@/server/primes";
 import { NotFoundError } from "@/server/clients";
 
 export type SettingsState = { errors?: Record<string, string>; values?: Record<string, string>; ok?: string; at?: number };
@@ -152,4 +154,25 @@ export async function deleteLogoAction(): Promise<SettingsState> {
   const c = await ctx();
   await deleteLogo(c);
   return done("Logo supprimé");
+}
+
+export async function savePrimeTypeAction(_prev: SettingsState, form: FormData): Promise<SettingsState> {
+  const c = await ctx();
+  const values = formToObject(form);
+  const parsed = primeTypeInput.safeParse(values);
+  if (!parsed.success) return { errors: fieldErrors(parsed.error), values };
+  try {
+    await savePrimeType(c, parsed.data);
+  } catch (err) {
+    return failed(err, values);
+  }
+  return done(parsed.data.id ? "Prime modifiée" : "Prime enregistrée");
+}
+
+export async function primeTypeCommandAction(form: FormData) {
+  const c = await ctx();
+  const id = String(form.get("id") ?? "");
+  const command = String(form.get("command"));
+  await setPrimeTypeActive(c, id, command === "activate");
+  revalidatePath("/reglages", "layout");
 }

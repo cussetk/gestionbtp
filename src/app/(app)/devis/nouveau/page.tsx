@@ -28,6 +28,7 @@ export default async function NewQuotePage({ searchParams }: PageProps<"/devis/n
         franchise={options.franchise}
         canFinalize={can(session, "devis.envoyer")}
         showCost={options.showCost}
+        primeTypes={options.primeTypes}
       />
     </>
   );

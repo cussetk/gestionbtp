@@ -119,6 +119,9 @@ export async function getContract(ctx: Ctx, id: string) {
         totalTtcCents: documents.totalTtcCents,
         paidCents: documents.paidCents,
         creditedCents: documents.creditedCents,
+        deductionCents: documents.deductionCents,
+        primeCents: documents.primeCents,
+        primePaidCents: documents.primePaidCents,
         subject: documents.subject,
       })
       .from(documents)

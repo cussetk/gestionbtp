@@ -2,7 +2,7 @@ import "server-only";
 import { centsToInput } from "@/lib/catalog";
 import { formatQuantity, type DocKind } from "@/lib/documents";
 import type { DocumentDetail } from "@/server/documents";
-import type { EditorInitial, EditorLine } from "@/components/documents/document-editor";
+import type { EditorInitial, EditorLine, EditorOption } from "@/components/documents/document-editor";
 import type { ItemKind, Unit } from "@/lib/catalog";
 
 /** Document en base → état initial de l'éditeur. */
@@ -21,7 +21,7 @@ export function editorInitialFrom(d: DocumentDetail, sites: { id: string; label:
     publicNotes: doc.publicNotes ?? "",
     internalNotes: doc.internalNotes ?? "",
     lines: lines
-      .filter((l) => l.kind !== "deduction")
+      .filter((l) => l.kind === "article" || l.kind === "section")
       .map(
         (l): EditorLine => ({
           key: l.id,
@@ -39,6 +39,20 @@ export function editorInitialFrom(d: DocumentDetail, sites: { id: string; label:
         }),
       ),
     deductions: lines.filter((l) => l.kind === "deduction").map((l) => ({ designation: l.designation, totalHtCents: l.totalHtCents, taxRateBp: l.taxRateBp })),
+    options: d.options.map(
+      (o): EditorOption => ({
+        key: o.id,
+        kind: o.kind,
+        effect: o.effect,
+        label: o.label,
+        mode: o.percentBp != null ? "percent" : o.amountCents != null ? "amount" : "none",
+        value: o.percentBp != null ? String(o.percentBp / 100).replace(".", ",") : o.amountCents != null ? centsToInput(o.amountCents) : "",
+        primeTypeId: o.primeTypeId,
+        treatment: o.treatment,
+        payer: o.payer,
+        mentions: o.mentions ?? "",
+      }),
+    ),
   };
 }
 
@@ -58,5 +72,6 @@ export function emptyInitial(id: string, client: EditorInitial["client"], type: 
     internalNotes: "",
     lines: [],
     deductions: [],
+    options: [],
   };
 }

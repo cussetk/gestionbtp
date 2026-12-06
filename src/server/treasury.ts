@@ -53,7 +53,11 @@ export async function getTreasury(ctx: Ctx) {
         clientName: clients.displayName,
         dueDate: documents.dueDate,
         issueDate: documents.issueDate,
-        restCents: sql<number>`greatest(${documents.totalTtcCents} - ${documents.creditedCents} - ${documents.paidCents}, 0)::int`,
+        // Part du client (hors primes attendues) et part des primes avancées, encaissées à des dates différentes.
+        restCents: sql<number>`greatest(${documents.totalTtcCents} - ${documents.creditedCents} - ${documents.deductionCents} - ${documents.primeCents} - (${documents.paidCents} - ${documents.primePaidCents}), 0)::int`,
+        primeRestCents: sql<number>`greatest(${documents.primeCents} - ${documents.primePaidCents}, 0)::int`,
+        primeDelayDays: sql<number>`coalesce((select max(o.delay_days) from document_options o where o.document_id = ${documents.id} and o.kind = 'prime' and o.effect = 'net_a_payer'), 60)::int`,
+        primePayer: sql<string | null>`(select string_agg(distinct o.payer, ', ') from document_options o where o.document_id = ${documents.id} and o.kind = 'prime' and o.effect = 'net_a_payer')`,
       })
       .from(documents)
       .innerJoin(clients, eq(clients.id, documents.clientId))
@@ -62,7 +66,7 @@ export async function getTreasury(ctx: Ctx) {
           isNull(documents.deletedAt),
           ne(documents.status, "brouillon"),
           sql`${documents.type} in ('facture', 'acompte')`,
-          sql`${documents.totalTtcCents} - ${documents.creditedCents} - ${documents.paidCents} > 0`,
+          sql`${documents.totalTtcCents} - ${documents.creditedCents} - ${documents.deductionCents} - ${documents.paidCents} > 0`,
         ),
       )
       .orderBy(asc(documents.dueDate));
@@ -113,7 +117,18 @@ export async function getTreasury(ctx: Ctx) {
     const flows: CashFlow[] = [];
     for (const r of receivables) {
       const on = r.dueDate ?? r.issueDate ?? today;
-      flows.push({ on, amountCents: r.restCents, label: `${r.number} · ${r.clientName}`, kind: "facture", href: `/documents/${r.id}`, late: on < today });
+      if (r.restCents > 0) flows.push({ on, amountCents: r.restCents, label: `${r.number} · ${r.clientName}`, kind: "facture", href: `/documents/${r.id}`, late: on < today });
+      if (r.primeRestCents > 0) {
+        const primeOn = addDays(r.issueDate ?? today, r.primeDelayDays);
+        flows.push({
+          on: primeOn,
+          amountCents: r.primeRestCents,
+          label: `Prime ${r.primePayer ? `${r.primePayer} ` : ""}· ${r.number}`,
+          kind: "facture",
+          href: `/documents/${r.id}`,
+          late: primeOn < today,
+        });
+      }
     }
     for (const d of contractDrafts) {
       flows.push({ on: addDays(today, terms), amountCents: d.ttc, label: `Facture de contrat à valider · ${d.clientName}`, kind: "contrat", href: `/documents/${d.id}` });
@@ -146,7 +161,7 @@ export async function getTreasury(ctx: Ctx) {
       weeks,
       lowest,
       endCents: weeks.at(-1)?.balanceCents ?? estimatedTodayCents,
-      receivables: receivables.map((r) => ({ ...r, late: !!r.dueDate && r.dueDate < today })),
+      receivables: receivables.map((r) => ({ ...r, restCents: r.restCents + r.primeRestCents, late: !!r.dueDate && r.dueDate < today && r.restCents > 0 })),
       payables: payables.map((p) => ({ ...p, late: (p.dueDate ?? p.invoiceDate) < today })),
       items,
     };

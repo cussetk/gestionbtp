@@ -522,6 +522,17 @@ export const documentLineInput = z.object({
 });
 export type DocumentLineInput = z.output<typeof documentLineInput>;
 
+export const documentOptionInput = z.object({
+  kind: z.enum(["remise", "prorata", "acompte", "prime", "autre"]),
+  effect: z.enum(["avant_tva", "net_a_payer", "mention"]).nullable().default(null),
+  label: z.string().trim().max(160).default(""),
+  percentBp: z.number().int().min(0, { error: "Pourcentage entre 0 et 100" }).max(10000, { error: "Pourcentage entre 0 et 100" }).nullable().default(null),
+  amountCents: z.number().int().min(0, { error: "Montant positif" }).max(100_000_000).nullable().default(null),
+  primeTypeId: z.uuid().nullable().default(null),
+  mentions: z.string().trim().max(2000).nullable().default(null).transform((v) => (v ? v : null)),
+});
+export type DocumentOptionInput = z.output<typeof documentOptionInput>;
+
 export const documentDraftInput = z.object({
   id: uuidField,
   type: z.enum(["devis", "facture", "acompte", "avoir"]),
@@ -536,8 +547,47 @@ export const documentDraftInput = z.object({
   publicNotes: z.string().trim().max(3000).nullable().default(null).transform((v) => (v ? v : null)),
   internalNotes: z.string().trim().max(3000).nullable().default(null).transform((v) => (v ? v : null)),
   lines: z.array(documentLineInput).max(500, { error: "500 lignes maximum" }),
+  options: z.array(documentOptionInput).max(20, { error: "20 options maximum" }).default([]),
 });
 export type DocumentDraftInput = z.output<typeof documentDraftInput>;
+
+export const primeTypeInput = z.object({
+  id: uuidField.optional().or(z.literal("").transform(() => undefined)),
+  name: requiredText("Nom interne", 120),
+  label: requiredText("Libellé sur le devis", 160),
+  payer: optionalText(120),
+  amountMode: z.enum(["fixe", "pourcentage", "libre"]).default("fixe"),
+  amount: z
+    .string()
+    .trim()
+    .default("")
+    .transform((v, ctx) => {
+      if (!v) return null;
+      const c = parseEuros(v);
+      if (c === null || c < 0) {
+        ctx.addIssue({ code: "custom", message: "Montant invalide (ex. 300,00)" });
+        return z.NEVER;
+      }
+      return c;
+    }),
+  percent: z
+    .string()
+    .trim()
+    .default("")
+    .transform((v, ctx) => {
+      if (!v) return null;
+      const n = Number(v.replace(",", "."));
+      if (!Number.isFinite(n) || n < 0 || n > 100) {
+        ctx.addIssue({ code: "custom", message: "Pourcentage entre 0 et 100" });
+        return z.NEVER;
+      }
+      return Math.round(n * 100);
+    }),
+  treatment: z.enum(["avancee", "informative"]).default("avancee"),
+  paymentDelayDays: z.coerce.number({ error: "Délai en jours" }).int().min(0).max(730, { error: "730 jours maximum" }).default(60),
+  mentions: optionalText(2000),
+});
+export type PrimeTypeInput = z.output<typeof primeTypeInput>;
 
 export const paymentRecordInput = z.object({
   documentId: uuidField,
@@ -981,6 +1031,8 @@ export const accountingSettingsInput = z.object({
     salesGoods: accountNumber,
     salesServices: accountNumber,
     advances: accountNumber,
+    discounts: accountNumber,
+    deductions: accountNumber,
     vatCollected: accountNumber,
     vatDeductible: accountNumber,
     purchases: z.object(Object.fromEntries(Object.keys(PURCHASE_CATEGORIES).map((k) => [k, accountNumber])) as Record<keyof typeof PURCHASE_CATEGORIES, typeof accountNumber>),

@@ -22,6 +22,10 @@ export type AccountingSettings = {
     salesGoods: string;
     salesServices: string;
     advances: string;
+    /** Remises globales accordées (options de fin de document). */
+    discounts: string;
+    /** Prorata et autres déductions du net à payer, retenues par le client. */
+    deductions: string;
     vatCollected: string;
     vatDeductible: string;
     purchases: Record<PurchaseCategory, string>;
@@ -41,6 +45,8 @@ export const DEFAULT_ACCOUNTING: AccountingSettings = {
     salesGoods: "707000",
     salesServices: "706000",
     advances: "419100",
+    discounts: "709000",
+    deductions: "628800",
     vatCollected: "445710",
     vatDeductible: "445660",
     purchases: {
@@ -69,6 +75,8 @@ export const ACCOUNT_LABELS: Record<Exclude<keyof AccountingSettings["accounts"]
   salesGoods: "Ventes de marchandises",
   salesServices: "Prestations de services",
   advances: "Clients, avances et acomptes reçus",
+  discounts: "Rabais, remises et ristournes accordés",
+  deductions: "Retenues sur factures (prorata, autres)",
   vatCollected: "TVA collectée",
   vatDeductible: "TVA déductible sur biens et services",
 };
@@ -143,8 +151,10 @@ export type SalesDoc = {
   totalHtCents: number;
   totalTaxCents: number;
   totalTtcCents: number;
+  /** Prorata et autres déductions retenues par le client (TTC), soldées à l'émission. */
+  deductionCents?: number;
   client: { code: string; name: string };
-  lines: { kind: "article" | "section" | "deduction"; itemKind: string | null; totalHtCents: number; taxRateBp: number }[];
+  lines: { kind: "article" | "section" | "deduction" | "remise"; itemKind: string | null; totalHtCents: number; taxRateBp: number }[];
 };
 
 const clean = (s: string) => s.replace(/[\t\r\n|]+/g, " ").trim().slice(0, 200);
@@ -173,6 +183,7 @@ export function salesEntry(d: SalesDoc, s: AccountingSettings): Entry {
     ht += l.totalHtCents;
     bases.set(l.taxRateBp, (bases.get(l.taxRateBp) ?? 0) + l.totalHtCents);
     if (d.type === "acompte" || l.kind === "deduction") add(s.accounts.advances, ACCOUNT_LABELS.advances, l.totalHtCents);
+    else if (l.kind === "remise") add(s.accounts.discounts, ACCOUNT_LABELS.discounts, l.totalHtCents);
     else if (l.itemKind === "produit") add(s.accounts.salesGoods, ACCOUNT_LABELS.salesGoods, l.totalHtCents);
     else add(s.accounts.salesServices, ACCOUNT_LABELS.salesServices, l.totalHtCents);
   }
@@ -207,6 +218,20 @@ export function salesEntry(d: SalesDoc, s: AccountingSettings): Entry {
     const c = sign * v.cents;
     if (c === 0) continue;
     lines.push({ account, accountLabel: v.label, auxNum: null, auxLabel: null, debit: Math.max(-c, 0), credit: Math.max(c, 0) });
+  }
+  // Prorata et autres retenues du client : la créance client est soldée d'autant, à la date de la facture.
+  const kept = d.type === "avoir" ? 0 : (d.deductionCents ?? 0);
+  if (kept > 0) {
+    lines.push({ account: s.accounts.deductions, accountLabel: ACCOUNT_LABELS.deductions, auxNum: null, auxLabel: null, debit: kept, credit: 0 });
+    lines.push({
+      account: s.accounts.clients,
+      accountLabel: ACCOUNT_LABELS.clients,
+      auxNum: d.client.code,
+      auxLabel: clean(d.client.name),
+      debit: 0,
+      credit: kept,
+      letterKey: `c:${d.id}`,
+    });
   }
   return { journal: "sales", date: d.issueDate, piece: d.number, pieceDate: d.issueDate, label, validDate: d.validDate, lines };
 }

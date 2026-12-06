@@ -8,7 +8,7 @@ export type Plan = (typeof PLANS)[number];
 /** Formules qu'on peut attribuer à un vrai espace (« demo » est réservée à l'espace de démonstration). */
 export const CUSTOMER_PLANS = PLANS.filter((p) => p !== "demo") as Exclude<Plan, "demo">[];
 
-export const PAYMENT_METHODS = ["virement", "cheque", "especes", "carte", "prelevement"] as const;
+export const PAYMENT_METHODS = ["virement", "cheque", "especes", "carte", "prelevement", "prime"] as const;
 
 export const PAYMENT_METHOD_LABELS: Record<(typeof PAYMENT_METHODS)[number], string> = {
   virement: "Virement",
@@ -16,6 +16,7 @@ export const PAYMENT_METHOD_LABELS: Record<(typeof PAYMENT_METHODS)[number], str
   especes: "Espèces",
   carte: "Carte bancaire",
   prelevement: "Prélèvement",
+  prime: "Versement de prime (organisme)",
 };
 
 export const PURCHASE_CATEGORIES = {

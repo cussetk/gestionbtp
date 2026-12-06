@@ -8,4 +8,5 @@ export const SETTINGS_SECTIONS: { href: string; label: string; hint: string; ico
   { href: "/reglages/numerotation", label: "Numérotation", hint: "Format des numéros de devis et factures", icon: "doc" },
   { href: "/reglages/documents", label: "Mise en page", hint: "Logo, couleurs, modèle des documents", icon: "edit" },
   { href: "/reglages/paiement", label: "Paiement et CGV", hint: "Échéances, pénalités, IBAN, conditions de vente", icon: "key" },
+  { href: "/reglages/primes", label: "Primes et aides", hint: "Agir Plus, CEE… : montant, délai de versement, mentions", icon: "tag" },
 ];

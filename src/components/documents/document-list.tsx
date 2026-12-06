@@ -21,7 +21,8 @@ export const QUOTE_FILTERS: ListFilter[] = [
 export const INVOICE_FILTERS: ListFilter[] = [
   { key: "toutes", label: "Toutes", statuses: null },
   { key: "brouillons", label: "Brouillons", statuses: ["brouillon"] },
-  { key: "a-encaisser", label: "À encaisser", statuses: ["a_payer", "partiel", "en_retard"], amount: "balance" },
+  { key: "a-encaisser", label: "À encaisser", statuses: ["a_payer", "partiel", "en_retard", "prime_attendue"], amount: "balance" },
+  { key: "primes", label: "Primes attendues", statuses: ["prime_attendue"], amount: "balance" },
   { key: "en-retard", label: "En retard", statuses: ["en_retard"], amount: "balance" },
   { key: "payees", label: "Payées", statuses: ["payee"] },
   { key: "avoirs", label: "Avoirs", statuses: null, types: ["avoir"] },

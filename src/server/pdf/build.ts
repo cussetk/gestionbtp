@@ -12,7 +12,9 @@ import { unitShort } from "@/lib/catalog";
 import { companyAddress, identityLine, insuranceLine, paymentMentions, type MentionsInput } from "@/lib/legal-mentions";
 import { REDUCED_RATE_ATTESTATION } from "@/lib/tax";
 import { formatPhone } from "@/lib/text";
-import type { Client, DocumentLineRow, DocumentRow, Site } from "@/db/schema";
+import { formatEuros } from "@/lib/company";
+import { formatRate } from "@/lib/tax";
+import type { Client, DocumentLineRow, DocumentOptionRow, DocumentRow, Site } from "@/db/schema";
 import type { SettingsBundle } from "../settings";
 import type { DocData, DocLine } from "./document";
 
@@ -23,6 +25,8 @@ export type BuildInput = {
   logo: LogoInput;
   doc: DocumentRow;
   lines: DocumentLineRow[];
+  /** Options de fin de document (remise, prorata, acompte, primes, autres). */
+  options?: DocumentOptionRow[];
   client: Client;
   site: Site | null;
   /** Document d'origine (devis d'une facture, facture d'un avoir). */
@@ -49,6 +53,7 @@ function sameAddress(c: Client, s: Site) {
 
 export function buildDocData(input: BuildInput): DocData {
   const { bundle, logo, doc, lines, client, site, source } = input;
+  const options = input.options ?? [];
   const { org, settings: s } = bundle;
   const kind = doc.type as DocKind;
   const franchise = s.vatRegime === "franchise";
@@ -64,6 +69,7 @@ export function buildDocData(input: BuildInput): DocData {
     rateBp: l.taxRateBp,
     discountBp: l.discountBp,
     section: l.kind === "section",
+    inTotals: l.kind === "remise",
   }));
 
   const extraDates: { label: string; value: string }[] = [];
@@ -85,8 +91,12 @@ export function buildDocData(input: BuildInput): DocData {
   const mentionsInput: MentionsInput = { org, settings: s };
   const clientIsPro = client.type === "professionnel";
   const mentions: string[] = [];
+  const deposit = options.find((o) => o.kind === "acompte");
   if (kind === "devis") {
-    if (s.depositPercent > 0) mentions.push(`Acompte de ${s.depositPercent} % à la signature du devis.`);
+    if (deposit) {
+      const what = deposit.percentBp != null ? `${formatRate(deposit.percentBp)}, soit ${formatEuros(deposit.computedCents)} TTC` : `${formatEuros(deposit.computedCents)} TTC`;
+      mentions.push(`${deposit.label} : ${what}.`);
+    } else if (s.depositPercent > 0) mentions.push(`Acompte de ${s.depositPercent} % à la signature du devis.`);
     mentions.push(...paymentMentions(mentionsInput, "devis", clientIsPro));
   } else if (kind === "avoir") {
     mentions.push("Avoir à déduire de la facture d'origine ou à rembourser.");
@@ -99,6 +109,16 @@ export function buildDocData(input: BuildInput): DocData {
   for (const id of usedRates) {
     const r = rates.get(id);
     if (r?.mention && !mentions.includes(r.mention)) mentions.push(r.mention);
+  }
+  // Primes et options « mention » : texte enregistré, puis montant indicatif s'il y a lieu.
+  for (const o of options) {
+    if (o.kind === "acompte") continue;
+    if (o.effect === "mention" && (o.amountCents != null || o.percentBp != null)) {
+      const by = o.kind === "prime" && o.payer ? `, versée par ${o.payer} directement au client` : "";
+      mentions.push(`${o.label} : ${formatEuros(o.computedCents)}${by}.`);
+    }
+    if (o.effect === "mention" && o.amountCents == null && o.percentBp == null && !o.mentions) mentions.push(o.label);
+    for (const m of (o.mentions ?? "").split(/\n+/).map((x) => x.trim()).filter(Boolean)) if (!mentions.includes(m)) mentions.push(m);
   }
   if (kind !== "devis") {
     const nature = operationNature(articleLines.map((l) => l.itemKind));
@@ -145,6 +165,13 @@ export function buildDocData(input: BuildInput): DocData {
     site: site && !sameAddress(client, site) ? { label: site.label, lines: [site.addressLine1, site.addressLine2, `${site.postalCode} ${site.city}`].filter(Boolean) as string[] } : null,
     subject,
     lines: docLines,
+    deductions: options
+      .filter((o) => o.effect === "net_a_payer" && o.computedCents > 0)
+      .map((o) => ({
+        label: `${o.label}${o.percentBp != null ? ` ${formatRate(o.percentBp)}` : ""}${o.kind === "prime" && o.payer ? ` (${o.payer})` : ""}`,
+        cents: o.computedCents,
+      })),
+    netToPayLabel: kind === "devis" ? "Reste à votre charge" : "Net à payer",
     mentions,
     footer: [identityLine(mentionsInput), insuranceLine(mentionsInput)].filter(Boolean) as string[],
     notes: [doc.publicNotes, kind === "devis" ? s.quoteFooter : s.invoiceFooter].filter(Boolean).join("\n") || null,

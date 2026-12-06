@@ -640,7 +640,8 @@ export type CatalogImport = typeof catalogImports.$inferSelect;
  * accepte / refuse : réponse du client à un devis.
  */
 export const documentStatus = pgEnum("document_status", ["brouillon", "finalise", "accepte", "refuse"]);
-export const lineKind = pgEnum("line_kind", ["article", "section", "deduction"]);
+/** « remise » : ligne générée par une option de fin de document (remise globale, par taux de TVA). */
+export const lineKind = pgEnum("line_kind", ["article", "section", "deduction", "remise"]);
 
 export const documents = pgTable(
   "documents",
@@ -683,6 +684,14 @@ export const documents = pgTable(
     paidCents: integer("paid_cents").notNull().default(0),
     /** Montant TTC des avoirs émis sur cette facture. */
     creditedCents: integer("credited_cents").notNull().default(0),
+    /** Options de fin de document : remise globale HT (positive). */
+    discountCents: integer("discount_cents").notNull().default(0),
+    /** Déductions définitives du net à payer (prorata, autres), TTC. */
+    deductionCents: integer("deduction_cents").notNull().default(0),
+    /** Primes avancées par l'entreprise, déduites du reste à payer du client et attendues d'un organisme. */
+    primeCents: integer("prime_cents").notNull().default(0),
+    /** Part des primes déjà versée par les organismes (règlements « prime »). */
+    primePaidCents: integer("prime_paid_cents").notNull().default(0),
     /** Document tel qu'émis (mentions, identité, client, lignes) : le PDF est toujours reconstruit à l'identique. */
     snapshot: jsonb("snapshot"),
     snapshotSha256: text("snapshot_sha256"),
@@ -754,7 +763,7 @@ export const documentLines = pgTable(
   ],
 );
 
-export const paymentMethod = pgEnum("payment_method", ["virement", "cheque", "especes", "carte", "prelevement"]);
+export const paymentMethod = pgEnum("payment_method", ["virement", "cheque", "especes", "carte", "prelevement", "prime"]);
 
 export const documentPayments = pgTable(
   "document_payments",
@@ -814,6 +823,82 @@ export const documentSignatures = pgTable(
   ],
 );
 
+// ─── Options de fin de document (remise, prorata, acompte, primes, autres) ─
+
+export const docOptionKind = pgEnum("doc_option_kind", ["remise", "prorata", "acompte", "prime", "autre"]);
+/** avant_tva : réduit le total HT ; net_a_payer : déduit après le TTC ; mention : texte et montant indicatif. */
+export const docOptionEffect = pgEnum("doc_option_effect", ["avant_tva", "net_a_payer", "mention"]);
+/** avancee : l'entreprise déduit la prime et attend l'organisme ; informative : le client la perçoit lui-même. */
+export const primeTreatment = pgEnum("prime_treatment", ["avancee", "informative"]);
+
+/** Primes et aides enregistrées par l'entreprise (Agir Plus, CEE, MaPrimeRénov'…). */
+export const primeTypes = pgTable(
+  "prime_types",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    /** Nom interne (« Agir Plus clim 9000 BTU A+++ »). */
+    name: text("name").notNull(),
+    /** Libellé imprimé sur le devis et la facture. */
+    label: text("label").notNull(),
+    /** Organisme qui verse la prime. */
+    payer: text("payer"),
+    /** Montant proposé : fixe (centimes) ou pourcentage du TTC (points de base) ; les deux vides = saisi à chaque fois. */
+    defaultAmountCents: integer("default_amount_cents"),
+    defaultPercentBp: integer("default_percent_bp"),
+    treatment: primeTreatment("treatment").notNull().default("avancee"),
+    /** Délai de versement par l'organisme, compté depuis la facture (trésorerie). */
+    paymentDelayDays: integer("payment_delay_days").notNull().default(60),
+    /** Mentions imprimées sur le document quand la prime est appliquée. */
+    mentions: text("mentions"),
+    active: boolean("active").notNull().default(true),
+    ...syncColumns,
+  },
+  (t) => [
+    unique("prime_types_org_id_uq").on(t.orgId, t.id),
+    index("prime_types_org_idx").on(t.orgId),
+    check("prime_types_delay_ck", sql`${t.paymentDelayDays} between 0 and 730`),
+  ],
+);
+
+export const documentOptions = pgTable(
+  "document_options",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    documentId: uuid("document_id").notNull(),
+    position: integer("position").notNull(),
+    kind: docOptionKind("kind").notNull(),
+    effect: docOptionEffect("effect").notNull(),
+    label: text("label").notNull(),
+    /** Pourcentage (points de base) ou montant (centimes) : l'un des deux. */
+    percentBp: integer("percent_bp"),
+    amountCents: integer("amount_cents"),
+    /** Prime : type enregistré et copie de ses réglages au moment de l'ajout. */
+    primeTypeId: uuid("prime_type_id"),
+    payer: text("payer"),
+    treatment: primeTreatment("treatment"),
+    delayDays: integer("delay_days"),
+    /** Texte imprimé (mentions de la prime, mention libre). */
+    mentions: text("mentions"),
+    /** Montant calculé (HT pour une remise, TTC sinon). */
+    computedCents: integer("computed_cents").notNull().default(0),
+    ...syncColumns,
+  },
+  (t) => [
+    foreignKey({ name: "document_options_document_fk", columns: [t.orgId, t.documentId], foreignColumns: [documents.orgId, documents.id] }).onDelete("cascade"),
+    foreignKey({ name: "document_options_prime_fk", columns: [t.orgId, t.primeTypeId], foreignColumns: [primeTypes.orgId, primeTypes.id] }),
+    index("document_options_doc_idx").on(t.orgId, t.documentId, t.position),
+    check("document_options_value_ck", sql`(${t.percentBp} is null or ${t.percentBp} between 0 and 10000) and (${t.amountCents} is null or ${t.amountCents} >= 0)`),
+  ],
+);
+
+export type DocumentOptionRow = typeof documentOptions.$inferSelect;
+export type PrimeTypeRow = typeof primeTypes.$inferSelect;
 export type DocumentRow = typeof documents.$inferSelect;
 export type DocumentLineRow = typeof documentLines.$inferSelect;
 export type DocumentPayment = typeof documentPayments.$inferSelect;

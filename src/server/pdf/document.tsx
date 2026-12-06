@@ -19,6 +19,8 @@ export type DocLine = {
   discountBp?: number;
   /** Ligne de section (titre) sans montant. */
   section?: boolean;
+  /** Remise globale : comptée dans les totaux, affichée dans le bloc des totaux plutôt que dans le tableau. */
+  inTotals?: boolean;
 };
 
 export type DocSignature = {
@@ -53,6 +55,9 @@ export type DocData = {
   site: { label: string; lines: string[] } | null;
   subject: string | null;
   lines: DocLine[];
+  /** Déductions après le TTC (prorata, primes avancées…), en centimes positifs. */
+  deductions?: { label: string; cents: number }[];
+  netToPayLabel?: string;
   /** Mentions imprimées sous les totaux (paiement, TVA particulière…). */
   mentions: string[];
   /** Pied de page légal (identité, assurance). */
@@ -171,6 +176,7 @@ function makeStyles(d: DocData) {
     totalsWrap: { flexDirection: "row", justifyContent: "flex-end", marginTop: 10 },
     totals: { width: 220 },
     totalRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 2.5 },
+    totalLabel: { flex: 1, paddingRight: 8 },
     grand: {
       flexDirection: "row",
       justifyContent: "space-between",
@@ -199,6 +205,8 @@ function QuotePdf({ d, signed }: { d: DocData; signed?: DocSignature | null }) {
   const vat = d.vatApplicable !== false;
   const s = makeStyles(d);
   const totals = computeTotals(d.lines);
+  const discounts = d.lines.filter((l) => l.inTotals);
+  const deductions = d.deductions ?? [];
   const logo = d.company.logo;
   const logoH = 52;
   const logoW = logo ? Math.min(170, (logo.width / logo.height) * logoH) : 0;
@@ -281,7 +289,7 @@ function QuotePdf({ d, signed }: { d: DocData; signed?: DocSignature | null }) {
           {vat && <Text style={s.cVat}>TVA</Text>}
           <Text style={s.cTotal}>Total HT</Text>
         </View>
-        {d.lines.map((l, i) =>
+        {d.lines.filter((l) => !l.inTotals).map((l, i) =>
           l.section ? (
             <Text key={i} style={s.section} wrap={false}>
               {l.description}
@@ -304,6 +312,20 @@ function QuotePdf({ d, signed }: { d: DocData; signed?: DocSignature | null }) {
 
         <View style={s.totalsWrap} wrap={false}>
           <View style={s.totals}>
+            {discounts.length > 0 && (
+              <>
+                <View style={s.totalRow}>
+                  <Text>Total HT avant remise</Text>
+                  <Text>{formatEuros(totals.totalHtCents - discounts.reduce((t, l) => t + lineBase(l), 0))}</Text>
+                </View>
+                {discounts.map((l, i) => (
+                  <View key={i} style={s.totalRow}>
+                    <Text style={s.totalLabel}>{l.description}</Text>
+                    <Text>{formatEuros(lineBase(l))}</Text>
+                  </View>
+                ))}
+              </>
+            )}
             <View style={s.totalRow}>
               <Text>Total HT</Text>
               <Text>{formatEuros(totals.totalHtCents)}</Text>
@@ -320,6 +342,20 @@ function QuotePdf({ d, signed }: { d: DocData; signed?: DocSignature | null }) {
               <Text>{d.grandTotalLabel ?? (vat ? "Total TTC" : "Total")}</Text>
               <Text>{formatEuros(vat ? totals.totalTtcCents : totals.totalHtCents)}</Text>
             </View>
+            {deductions.length > 0 && (
+              <>
+                {deductions.map((x, i) => (
+                  <View key={i} style={s.totalRow}>
+                    <Text style={s.totalLabel}>{x.label}</Text>
+                    <Text>{formatEuros(-x.cents)}</Text>
+                  </View>
+                ))}
+                <View style={[s.totalRow, s.bold]}>
+                  <Text>{d.netToPayLabel ?? "Net à payer"}</Text>
+                  <Text>{formatEuros((vat ? totals.totalTtcCents : totals.totalHtCents) - deductions.reduce((t, x) => t + x.cents, 0))}</Text>
+                </View>
+              </>
+            )}
           </View>
         </View>
 

@@ -5,12 +5,49 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { finalizeAction, saveDraftAction, searchCatalogAction, searchClientsAction } from "@/app/(app)/documents/actions";
 import { UNITS, centsToInput, euros, parseEuros, type ItemKind, type Unit } from "@/lib/catalog";
-import { DOC_LABELS, documentTotals, lineTotal, parseQuantity, type DocKind } from "@/lib/documents";
+import {
+  DOC_LABELS,
+  lineTotal,
+  OPTION_KINDS,
+  optionEffect,
+  optionKindsFor,
+  parseQuantity,
+  priceDocument,
+  type DocKind,
+  type OptionEffect,
+  type OptionKind,
+  type PrimeTreatment,
+} from "@/lib/documents";
 import { formatRate } from "@/lib/tax";
 import { Icon, buttonStyles, cx } from "../ui";
 
 type ClientOption = { id: string; name: string; city: string | null; type: string; sites: { id: string; label: string; city: string; addressLine1: string }[] };
 type RateOption = { id: string; label: string; rateBp: number; isDefault: boolean; requiresAttestation: boolean };
+export type PrimeOption = {
+  id: string;
+  name: string;
+  label: string;
+  payer: string | null;
+  defaultAmountCents: number | null;
+  defaultPercentBp: number | null;
+  treatment: PrimeTreatment;
+  mentions: string | null;
+};
+
+/** Option de fin de document, telle que saisie. */
+export type EditorOption = {
+  key: string;
+  kind: OptionKind;
+  effect: OptionEffect;
+  label: string;
+  /** « percent » : pourcentage, « amount » : montant en euros, « none » : mention sans montant. */
+  mode: "percent" | "amount" | "none";
+  value: string;
+  primeTypeId: string | null;
+  treatment: PrimeTreatment | null;
+  payer: string | null;
+  mentions: string;
+};
 
 export type EditorLine = {
   key: string;
@@ -41,6 +78,7 @@ export type EditorInitial = {
   internalNotes: string;
   lines: EditorLine[];
   deductions: { designation: string; totalHtCents: number; taxRateBp: number }[];
+  options: EditorOption[];
 };
 
 let seq = 0;
@@ -217,6 +255,7 @@ export function DocumentEditor({
   franchise,
   canFinalize,
   showCost,
+  primeTypes = [],
 }: {
   type: DocKind;
   mode: "create" | "update";
@@ -225,6 +264,7 @@ export function DocumentEditor({
   franchise: boolean;
   canFinalize: boolean;
   showCost: boolean;
+  primeTypes?: PrimeOption[];
 }) {
   const router = useRouter();
   const defaultRate = taxRates.find((r) => r.isDefault) ?? taxRates[0] ?? null;
@@ -241,6 +281,7 @@ export function DocumentEditor({
     internalNotes: initial.internalNotes,
   });
   const [lines, setLines] = useState<EditorLine[]>(initial.lines.length ? initial.lines : type === "avoir" ? [] : [blankLine("article", defaultRate?.id ?? null)]);
+  const [options, setOptions] = useState<EditorOption[]>(initial.options);
   const [picker, setPicker] = useState(false);
   const [dirty, setDirty] = useState(mode === "create");
   const [saved, setSaved] = useState<string | null>(null);
@@ -257,10 +298,14 @@ export function DocumentEditor({
     taxRateBp: rateBp(l.taxRateId),
     unitCostCents: l.unitCostCents,
   }));
-  const totals = documentTotals([
-    ...computed,
-    ...initial.deductions.map((d) => ({ kind: "deduction" as const, quantityX1000: 1000, unitPriceCents: d.totalHtCents, discountBp: 0, taxRateBp: d.taxRateBp })),
-  ]);
+  const optionInputs = options.map(optionToInput);
+  const totals = priceDocument(
+    [
+      ...computed.map((c, i) => ({ ...c, taxRateId: lines[i].taxRateId })),
+      ...initial.deductions.map((d) => ({ kind: "deduction" as const, quantityX1000: 1000, unitPriceCents: d.totalHtCents, discountBp: 0, taxRateBp: d.taxRateBp })),
+    ],
+    optionInputs,
+  );
   const soldHt = computed.reduce((sum, l) => sum + lineTotal(l), 0);
   const knownCost = lines.every((l) => l.kind === "section" || l.unitCostCents != null);
   const attestationNeeded = !franchise && lines.some((l) => l.kind === "article" && taxRates.find((r) => r.id === l.taxRateId)?.requiresAttestation);
@@ -314,6 +359,20 @@ export function DocumentEditor({
     setDirty(true);
   }
 
+  function addOption(kind: OptionKind) {
+    const prime = kind === "prime" && primeTypes.length === 1 ? primeTypes[0] : null;
+    setOptions((prev) => [...prev, prime ? primeOption(prime) : blankOption(kind)]);
+    setDirty(true);
+  }
+  function updateOption(key: string, patch: Partial<EditorOption>) {
+    setOptions((prev) => prev.map((o) => (o.key === key ? { ...o, ...patch } : o)));
+    setDirty(true);
+  }
+  function removeOption(key: string) {
+    setOptions((prev) => prev.filter((o) => o.key !== key));
+    setDirty(true);
+  }
+
   function payload() {
     return {
       id: initial.id,
@@ -340,10 +399,20 @@ export function DocumentEditor({
         discountBp: Math.min(10000, Math.max(0, computed[i].discountBp)),
         taxRateId: l.taxRateId,
       })),
+      options: options.map((o, i) => ({
+        kind: o.kind,
+        effect: o.kind === "autre" ? o.effect : null,
+        label: o.label.trim(),
+        percentBp: optionInputs[i].percentBp,
+        amountCents: optionInputs[i].amountCents,
+        primeTypeId: o.primeTypeId,
+        mentions: o.mentions.trim() || null,
+      })),
     };
   }
 
   const invalidLines = lines.filter((l, i) => l.kind === "article" && (parseQuantity(l.qty) === null || parseEuros(l.price || "0") === null || computed[i].discountBp > 10000));
+  const invalidOptions = options.filter((o) => optionValueError(o) !== null);
 
   async function save(): Promise<boolean> {
     setError(null);
@@ -353,6 +422,10 @@ export function DocumentEditor({
     }
     if (invalidLines.length) {
       setError({ error: "Une quantité, un prix ou une remise est illisible : corrigez les cases en rouge." });
+      return false;
+    }
+    if (invalidOptions.length) {
+      setError({ error: "Une option a un montant ou un pourcentage illisible : corrigez les cases en rouge." });
       return false;
     }
     const res = await saveDraftAction(payload());
@@ -585,6 +658,18 @@ export function DocumentEditor({
         </div>
       </section>
 
+      {optionKindsFor(type).length > 0 && (
+        <OptionsSection
+          type={type}
+          options={options}
+          amounts={totals.amounts}
+          primeTypes={primeTypes}
+          onAdd={addOption}
+          onChange={updateOption}
+          onRemove={removeOption}
+        />
+      )}
+
       <section className="grid gap-4 lg:grid-cols-[1fr_20rem]">
         <div className="space-y-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
           <label className="block">
@@ -605,6 +690,18 @@ export function DocumentEditor({
           </p>
         </div>
         <dl className="space-y-1.5 self-start rounded-2xl bg-white p-4 text-[15px] ring-1 ring-slate-200">
+          {totals.discountCents > 0 && (
+            <>
+              <div className="flex justify-between text-sm text-slate-600">
+                <dt>Total HT avant remise</dt>
+                <dd className="tabular-nums">{euros(totals.totalHtCents + totals.discountCents)}</dd>
+              </div>
+              <div className="flex justify-between text-sm text-slate-600">
+                <dt>Remises</dt>
+                <dd className="tabular-nums">{euros(-totals.discountCents)}</dd>
+              </div>
+            </>
+          )}
           <div className="flex justify-between">
             <dt>Total HT</dt>
             <dd className="tabular-nums">{euros(totals.totalHtCents)}</dd>
@@ -620,6 +717,20 @@ export function DocumentEditor({
             <dt>{franchise ? "Total" : "Total TTC"}</dt>
             <dd className="tabular-nums">{euros(franchise ? totals.totalHtCents : totals.totalTtcCents)}</dd>
           </div>
+          {options.map((o, i) =>
+            optionEffect(optionInputs[i]) === "net_a_payer" && totals.amounts[i] > 0 ? (
+              <div key={o.key} className="flex justify-between gap-3 text-sm text-slate-600">
+                <dt className="min-w-0 truncate">{o.label || OPTION_KINDS[o.kind].label}</dt>
+                <dd className="tabular-nums">{euros(-totals.amounts[i])}</dd>
+              </div>
+            ) : null,
+          )}
+          {totals.deductionCents + totals.primeCents > 0 && (
+            <div className="flex justify-between border-t border-slate-200 pt-2 font-bold text-brand-800">
+              <dt>{type === "devis" ? "Reste à charge du client" : "Net à payer"}</dt>
+              <dd className="tabular-nums">{euros(totals.netToPayCents)}</dd>
+            </div>
+          )}
           {showCost && knownCost && totals.totalCostCents > 0 && (
             <div className="flex justify-between border-t border-dashed border-slate-200 pt-2 text-sm text-slate-600">
               <dt>Marge estimée</dt>
@@ -635,6 +746,7 @@ export function DocumentEditor({
             <span className="whitespace-nowrap font-bold text-ink">
               {euros(franchise ? totals.totalHtCents : totals.totalTtcCents)}
               {franchise ? "" : " TTC"}
+              {totals.deductionCents + totals.primeCents > 0 && <span className="font-normal text-slate-600"> · client {euros(totals.netToPayCents)}</span>}
             </span>
             <span className="block truncate text-xs">{pending ? "Enregistrement…" : dirty ? "Modifications non enregistrées" : (saved ?? "Brouillon")}</span>
           </p>
@@ -673,3 +785,217 @@ function LineTools({ index, count, onMove, onRemove }: { index: number; count: n
   );
 }
 
+
+// ─── Options de fin de document ───────────────────────────────────────────
+
+function parsePercent(raw: string): number | null {
+  const v = Number(raw.replace(/\s/g, "").replace(",", "."));
+  if (!raw.trim() || !Number.isFinite(v) || v < 0 || v > 100) return null;
+  return Math.round(v * 100);
+}
+
+function optionValueError(o: EditorOption): string | null {
+  if (o.mode === "none") return null;
+  if (!o.value.trim()) return o.kind === "autre" && o.effect === "mention" ? null : "Montant à saisir";
+  if (o.mode === "percent") return parsePercent(o.value) === null ? "Pourcentage entre 0 et 100" : null;
+  const c = parseEuros(o.value);
+  return c === null || c < 0 ? "Montant illisible" : null;
+}
+
+function optionToInput(o: EditorOption) {
+  const base = { kind: o.kind, effect: o.effect, treatment: o.treatment };
+  const mentionOnly = o.kind === "autre" && o.effect === "mention";
+  if (o.mode === "none") return { ...base, percentBp: null, amountCents: null };
+  if (!o.value.trim()) return { ...base, percentBp: null, amountCents: mentionOnly ? null : 0 };
+  if (o.mode === "percent") return { ...base, percentBp: parsePercent(o.value), amountCents: null };
+  return { ...base, percentBp: null, amountCents: parseEuros(o.value) ?? 0 };
+}
+
+const DEFAULT_MODE: Record<OptionKind, "percent" | "amount"> = { remise: "percent", prorata: "percent", acompte: "percent", prime: "amount", autre: "amount" };
+
+function blankOption(kind: OptionKind): EditorOption {
+  return {
+    key: newKey(),
+    kind,
+    effect: kind === "autre" ? "net_a_payer" : optionEffect({ kind }),
+    label: OPTION_KINDS[kind].defaultLabel,
+    mode: DEFAULT_MODE[kind],
+    value: kind === "acompte" ? "30" : "",
+    primeTypeId: null,
+    treatment: kind === "prime" ? "avancee" : null,
+    payer: null,
+    mentions: "",
+  };
+}
+
+function primeOption(p: PrimeOption, key = newKey()): EditorOption {
+  return {
+    key,
+    kind: "prime",
+    effect: optionEffect({ kind: "prime", treatment: p.treatment }),
+    label: p.label,
+    mode: p.defaultPercentBp != null ? "percent" : "amount",
+    value: p.defaultPercentBp != null ? String(p.defaultPercentBp / 100).replace(".", ",") : p.defaultAmountCents != null ? centsToInput(p.defaultAmountCents) : "",
+    primeTypeId: p.id,
+    treatment: p.treatment,
+    payer: p.payer,
+    mentions: p.mentions ?? "",
+  };
+}
+
+const EFFECT_LABELS: Record<OptionEffect, string> = {
+  avant_tva: "Avant TVA (comme une remise)",
+  net_a_payer: "Déduit du net à payer",
+  mention: "Mention seulement",
+};
+
+function OptionsSection({
+  type,
+  options,
+  amounts,
+  primeTypes,
+  onAdd,
+  onChange,
+  onRemove,
+}: {
+  type: DocKind;
+  options: EditorOption[];
+  amounts: number[];
+  primeTypes: PrimeOption[];
+  onAdd: (k: OptionKind) => void;
+  onChange: (key: string, patch: Partial<EditorOption>) => void;
+  onRemove: (key: string) => void;
+}) {
+  const kinds = optionKindsFor(type);
+  return (
+    <section className="space-y-3" aria-labelledby="options-title">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 id="options-title" className="text-[17px] font-bold">
+            Options en fin de {type === "devis" ? "devis" : "document"}
+          </h2>
+          <p className="text-sm text-slate-500">Remise, prorata, acompte, primes et mentions : calculés et imprimés sous les totaux.</p>
+        </div>
+        <label className="w-full sm:w-64">
+          <span className="sr-only">Ajouter une option</span>
+          <select
+            className="input font-bold text-brand-700"
+            value=""
+            onChange={(e) => {
+              if (e.target.value) onAdd(e.target.value as OptionKind);
+            }}
+          >
+            <option value="">+ Ajouter une option…</option>
+            {kinds.map((k) => (
+              <option key={k} value={k}>
+                {OPTION_KINDS[k].label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {options.map((o, i) => {
+        const err = optionValueError(o);
+        const effect = optionEffect(o);
+        return (
+          <div key={o.key} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200" data-option={o.kind}>
+            <div className="mb-3 flex items-center gap-2">
+              <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-sm font-bold text-brand-800">{OPTION_KINDS[o.kind].label}</span>
+              <span className="min-w-0 flex-1 truncate text-xs text-slate-500">
+                {o.kind === "autre" ? EFFECT_LABELS[o.effect] : o.kind === "prime" && o.treatment === "informative" ? "Perçue par le client : indiquée seulement" : OPTION_KINDS[o.kind].hint}
+              </span>
+              {(o.mode !== "none" || amounts[i] > 0) && (
+                <span className="font-bold tabular-nums">
+                  {effect === "mention" ? "" : "−"}
+                  {euros(amounts[i])}
+                </span>
+              )}
+              <button type="button" onClick={() => onRemove(o.key)} aria-label="Retirer l'option" className="grid size-9 place-items-center rounded-lg text-red-600 hover:bg-red-50">
+                ✕
+              </button>
+            </div>
+
+            {o.kind === "prime" && (
+              <label className="mb-3 block">
+                <span className="mb-0.5 block text-xs text-slate-500">Prime enregistrée</span>
+                <select
+                  className="input py-2"
+                  value={o.primeTypeId ?? ""}
+                  onChange={(e) => {
+                    const p = primeTypes.find((x) => x.id === e.target.value);
+                    onChange(o.key, p ? primeOption(p, o.key) : { primeTypeId: null, payer: null, treatment: "avancee", effect: "net_a_payer" });
+                  }}
+                >
+                  <option value="">Prime libre (saisie ici)</option>
+                  {primeTypes.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+                <span className="mt-1 block text-xs text-slate-500">
+                  {o.payer ? `Versée par ${o.payer}. ` : ""}
+                  <Link href="/reglages/primes" target="_blank" className="font-bold text-brand-700 underline">
+                    Gérer mes primes
+                  </Link>
+                </span>
+              </label>
+            )}
+
+            <div className="grid grid-cols-[1fr_7rem_5.5rem] gap-2 sm:grid-cols-[1fr_9rem_6rem]">
+              <label>
+                <span className="mb-0.5 block text-xs text-slate-500">Libellé imprimé</span>
+                <input className={cx("input py-2", !o.label.trim() && "ring-2 ring-red-400")} value={o.label} onChange={(e) => onChange(o.key, { label: e.target.value })} />
+              </label>
+              <label>
+                <span className="mb-0.5 block text-xs text-slate-500">{o.mode === "percent" ? "Pourcentage" : "Montant"}</span>
+                <input
+                  className={cx("input py-2 text-right tabular-nums", err && "ring-2 ring-red-400")}
+                  inputMode="decimal"
+                  value={o.value}
+                  disabled={o.mode === "none"}
+                  onChange={(e) => onChange(o.key, { value: e.target.value })}
+                  placeholder={o.mode === "percent" ? "10" : "0,00"}
+                />
+              </label>
+              <label>
+                <span className="mb-0.5 block text-xs text-slate-500">En</span>
+                <select
+                  className="input py-2"
+                  aria-label="Pourcentage ou montant"
+                  value={o.mode}
+                  onChange={(e) => onChange(o.key, { mode: e.target.value as EditorOption["mode"] })}
+                >
+                  <option value="percent">%</option>
+                  <option value="amount">€</option>
+                  {o.kind === "autre" && o.effect === "mention" && <option value="none">Aucun</option>}
+                </select>
+              </label>
+            </div>
+            {err && <p className="mt-1 text-sm text-red-700">{err}</p>}
+
+            {o.kind === "autre" && (
+              <label className="mt-3 block">
+                <span className="mb-0.5 block text-xs text-slate-500">Effet sur le document</span>
+                <select className="input py-2" value={o.effect} onChange={(e) => onChange(o.key, { effect: e.target.value as OptionEffect })}>
+                  {(type === "avoir" ? (["avant_tva"] as const) : (["avant_tva", "net_a_payer", "mention"] as const)).map((ef) => (
+                    <option key={ef} value={ef}>
+                      {EFFECT_LABELS[ef]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {(o.kind === "prime" || o.kind === "autre") && (
+              <label className="mt-3 block">
+                <span className="mb-0.5 block text-xs text-slate-500">Mentions imprimées (une par ligne)</span>
+                <textarea className="input" rows={2} value={o.mentions} onChange={(e) => onChange(o.key, { mentions: e.target.value })} />
+              </label>
+            )}
+          </div>
+        );
+      })}
+    </section>
+  );
+}

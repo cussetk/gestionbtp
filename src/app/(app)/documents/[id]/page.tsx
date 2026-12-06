@@ -5,7 +5,7 @@ import { can } from "@/lib/permissions";
 import { loadOr404 } from "@/lib/page-helpers";
 import { euros, unitShort } from "@/lib/catalog";
 import { formatDateTime, formatIsoDate } from "@/lib/dates";
-import { balanceDue, DOC_LABELS, formatQuantity, type DocKind } from "@/lib/documents";
+import { balanceDue, balanceSplit, DOC_LABELS, formatQuantity, type DocKind } from "@/lib/documents";
 import { PAYMENT_METHOD_LABELS } from "@/lib/validation";
 import { formatRate } from "@/lib/tax";
 import { editorInitialFrom } from "@/lib/document-editor-data";
@@ -76,6 +76,7 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
           franchise={options.franchise}
           canFinalize={canSend}
           showCost={options.showCost}
+          primeTypes={options.primeTypes}
         />
       </>
     );
@@ -85,6 +86,10 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
   const snapshot = doc.snapshot as Snapshot | null;
   const { depositPercent } = await editorOptions(ctx);
   const balance = balanceDue(doc);
+  const split = balanceSplit(doc);
+  const netOptions = d.options.filter((o) => o.effect === "net_a_payer" && o.computedCents > 0);
+  const primePayer = [...new Set(d.options.filter((o) => o.kind === "prime" && o.effect === "net_a_payer" && o.payer).map((o) => o.payer!))].join(", ") || null;
+  const depositOption = d.options.find((o) => o.kind === "acompte" && o.percentBp != null);
   const hasInvoice = children.some((c) => c.type === "facture");
   const vat = lines.some((l) => l.taxRateBp > 0);
   // Marge sur les lignes vendues (les acomptes déduits ne changent pas la marge du chantier)
@@ -138,9 +143,16 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
               </div>
               {(type === "facture" || type === "acompte") && (
                 <div>
-                  <dt className="text-sm text-slate-500">Reste à payer</dt>
-                  <dd className={cx("text-2xl font-bold tabular-nums", balance > 0 && display === "en_retard" && "text-red-700")}>{euros(balance)}</dd>
+                  <dt className="text-sm text-slate-500">{split.primeCents > 0 ? "Reste dû par le client" : "Reste à payer"}</dt>
+                  <dd className={cx("text-2xl font-bold tabular-nums", split.clientCents > 0 && display === "en_retard" && "text-red-700")}>
+                    {euros(split.primeCents > 0 ? split.clientCents : balance)}
+                  </dd>
                   {doc.dueDate && <dd className="text-xs text-slate-500">Échéance : {formatIsoDate(doc.dueDate, "medium")}</dd>}
+                  {split.primeCents > 0 && (
+                    <dd className="mt-1 text-sm font-bold text-violet-800">
+                      + prime attendue{primePayer ? ` de ${primePayer}` : ""} : {euros(split.primeCents)}
+                    </dd>
+                  )}
                 </div>
               )}
               {isQuote && doc.validUntil && (
@@ -186,7 +198,7 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
               Détail
             </SectionTitle>
             <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
-              {lines.map((l) =>
+              {lines.filter((l) => l.kind !== "remise").map((l) =>
                 l.kind === "section" ? (
                   <li key={l.id} className="bg-brand-50/60 px-4 py-2 text-sm font-bold text-brand-800">
                     {l.designation}
@@ -205,6 +217,14 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
                   </li>
                 ),
               )}
+              {lines
+                .filter((l) => l.kind === "remise")
+                .map((l) => (
+                  <li key={l.id} className="flex justify-between bg-slate-50 px-4 py-2 text-sm">
+                    <span>{l.designation}</span>
+                    <span className="tabular-nums">{euros(l.totalHtCents)}</span>
+                  </li>
+                ))}
               <li className="flex justify-between bg-slate-50 px-4 py-2 text-sm">
                 <span>Total HT</span>
                 <span className="tabular-nums">{euros(doc.totalHtCents)}</span>
@@ -219,6 +239,29 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
                 <span>{vat ? "Total TTC" : "Total"}</span>
                 <span className="tabular-nums">{euros(doc.totalTtcCents)}</span>
               </li>
+              {netOptions.map((o) => (
+                <li key={o.id} className="flex justify-between gap-3 bg-slate-50 px-4 py-2 text-sm">
+                  <span>
+                    {o.label}
+                    {o.kind === "prime" && o.payer ? ` (${o.payer})` : ""}
+                  </span>
+                  <span className="tabular-nums">{euros(-o.computedCents)}</span>
+                </li>
+              ))}
+              {netOptions.length > 0 && (
+                <li className="flex justify-between bg-slate-50 px-4 py-3 font-bold text-brand-800">
+                  <span>{isQuote ? "Reste à charge du client" : "Net à payer"}</span>
+                  <span className="tabular-nums">{euros(doc.totalTtcCents - doc.deductionCents - doc.primeCents)}</span>
+                </li>
+              )}
+              {d.options
+                .filter((o) => o.effect === "mention" && (o.amountCents != null || o.percentBp != null))
+                .map((o) => (
+                  <li key={o.id} className="flex justify-between gap-3 px-4 py-2 text-sm text-slate-600">
+                    <span>{o.label}</span>
+                    <span className="tabular-nums">{euros(o.computedCents)}</span>
+                  </li>
+                ))}
             </ul>
           </section>
 
@@ -370,9 +413,11 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
               companyName: snapshot?.data.company.name ?? session.orgName,
               totalTtcLabel: euros(doc.totalTtcCents),
               balanceCents: balance,
+              primeDueCents: split.primeCents,
+              primePayer,
               attestationText: snapshot?.data.attestation ?? null,
               expired: display === "expire",
-              depositPercent,
+              depositPercent: depositOption ? Math.round(depositOption.percentBp! / 100) : depositPercent,
               hasInvoice,
               today,
               can: { send: canSend && doc.status !== "brouillon", invoice: can(session, "factures.emettre"), duplicate: canEdit },

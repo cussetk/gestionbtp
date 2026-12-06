@@ -15,18 +15,31 @@ import {
   clients,
   companyLogos,
   documentLines,
+  documentOptions,
   documentPayments,
   documents,
+  primeTypes,
   documentSignatures,
   sites,
   taxRates,
   type DocumentLineRow,
+  type DocumentOptionRow,
   type DocumentRow,
 } from "@/db/schema";
 import { assertCan, can, type Permission } from "@/lib/permissions";
 import { checkCompliance } from "@/lib/compliance";
 import { addDays, formatIsoDate, localDate } from "@/lib/dates";
-import { balanceDue, displayStatus, documentTotals, lineTotal, type DisplayStatus, type DocKind } from "@/lib/documents";
+import {
+  balanceDue,
+  displayStatus,
+  lineTotal,
+  OPTION_KINDS,
+  optionEffect,
+  optionKindsFor,
+  priceDocument,
+  type DisplayStatus,
+  type DocKind,
+} from "@/lib/documents";
 import { formatRate } from "@/lib/tax";
 import { normalizeSearch } from "@/lib/text";
 import { buildFacturX, type FxCategory } from "@/lib/facturx";
@@ -66,7 +79,23 @@ function assertDocRight(ctx: Ctx, type: DocKind, action: Action) {
 
 export type DocumentListRow = Pick<
   DocumentRow,
-  "id" | "type" | "status" | "number" | "subject" | "issueDate" | "validUntil" | "dueDate" | "totalHtCents" | "totalTtcCents" | "paidCents" | "creditedCents" | "createdAt" | "clientId"
+  | "id"
+  | "type"
+  | "status"
+  | "number"
+  | "subject"
+  | "issueDate"
+  | "validUntil"
+  | "dueDate"
+  | "totalHtCents"
+  | "totalTtcCents"
+  | "paidCents"
+  | "creditedCents"
+  | "deductionCents"
+  | "primeCents"
+  | "primePaidCents"
+  | "createdAt"
+  | "clientId"
 > & { clientName: string; display: DisplayStatus };
 
 /** Devis : liste avec statut affiché (à signer, expiré, accepté à facturer, facturé…). */
@@ -101,6 +130,9 @@ export async function listDocuments(
         totalTtcCents: documents.totalTtcCents,
         paidCents: documents.paidCents,
         creditedCents: documents.creditedCents,
+        deductionCents: documents.deductionCents,
+        primeCents: documents.primeCents,
+        primePaidCents: documents.primePaidCents,
         createdAt: documents.createdAt,
         clientId: documents.clientId,
         clientName: clients.displayName,
@@ -137,6 +169,7 @@ async function loadDetail(tx: Tx, ctx: Ctx, id: string) {
   if (!doc) throw new NotFoundError("Document introuvable");
   assertDocRight(ctx, doc.type as DocKind, "voir");
   const lines = await tx.select().from(documentLines).where(eq(documentLines.documentId, id)).orderBy(asc(documentLines.position));
+  const options = await loadOptions(tx, id);
   const [client] = await tx.select().from(clients).where(eq(clients.id, doc.clientId));
   const [site] = doc.siteId ? await tx.select().from(sites).where(eq(sites.id, doc.siteId)) : [];
   const payments = await tx.select().from(documentPayments).where(eq(documentPayments.documentId, id)).orderBy(asc(documentPayments.paidOn));
@@ -174,6 +207,7 @@ async function loadDetail(tx: Tx, ctx: Ctx, id: string) {
   return {
     doc,
     lines: lines.map((l) => (showCost ? l : { ...l, unitCostCents: null })),
+    options,
     client,
     site: site ?? null,
     payments,
@@ -203,6 +237,20 @@ export async function editorOptions(ctx: Ctx) {
       depositPercent: bundle.settings.depositPercent,
       timezone: bundle.org.timezone,
       showCost: can(ctx, "prix.achat"),
+      primeTypes: await tx
+        .select({
+          id: primeTypes.id,
+          name: primeTypes.name,
+          label: primeTypes.label,
+          payer: primeTypes.payer,
+          defaultAmountCents: primeTypes.defaultAmountCents,
+          defaultPercentBp: primeTypes.defaultPercentBp,
+          treatment: primeTypes.treatment,
+          mentions: primeTypes.mentions,
+        })
+        .from(primeTypes)
+        .where(and(eq(primeTypes.active, true), isNull(primeTypes.deletedAt)))
+        .orderBy(asc(primeTypes.name)),
     };
   });
 }
@@ -289,16 +337,8 @@ export async function saveDraft(ctx: Ctx, input: DocumentDraftInput): Promise<{ 
       await tx.insert(documents).values({ id: input.id, orgId: ctx.orgId, type: input.type, clientId: input.clientId, createdBy: ctx.userId });
     }
     await tx.delete(documentLines).where(and(eq(documentLines.documentId, input.id), ne(documentLines.kind, "deduction")));
-    const deductions = await tx
-      .select()
-      .from(documentLines)
-      .where(and(eq(documentLines.documentId, input.id), eq(documentLines.kind, "deduction")))
-      .orderBy(asc(documentLines.position));
     if (newLines.length) await tx.insert(documentLines).values(newLines);
-    for (const [i, d] of deductions.entries()) {
-      await tx.update(documentLines).set({ position: newLines.length + i }).where(eq(documentLines.id, d.id));
-    }
-    const totals = documentTotals([...newLines, ...deductions]);
+    await saveOptions(tx, ctx.orgId, input.id, input.type, input.options);
     await tx
       .update(documents)
       .set({
@@ -312,14 +352,132 @@ export async function saveDraft(ctx: Ctx, input: DocumentDraftInput): Promise<{ 
         purchaseOrderRef: input.purchaseOrderRef,
         publicNotes: input.publicNotes,
         internalNotes: input.internalNotes,
-        totalHtCents: totals.totalHtCents,
-        totalTaxCents: totals.totalTaxCents,
-        totalTtcCents: totals.totalTtcCents,
-        totalCostCents: totals.totalCostCents,
       })
       .where(eq(documents.id, input.id));
+    await recompute(tx, ctx.orgId, input.id);
     return { id: input.id };
   });
+}
+
+// ─── Options de fin de document ───────────────────────────────────────────
+
+async function loadOptions(tx: Tx, id: string): Promise<DocumentOptionRow[]> {
+  return tx.select().from(documentOptions).where(eq(documentOptions.documentId, id)).orderBy(asc(documentOptions.position));
+}
+
+/** Remplace les options d'un brouillon ; une prime reprend les réglages de son type enregistré. */
+async function saveOptions(tx: Tx, orgId: string, documentId: string, type: DocKind, input: DocumentDraftInput["options"]) {
+  const allowed = new Set(optionKindsFor(type));
+  const kept = input.filter((o) => allowed.has(o.kind));
+  const typeIds = [...new Set(kept.map((o) => o.primeTypeId).filter((v): v is string => !!v))];
+  const types = new Map(typeIds.length ? (await tx.select().from(primeTypes).where(inArray(primeTypes.id, typeIds))).map((t) => [t.id, t]) : []);
+  await tx.delete(documentOptions).where(eq(documentOptions.documentId, documentId));
+  if (!kept.length) return;
+  await tx.insert(documentOptions).values(
+    kept.map((o, position) => {
+      const pt = o.kind === "prime" && o.primeTypeId ? types.get(o.primeTypeId) : undefined;
+      const treatment = o.kind === "prime" ? (pt?.treatment ?? "avancee") : null;
+      const effect = optionEffect({ kind: o.kind, effect: o.effect, treatment });
+      const hasValue = o.percentBp != null || o.amountCents != null;
+      return {
+        orgId,
+        documentId,
+        position,
+        kind: o.kind,
+        effect,
+        label: o.label || pt?.label || OPTION_KINDS[o.kind].defaultLabel || "Option",
+        percentBp: o.percentBp,
+        amountCents: o.percentBp != null ? null : hasValue ? o.amountCents : effect === "mention" ? null : 0,
+        primeTypeId: pt?.id ?? null,
+        payer: pt?.payer ?? null,
+        treatment,
+        delayDays: o.kind === "prime" ? (pt?.paymentDelayDays ?? 60) : null,
+        mentions: o.mentions ?? pt?.mentions ?? null,
+      };
+    }),
+  );
+}
+
+/**
+ * Recalcule un document : lignes de remise (une par taux), montants des options, totaux et déductions.
+ * Seul point d'écriture des totaux, pour que l'éditeur, le PDF et la comptabilité restent d'accord.
+ */
+async function recompute(tx: Tx, orgId: string, id: string) {
+  const lines = await tx.select().from(documentLines).where(eq(documentLines.documentId, id)).orderBy(asc(documentLines.position));
+  const options = await loadOptions(tx, id);
+  const priced = priceDocument(
+    lines,
+    options.map((o) => ({ kind: o.kind, effect: o.effect, percentBp: o.percentBp, amountCents: o.amountCents, treatment: o.treatment })),
+  );
+  await tx.delete(documentLines).where(and(eq(documentLines.documentId, id), eq(documentLines.kind, "remise")));
+  const body = lines.filter((l) => l.kind === "article" || l.kind === "section");
+  const deductions = lines.filter((l) => l.kind === "deduction");
+  let position = body.length;
+  const rates = new Map<number, Set<number>>();
+  for (const d of priced.discountLines) rates.set(d.optionIndex, (rates.get(d.optionIndex) ?? new Set()).add(d.taxRateBp));
+  if (priced.discountLines.length) {
+    await tx.insert(documentLines).values(
+      priced.discountLines.map((d) => {
+        const o = options[d.optionIndex];
+        const pct = o.percentBp != null ? ` ${formatRate(o.percentBp)}` : "";
+        return {
+          orgId,
+          documentId: id,
+          position: position++,
+          kind: "remise" as const,
+          designation: `${o.label}${pct}${(rates.get(d.optionIndex)?.size ?? 0) > 1 ? ` (TVA ${formatRate(d.taxRateBp)})` : ""}`,
+          quantityX1000: 1000,
+          unit: "forfait",
+          unitPriceCents: d.amountCents,
+          taxRateId: d.taxRateId,
+          taxRateBp: d.taxRateBp,
+          totalHtCents: d.amountCents,
+        };
+      }),
+    );
+  }
+  for (const d of deductions) {
+    if (d.position !== position) await tx.update(documentLines).set({ position }).where(eq(documentLines.id, d.id));
+    position++;
+  }
+  for (const [i, o] of options.entries()) {
+    if (o.computedCents !== priced.amounts[i]) await tx.update(documentOptions).set({ computedCents: priced.amounts[i] }).where(eq(documentOptions.id, o.id));
+  }
+  await tx
+    .update(documents)
+    .set({
+      totalHtCents: priced.totalHtCents,
+      totalTaxCents: priced.totalTaxCents,
+      totalTtcCents: priced.totalTtcCents,
+      totalCostCents: priced.totalCostCents,
+      discountCents: priced.discountCents,
+      deductionCents: priced.deductionCents,
+      primeCents: priced.primeCents,
+    })
+    .where(eq(documents.id, id));
+}
+
+/** Copie les options d'un document vers un autre (devis → facture, duplicata, avoir). */
+async function copyOptions(tx: Tx, orgId: string, fromId: string, toId: string, keep: (o: DocumentOptionRow) => boolean) {
+  const options = (await loadOptions(tx, fromId)).filter(keep);
+  if (!options.length) return;
+  await tx.insert(documentOptions).values(
+    options.map((o, position) => ({
+      orgId,
+      documentId: toId,
+      position,
+      kind: o.kind,
+      effect: o.effect,
+      label: o.label,
+      percentBp: o.percentBp,
+      amountCents: o.amountCents,
+      primeTypeId: o.primeTypeId,
+      payer: o.payer,
+      treatment: o.treatment,
+      delayDays: o.delayDays,
+      mentions: o.mentions,
+    })),
+  );
 }
 
 /** Supprime un brouillon (jamais numéroté : aucune trace légale à conserver). */
@@ -379,6 +537,9 @@ export async function finalizeDocument(ctx: Ctx, id: string, opts: { at?: Date }
     if (articles.some((l) => !l.designation.trim())) problems.push("Chaque ligne doit avoir une désignation.");
     if (articles.some((l) => l.quantityX1000 === 0)) problems.push("Une ligne a une quantité nulle.");
     if (doc.totalTtcCents <= 0) problems.push("Le montant total doit être positif.");
+    if (doc.totalTtcCents - doc.deductionCents - doc.primeCents < 0) problems.push("Les déductions et primes dépassent le total : le reste à payer serait négatif.");
+    const options = await loadOptions(tx, id);
+    if (options.some((o) => !o.label.trim())) problems.push("Chaque option doit avoir un libellé.");
     const [client] = await tx.select().from(clients).where(eq(clients.id, doc.clientId));
     if (type !== "devis" && (!client.addressLine1 || !client.postalCode || !client.city)) {
       problems.push("L'adresse de facturation du client est obligatoire sur une facture : complétez la fiche client.");
@@ -426,10 +587,10 @@ export async function finalizeDocument(ctx: Ctx, id: string, opts: { at?: Date }
         signedAt: sig ? formatIsoDate(localDate(tz, sig.signedAt)) : null,
       };
     }
-    const data = buildDocData({ bundle, logo, doc: finalDoc, lines, client, site: site ?? null, source: sourceInfo });
+    const data = buildDocData({ bundle, logo, doc: finalDoc, lines, options, client, site: site ?? null, source: sourceInfo });
     const snapshot: StoredSnapshot = {
       data: toSnapshot(data),
-      facturx: type === "devis" ? null : facturXFor(bundle, finalDoc, lines, client, site ?? null, source?.number ?? null),
+      facturx: type === "devis" ? null : facturXFor(bundle, finalDoc, lines, options, client, site ?? null, source?.number ?? null),
     };
     await tx
       .update(documents)
@@ -453,6 +614,7 @@ function facturXFor(
   bundle: SettingsBundle,
   doc: DocumentRow,
   lines: DocumentLineRow[],
+  options: DocumentOptionRow[],
   client: typeof clients.$inferSelect,
   site: typeof sites.$inferSelect | null,
   sourceNumber: string | null,
@@ -483,7 +645,13 @@ function facturXFor(
     issueDate: doc.issueDate!,
     serviceDate: doc.serviceDate,
     dueDate: doc.dueDate,
-    notes: [],
+    // Déductions après TVA (prorata, primes avancées) : hors totaux de la facture, indiquées en note.
+    notes: [
+      ...options
+        .filter((o) => o.effect === "net_a_payer" && o.computedCents > 0)
+        .map((o) => `${o.label}${o.payer ? ` (${o.payer})` : ""} déduit du reste à payer : ${formatEurosPlain(o.computedCents)}`),
+      ...(doc.deductionCents + doc.primeCents > 0 ? [`Net à payer par le client : ${formatEurosPlain(doc.totalTtcCents - doc.deductionCents - doc.primeCents)}`] : []),
+    ],
     seller: {
       name: org.name,
       siren: org.siret ? org.siret.slice(0, 9) : null,
@@ -696,7 +864,8 @@ export async function sharedPdf(token: string): Promise<{ pdf: Buffer; filename:
 
 async function copyLines(tx: Tx, orgId: string, fromId: string, toId: string, opts: { withDeductions: boolean }) {
   const lines = await tx.select().from(documentLines).where(eq(documentLines.documentId, fromId)).orderBy(asc(documentLines.position));
-  const kept = lines.filter((l) => opts.withDeductions || l.kind !== "deduction");
+  // Les lignes de remise sont recréées par recompute() à partir des options copiées.
+  const kept = lines.filter((l) => l.kind !== "remise" && (opts.withDeductions || l.kind !== "deduction"));
   if (kept.length) {
     await tx.insert(documentLines).values(
       kept.map((l, position) => ({
@@ -721,15 +890,6 @@ async function copyLines(tx: Tx, orgId: string, fromId: string, toId: string, op
     );
   }
   return kept;
-}
-
-async function setTotals(tx: Tx, id: string) {
-  const lines = await tx.select().from(documentLines).where(eq(documentLines.documentId, id));
-  const t = documentTotals(lines);
-  await tx
-    .update(documents)
-    .set({ totalHtCents: t.totalHtCents, totalTaxCents: t.totalTaxCents, totalTtcCents: t.totalTtcCents, totalCostCents: t.totalCostCents })
-    .where(eq(documents.id, id));
 }
 
 async function newDraftFrom(tx: Tx, ctx: Ctx, src: DocumentRow, type: DocKind, extra: Partial<typeof documents.$inferInsert> = {}) {
@@ -763,7 +923,7 @@ export async function createDeposit(ctx: Ctx, quoteId: string, percent: number):
     if (quote.type !== "devis" || quote.status !== "accepte") throw new DocumentError("L'acompte se fait sur un devis accepté.");
     const lines = await tx.select().from(documentLines).where(eq(documentLines.documentId, quoteId));
     const byRate = new Map<string, { taxRateId: string | null; taxRateBp: number; base: number }>();
-    for (const l of lines.filter((x) => x.kind === "article")) {
+    for (const l of lines.filter((x) => x.kind === "article" || x.kind === "remise")) {
       const key = `${l.taxRateId}-${l.taxRateBp}`;
       const g = byRate.get(key) ?? { taxRateId: l.taxRateId, taxRateBp: l.taxRateBp, base: 0 };
       g.base += l.totalHtCents;
@@ -793,7 +953,7 @@ export async function createDeposit(ctx: Ctx, quoteId: string, percent: number):
         };
       }),
     );
-    await setTotals(tx, id);
+    await recompute(tx, ctx.orgId, id);
     return { id };
   });
 }
@@ -814,6 +974,8 @@ export async function createInvoiceFromQuote(ctx: Ctx, quoteId: string): Promise
 
     const id = await newDraftFrom(tx, ctx, quote, "facture", { sourceId: quote.id });
     const copied = await copyLines(tx, ctx.orgId, quoteId, id, { withDeductions: false });
+    // Remise, prorata, primes et mentions suivent ; l'acompte demandé a déjà donné lieu à ses factures.
+    await copyOptions(tx, ctx.orgId, quoteId, id, (o) => o.kind !== "acompte");
     const deposits = await tx
       .select()
       .from(documents)
@@ -843,7 +1005,7 @@ export async function createInvoiceFromQuote(ctx: Ctx, quoteId: string): Promise
         });
       }
     }
-    await setTotals(tx, id);
+    await recompute(tx, ctx.orgId, id);
     return { id };
   });
 }
@@ -859,7 +1021,9 @@ export async function createCreditNote(ctx: Ctx, invoiceId: string): Promise<{ i
     if (inv.creditedCents >= inv.totalTtcCents) throw new DocumentError("Cette facture est déjà entièrement annulée par avoir.");
     const id = await newDraftFrom(tx, ctx, inv, "avoir", { sourceId: inv.id, subject: `Avoir sur la facture n° ${inv.number}` });
     await copyLines(tx, ctx.orgId, invoiceId, id, { withDeductions: true });
-    await setTotals(tx, id);
+    // Un avoir annule la vente : seules les remises (avant TVA) le concernent.
+    await copyOptions(tx, ctx.orgId, invoiceId, id, (o) => o.effect === "avant_tva");
+    await recompute(tx, ctx.orgId, id);
     return { id };
   });
 }
@@ -879,7 +1043,8 @@ export async function duplicateDocument(ctx: Ctx, id: string): Promise<{ id: str
       publicNotes: src.publicNotes,
     });
     await copyLines(tx, ctx.orgId, id, newId, { withDeductions: false });
-    await setTotals(tx, newId);
+    await copyOptions(tx, ctx.orgId, id, newId, () => true);
+    await recompute(tx, ctx.orgId, newId);
     return { id: newId };
   });
 }
@@ -895,6 +1060,10 @@ export async function addPayment(ctx: Ctx, input: PaymentRecordInput): Promise<v
     }
     const due = balanceDue(doc);
     if (input.amount > due) throw new DocumentError(`Le montant dépasse le reste à payer (${formatEurosPlain(due)}).`);
+    const primeLeft = doc.primeCents - doc.primePaidCents;
+    if (input.method === "prime" && input.amount > primeLeft) {
+      throw new DocumentError(primeLeft > 0 ? `Le versement dépasse la prime attendue (${formatEurosPlain(primeLeft)}).` : "Aucune prime n'est attendue sur cette facture.");
+    }
     await tx.insert(documentPayments).values({
       orgId: ctx.orgId,
       documentId: doc.id,
@@ -904,7 +1073,10 @@ export async function addPayment(ctx: Ctx, input: PaymentRecordInput): Promise<v
       reference: input.reference,
       createdBy: ctx.userId,
     });
-    await tx.update(documents).set({ paidCents: doc.paidCents + input.amount }).where(eq(documents.id, doc.id));
+    await tx
+      .update(documents)
+      .set({ paidCents: doc.paidCents + input.amount, primePaidCents: doc.primePaidCents + (input.method === "prime" ? input.amount : 0) })
+      .where(eq(documents.id, doc.id));
   });
 }
 
@@ -928,7 +1100,13 @@ export async function cancelPayment(ctx: Ctx, paymentId: string, reason: string)
       .update(documentPayments)
       .set({ cancelledAt: now, cancelledOn: localDate(tzRows.rows[0]?.timezone ?? "Europe/Paris", now), cancelledBy: ctx.userId, cancelReason: why })
       .where(eq(documentPayments.id, paymentId));
-    await tx.update(documents).set({ paidCents: Math.max(0, doc.paidCents - p.amountCents) }).where(eq(documents.id, doc.id));
+    await tx
+      .update(documents)
+      .set({
+        paidCents: Math.max(0, doc.paidCents - p.amountCents),
+        primePaidCents: p.method === "prime" ? Math.max(0, doc.primePaidCents - p.amountCents) : doc.primePaidCents,
+      })
+      .where(eq(documents.id, doc.id));
     return { documentId: doc.id };
   });
 }
@@ -953,6 +1131,7 @@ async function renderPdfFor(orgId: string, id: string): Promise<{ pdf: Buffer; f
     const bundle = await loadBundle(tx, orgId);
     const logo = await loadLogo(tx);
     const lines = await tx.select().from(documentLines).where(eq(documentLines.documentId, id)).orderBy(asc(documentLines.position));
+    const options = await loadOptions(tx, id);
     const [client] = await tx.select().from(clients).where(eq(clients.id, doc.clientId));
     const [site] = doc.siteId ? await tx.select().from(sites).where(eq(sites.id, doc.siteId)) : [];
     const [source] = doc.sourceId ? await tx.select().from(documents).where(eq(documents.id, doc.sourceId)) : [];
@@ -969,6 +1148,7 @@ async function renderPdfFor(orgId: string, id: string): Promise<{ pdf: Buffer; f
       logo,
       doc: preview,
       lines,
+      options,
       client,
       site: site ?? null,
       source: source ? { type: source.type as DocKind, number: source.number } : null,

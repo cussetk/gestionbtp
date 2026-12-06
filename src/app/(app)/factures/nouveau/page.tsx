@@ -28,6 +28,7 @@ export default async function NewInvoicePage({ searchParams }: PageProps<"/factu
         franchise={options.franchise}
         canFinalize={can(session, "factures.emettre")}
         showCost={options.showCost}
+        primeTypes={options.primeTypes}
       />
     </>
   );

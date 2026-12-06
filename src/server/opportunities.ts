@@ -23,7 +23,7 @@ import {
 } from "@/db/schema";
 import { euros } from "@/lib/catalog";
 import { addDays, formatIsoDate, localDate } from "@/lib/dates";
-import { balanceDue } from "@/lib/documents";
+import { balanceSplit } from "@/lib/documents";
 import { addMonths, equipmentKindLabel } from "@/lib/fluids";
 import { fillTemplate, snoozeDays, templateFor, type OpportunityKind } from "@/lib/opportunities";
 import { assertCan, can } from "@/lib/permissions";
@@ -214,13 +214,14 @@ export async function listOpportunities(ctx: Ctx): Promise<{ today: string; item
             inArray(documents.type, ["facture", "acompte"]),
             ne(documents.status, "brouillon"),
             sql`${documents.dueDate} < ${today}`,
-            sql`${documents.paidCents} + ${documents.creditedCents} < ${documents.totalTtcCents}`,
+            // Part du client encore due (les primes avancées ont leur propre délai).
+            sql`${documents.paidCents} - ${documents.primePaidCents} + ${documents.creditedCents} + ${documents.deductionCents} + ${documents.primeCents} < ${documents.totalTtcCents}`,
           ),
         )
         .orderBy(documents.dueDate);
       for (const { d, c } of rows) {
         if (skip.has(`impaye:${d.id}`)) continue;
-        const left = balanceDue(d);
+        const left = balanceSplit(d).clientCents;
         items.push({
           kind: "impaye",
           refId: d.id,
@@ -294,7 +295,7 @@ export async function prepareMessage(ctx: Ctx, kind: OpportunityKind, refId: str
       entreprise: company,
       numero: d.number,
       lien: link,
-      montant: kind === "devis" ? `${euros(d.totalTtcCents)} TTC` : euros(balanceDue(d)),
+      montant: kind === "devis" ? `${euros(d.totalTtcCents)} TTC` : euros(balanceSplit(d).clientCents),
       date: d.dueDate ? formatIsoDate(d.dueDate) : "",
     };
     return { message: fillTemplate(templateFor(kind, s.messageTemplates), values) };
