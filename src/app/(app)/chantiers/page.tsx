@@ -56,7 +56,7 @@ async function List({ ctx, filter }: { ctx: Ctx; filter: JobFilter }) {
   const rows = await listJobs(ctx, { filter });
   if (rows.length === 0) {
     return (
-      <EmptyState title={filter === "en-cours" ? "Aucun chantier en cours" : "Aucun chantier"}>
+      <EmptyState title={filter === "en-cours" ? "Aucun chantier en cours" : "Aucun chantier"} actions={[{ href: "/devis", label: "Voir mes devis" }]}>
         Un chantier apparaît dès qu&apos;un devis est accepté, facturé ou commencé (achat, sortie de stock, intervention). Les coûts réels s&apos;y ajoutent tout seuls.
       </EmptyState>
     );

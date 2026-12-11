@@ -83,6 +83,12 @@ export const organizations = pgTable("organizations", {
   trialEndsOn: date("trial_ends_on", { mode: "string" }),
   /** Le client a demandé à continuer après l'essai (« Je veux m'abonner »). */
   subscribeRequestedAt: timestamp("subscribe_requested_at", { withTimezone: true }),
+  /** Carte « Premiers pas » masquée par l'entreprise. */
+  onboardingHiddenAt: timestamp("onboarding_hidden_at", { withTimezone: true }),
+  /** E-mails d'accompagnement de l'essai déjà traités : { j1: "2026-12-11T…", … } (envoyés ou sautés). */
+  onboardingEmails: jsonb("onboarding_emails").$type<Record<string, string>>().notNull().default({}),
+  /** L'entreprise ne veut plus recevoir les conseils par e-mail. */
+  onboardingEmailsStoppedAt: timestamp("onboarding_emails_stopped_at", { withTimezone: true }),
   ...timestamps,
 });
 

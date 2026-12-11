@@ -53,7 +53,9 @@ export default async function PurchaseInvoicesPage({ searchParams }: PageProps<"
         })}
       </nav>
       {visible.length === 0 ? (
-        <EmptyState title="Aucune facture ici">Saisissez les factures de vos fournisseurs : elles alimentent la rentabilité des chantiers et l&apos;espace comptable.</EmptyState>
+        <EmptyState title="Aucune facture ici" actions={[{ href: "/factures-achat/nouvelle", label: "Saisir une facture fournisseur" }]}>
+          Saisissez les factures de vos fournisseurs : elles alimentent la rentabilité des chantiers et l&apos;espace comptable.
+        </EmptyState>
       ) : (
         <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
           {visible.map((r) => (

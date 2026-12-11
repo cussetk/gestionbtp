@@ -125,24 +125,13 @@ export default async function CatalogPage({ searchParams }: PageProps<"/catalogu
             </Link>
           </EmptyState>
         ) : (
-          <EmptyState title="Votre catalogue est vide">
-            {canCreate ? (
-              <>
-                Ajoutez vos climatiseurs, fournitures, taux horaires et forfaits.
-                {canImport && (
-                  <>
-                    {" "}
-                    Le plus rapide :{" "}
-                    <Link href="/catalogue/importer" className="font-bold text-brand-700 underline">
-                      importer la grille de prix d&apos;un fournisseur
-                    </Link>
-                    .
-                  </>
-                )}
-              </>
-            ) : (
-              "Les articles ajoutés par votre entreprise apparaîtront ici."
-            )}
+          <EmptyState
+            title="Votre catalogue est vide"
+            actions={[canImport && { href: "/catalogue/importer", label: "Importer une grille de prix" }, canCreate && { href: "/catalogue/nouveau", label: "Ajouter un article" }]}
+          >
+            {canCreate
+              ? "Climatiseurs, fournitures, taux horaires et forfaits : vos devis se remplissent ensuite en quelques touches. Le plus rapide est d'importer la grille de prix d'un fournisseur (Excel, CSV ou PDF)."
+              : "Les articles ajoutés par votre entreprise apparaîtront ici."}
           </EmptyState>
         )
       ) : (

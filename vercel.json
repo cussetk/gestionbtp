@@ -1,4 +1,15 @@
 {
-  "regions": ["fra1"],
-  "crons": [{ "path": "/api/sauvegarde", "schedule": "0 7 * * *" }]
+  "regions": [
+    "fra1"
+  ],
+  "crons": [
+    {
+      "path": "/api/sauvegarde",
+      "schedule": "0 7 * * *"
+    },
+    {
+      "path": "/api/accompagnement",
+      "schedule": "0 13 * * *"
+    }
+  ]
 }

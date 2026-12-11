@@ -16,6 +16,7 @@ export default async function ClientsPage({ searchParams }: PageProps<"/clients"
   const q = (Array.isArray(raw) ? raw[0] : raw)?.trim() ?? "";
   const [items, total] = await Promise.all([listClients(ctx, { q, limit: 200 }), countClients(ctx)]);
   const canCreate = can(session, "clients.modifier");
+  const canImport = canCreate && can(session, "reglages.gerer") && can(session, "factures.emettre") && can(session, "devis.modifier");
 
   return (
     <>
@@ -48,8 +49,16 @@ export default async function ClientsPage({ searchParams }: PageProps<"/clients"
         q ? (
           <EmptyState title={`Aucun client ne correspond à « ${q} »`}>Essayez un nom, un numéro ou une ville.</EmptyState>
         ) : (
-          <EmptyState title="Pas encore de client">
-            {canCreate ? "Ajoutez votre premier client pour y rattacher ses adresses d'intervention." : "Les clients ajoutés par votre équipe apparaîtront ici."}
+          <EmptyState
+            title="Pas encore de client"
+            actions={[
+              canCreate && { href: "/clients/nouveau", label: "Ajouter un client" },
+              canImport && { href: "/reprise", label: "Importer depuis EBP ou Excel" },
+            ]}
+          >
+            {canCreate
+              ? "Tout part du client : ses adresses d'intervention, ses devis, ses appareils et ses entretiens. Vous avez déjà vos clients dans EBP ou Excel ? Reprenez-les d'un coup."
+              : "Les clients ajoutés par votre équipe apparaîtront ici."}
           </EmptyState>
         )
       ) : (

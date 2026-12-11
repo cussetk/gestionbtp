@@ -24,6 +24,7 @@ export default async function ParcPage({ searchParams }: PageProps<"/parc">) {
   const q = one(sp.q).slice(0, 80);
   const { rows, today } = await listEquipments(toCtx(session), { filter, q });
   const canEdit = can(session, "parc.modifier");
+  const canImport = can(session, "reglages.gerer") && can(session, "clients.modifier") && can(session, "factures.emettre") && can(session, "devis.modifier");
 
   return (
     <>
@@ -49,9 +50,16 @@ export default async function ParcPage({ searchParams }: PageProps<"/parc">) {
         </label>
       </form>
       {rows.length === 0 ? (
-        <EmptyState title={q ? "Aucun équipement trouvé" : filter === "tous" ? "Aucun équipement" : "Rien à signaler"}>
+        <EmptyState
+          title={q ? "Aucun équipement trouvé" : filter === "tous" ? "Aucun équipement" : "Rien à signaler"}
+          actions={
+            filter === "tous" && !q
+              ? [canEdit && { href: "/parc/nouveau", label: "Ajouter un appareil" }, canImport && { href: "/reprise", label: "Importer depuis EBP ou Excel" }]
+              : []
+          }
+        >
           {filter === "tous" && !q
-            ? "Ajoutez les appareils de vos clients, ou sortez du stock un appareil suivi par n° de série : sa fiche est créée automatiquement."
+            ? "Le parc liste les climatiseurs de vos clients : date de pose, fluide, charge, entretiens et contrôles d'étanchéité. Ajoutez-les, sortez-les du stock (la fiche se crée seule), ou retrouvez-les dans vos anciennes factures."
             : "Aucun appareil dans cette liste."}
         </EmptyState>
       ) : (

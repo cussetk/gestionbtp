@@ -5,6 +5,8 @@ import { requireActiveSession, toCtx } from "@/lib/session";
 import { availableTiles, hasDashboard } from "@/lib/dashboard";
 import { formatIsoDate, localDate } from "@/lib/dates";
 import { getLayout } from "@/server/dashboard";
+import { getOnboarding } from "@/server/onboarding";
+import { OnboardingCard } from "@/components/onboarding/onboarding-card";
 import { PageHeader } from "@/components/ui";
 import { DashboardBoard } from "@/components/dashboard/board";
 import { Tile, TileSkeleton } from "@/components/dashboard/tiles";
@@ -15,7 +17,7 @@ export default async function DashboardPage() {
   const session = await requireActiveSession();
   if (!hasDashboard(session.permissions)) redirect("/planning");
   const ctx = toCtx(session);
-  const visible = await getLayout(ctx);
+  const [visible, onboarding] = await Promise.all([getLayout(ctx), getOnboarding(ctx)]);
   const available = availableTiles(session.permissions).map((t) => ({ key: t.key, label: t.label, hint: t.hint, wide: !!t.wide }));
   const nodes = Object.fromEntries(
     visible.map((key) => [
@@ -29,6 +31,7 @@ export default async function DashboardPage() {
   return (
     <>
       <PageHeader title={`Bonjour ${firstName}`} subtitle={`${formatIsoDate(localDate(session.orgTimezone))}, ${session.orgName}`} />
+      {onboarding && !onboarding.hidden && !onboarding.progress.complete && <OnboardingCard progress={onboarding.progress} />}
       <DashboardBoard available={available} visible={visible} nodes={nodes} />
     </>
   );

@@ -31,7 +31,7 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/fourni
         q ? (
           <EmptyState title={`Aucun fournisseur ne correspond à « ${q} »`} />
         ) : (
-          <EmptyState title="Pas encore de fournisseur">
+          <EmptyState title="Pas encore de fournisseur" actions={[{ href: "/fournisseurs/nouveau", label: "Ajouter un fournisseur" }]}>
             Ajoutez vos distributeurs (climatisation, électricité, quincaillerie) pour importer leurs grilles de prix et préparer vos commandes.
           </EmptyState>
         )

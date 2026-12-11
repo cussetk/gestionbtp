@@ -113,6 +113,8 @@ export async function getOrganizationForAdmin(ctx: AdminCtx, orgId: string) {
       plan: organizations.plan,
       trialEndsOn: organizations.trialEndsOn,
       subscribeRequestedAt: organizations.subscribeRequestedAt,
+      onboardingEmails: organizations.onboardingEmails,
+      onboardingEmailsStoppedAt: organizations.onboardingEmailsStoppedAt,
       createdAt: organizations.createdAt,
       clientCount,
     })

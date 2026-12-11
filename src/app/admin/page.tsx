@@ -3,6 +3,7 @@ import Form from "next/form";
 import Link from "@/components/link";
 import { requirePlatformAdmin } from "@/lib/session";
 import { adminStats, listOrganizations, type OrgStatus } from "@/server/admin";
+import { progressForOrgs } from "@/server/onboarding";
 import { formatDate, formatIsoDate } from "@/lib/dates";
 import { formatPhone } from "@/lib/text";
 import { EmptyState, Icon, cx } from "@/components/ui";
@@ -27,6 +28,8 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   const defaultTab = stats.enAttente > 0 ? "en_attente" : "toutes";
   const tab = (TABS.find((t) => t.key === first(sp.statut))?.key ?? defaultTab) as OrgStatus | "toutes";
   const orgs = await listOrganizations(ctx, { status: tab === "toutes" ? undefined : tab, q });
+  // Prise en main des espaces ouverts (pas les démos) : qui avance, qui bloque, et sur quoi.
+  const progress = await progressForOrgs(orgs.filter((o) => o.status === "active" && o.plan !== "demo").map((o) => o.id));
 
   const counters = [
     { label: "À valider", value: stats.enAttente, tone: stats.enAttente > 0 ? "text-amber-700" : "text-slate-900" },
@@ -95,6 +98,17 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
                     Créé le {formatDate(o.createdAt)} · {o.memberCount} compte(s) · {o.clientCount} client(s) · formule {o.plan}
                     {o.plan === "essai" && o.trialEndsOn ? ` jusqu'au ${formatIsoDate(o.trialEndsOn, "medium")}` : ""}
                   </span>
+                  {progress.get(o.id) && (
+                    <span className="mt-1 flex items-center gap-2 text-xs text-slate-600" data-progress={o.id}>
+                      <span className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-slate-200">
+                        <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${Math.round((progress.get(o.id)!.done / progress.get(o.id)!.total) * 100)}%` }} />
+                      </span>
+                      <span className="truncate">
+                        Prise en main {progress.get(o.id)!.done}/{progress.get(o.id)!.total}
+                        {progress.get(o.id)!.next ? `, prochaine étape : ${progress.get(o.id)!.next!.toLowerCase()}` : ", terminée"}
+                      </span>
+                    </span>
+                  )}
                   {o.subscribeRequestedAt && <span className="mt-1 inline-block rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-900">Veut s&apos;abonner</span>}
                 </span>
                 <Icon name="chevron" className="size-5 text-slate-400" />

@@ -14,6 +14,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/facture
   const q = one(sp.q);
   const { rows } = await listDocuments(toCtx(session), { family: "factures", q });
   const canCreate = can(session, "factures.emettre");
+  const canImport = canCreate && can(session, "reglages.gerer") && can(session, "clients.modifier") && can(session, "devis.modifier");
   return (
     <>
       <PageHeader title="Factures" subtitle="Factures, acomptes et avoirs" primary={canCreate ? { href: "/factures/nouveau", label: "Nouvelle facture" } : undefined} />
@@ -23,7 +24,12 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/facture
         current={one(sp.statut) || "toutes"}
         basePath="/factures"
         q={q}
-        emptyText="Facturez un devis accepté en un clic depuis sa fiche, ou créez une facture directe (dépannage)."
+        emptyText="Facturez un devis accepté en un clic depuis sa fiche, ou créez une facture directe (dépannage). Le reste dû, les relances et la trésorerie suivent tout seuls."
+        emptyActions={[
+          canCreate && { href: "/devis?statut=a-facturer", label: "Facturer un devis accepté" },
+          canCreate && { href: "/factures/nouveau", label: "Facture directe" },
+          canImport && { href: "/reprise", label: "Importer depuis EBP ou Excel" },
+        ]}
       />
       {canCreate && <Fab href="/factures/nouveau" label="Facture" />}
     </>

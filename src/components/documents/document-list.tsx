@@ -4,7 +4,7 @@ import { euros } from "@/lib/catalog";
 import { formatIsoDate } from "@/lib/dates";
 import { balanceDue, DOC_LABELS, type DisplayStatus, type DocKind } from "@/lib/documents";
 import type { DocumentListRow } from "@/server/documents";
-import { EmptyState, Icon, cx } from "../ui";
+import { EmptyState, Icon, cx, type EmptyAction } from "../ui";
 import { DocStatusBadge } from "./doc-status";
 
 export type ListFilter = { key: string; label: string; statuses: DisplayStatus[] | null; types?: string[]; amount?: "ttc" | "balance" };
@@ -41,6 +41,7 @@ export function DocumentList({
   basePath,
   q,
   emptyText,
+  emptyActions,
 }: {
   rows: DocumentListRow[];
   filters: ListFilter[];
@@ -48,6 +49,8 @@ export function DocumentList({
   basePath: string;
   q: string;
   emptyText: React.ReactNode;
+  /** Actions proposées quand il n'y a encore aucun document (pas pour un filtre vide). */
+  emptyActions?: (EmptyAction | false)[];
 }) {
   const filter = filters.find((f) => f.key === current) ?? filters[0];
   const visible = rows.filter((r) => matches(filter, r));
@@ -95,7 +98,9 @@ export function DocumentList({
       </nav>
 
       {visible.length === 0 ? (
-        <EmptyState title={q ? `Aucun résultat pour « ${q} »` : "Rien ici pour le moment"}>{!q && emptyText}</EmptyState>
+        <EmptyState title={q ? `Aucun résultat pour « ${q} »` : "Rien ici pour le moment"} actions={!q && rows.length === 0 ? emptyActions : undefined}>
+          {!q && emptyText}
+        </EmptyState>
       ) : (
         <>
           <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 lg:hidden">

@@ -40,7 +40,10 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
         ))}
       </nav>
       {rows.length === 0 ? (
-        <EmptyState title="Aucun contrat ici">Un contrat d&apos;entretien prévoit les visites (et la facture) de vos clients : l&apos;application vous rappelle quand planifier et quand facturer.</EmptyState>
+        <EmptyState title="Aucun contrat ici" actions={[{ href: "/contrats/nouveau", label: "Créer un contrat d'entretien" }]}>
+          Un contrat d&apos;entretien prévoit les visites (et la facture) de vos clients : l&apos;application vous rappelle quand planifier et quand facturer. Vos
+          clients entretenus chaque année sont aussi retrouvés à la reprise de l&apos;historique.
+        </EmptyState>
       ) : (
         <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
           {rows.map((c) => (

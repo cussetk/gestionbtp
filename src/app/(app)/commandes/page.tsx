@@ -55,7 +55,9 @@ export default async function OrdersPage({ searchParams }: PageProps<"/commandes
         })}
       </nav>
       {visible.length === 0 ? (
-        <EmptyState title="Aucune commande ici">Créez une commande, ou commandez le matériel d&apos;un devis en un clic depuis sa fiche.</EmptyState>
+        <EmptyState title="Aucune commande ici" actions={[{ href: "/commandes/nouvelle", label: "Nouvelle commande" }]}>
+          Créez une commande, ou commandez le matériel d&apos;un devis en un clic depuis sa fiche.
+        </EmptyState>
       ) : (
         <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
           {visible.map((o) => (

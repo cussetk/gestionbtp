@@ -14,6 +14,7 @@ export default async function QuotesPage({ searchParams }: PageProps<"/devis">) 
   const q = one(sp.q);
   const { rows } = await listDocuments(toCtx(session), { family: "devis", q });
   const canCreate = can(session, "devis.modifier");
+  const canImport = canCreate && can(session, "reglages.gerer") && can(session, "clients.modifier") && can(session, "factures.emettre");
   return (
     <>
       <PageHeader title="Devis" subtitle={`${rows.length} devis`} primary={canCreate ? { href: "/devis/nouveau", label: "Nouveau devis" } : undefined} />
@@ -23,7 +24,12 @@ export default async function QuotesPage({ searchParams }: PageProps<"/devis">) 
         current={one(sp.statut) || "tous"}
         basePath="/devis"
         q={q}
-        emptyText={canCreate ? "Créez un devis depuis ce bouton ou depuis la fiche d'un client." : "Les devis de votre entreprise apparaîtront ici."}
+        emptyText={
+          canCreate
+            ? "Choisissez le client, ajoutez les lignes de votre catalogue, puis validez : le PDF est prêt et le lien de signature part par WhatsApp ou e-mail."
+            : "Les devis de votre entreprise apparaîtront ici."
+        }
+        emptyActions={[canCreate && { href: "/devis/nouveau", label: "Faire mon premier devis" }, canImport && { href: "/reprise", label: "Importer depuis EBP ou Excel" }]}
       />
       {canCreate && <Fab href="/devis/nouveau" label="Devis" />}
     </>

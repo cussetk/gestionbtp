@@ -3,10 +3,13 @@ import { adminResetLinkAction } from "../actions";
 import type { Metadata } from "next";
 import { requirePlatformAdmin } from "@/lib/session";
 import { getOrganizationForAdmin } from "@/server/admin";
+import { orgProgress } from "@/server/onboarding";
+import { MAIL_DAYS, type MailKey } from "@/lib/onboarding";
 import { loadOr404 } from "@/lib/page-helpers";
-import { formatDate, formatDateTime } from "@/lib/dates";
+import { formatDate, formatDateTime, formatIsoDate } from "@/lib/dates";
 import { formatPhone, whatsappLink } from "@/lib/text";
-import { ActionRow, Card, PageHeader, SectionTitle } from "@/components/ui";
+import { ActionRow, Card, Icon, PageHeader, SectionTitle } from "@/components/ui";
+import { ProgressBar } from "@/components/onboarding/onboarding-card";
 import { StatusBadge } from "@/components/status-badge";
 import { NoteForm, PlanForm, StatusActions, TrialEndForm } from "@/components/admin-forms";
 
@@ -28,6 +31,15 @@ export default async function AdminOrgPage({ params }: PageProps<"/admin/[orgId]
     getOrganizationForAdmin({ userId: session.userId, isPlatformAdmin: session.isPlatformAdmin }, orgId),
   );
   const owner = members.find((m) => m.role === "proprietaire");
+  const progress = org.status === "active" && org.plan !== "demo" ? await orgProgress(org.id) : null;
+  const mails = (Object.keys(MAIL_DAYS) as MailKey[]).map((k) => ({ key: k, at: org.onboardingEmails[k] ?? null }));
+  const nudge =
+    owner?.phone && progress?.next
+      ? whatsappLink(
+          owner.phone,
+          `Bonjour ${owner.fullName.split(" ")[0]}, c'est Kévin de ClimTerrain. Je vois que l'étape « ${progress.next.title.toLowerCase()} » n'est pas encore faite. Voulez-vous qu'on la fasse ensemble au téléphone, en 10 minutes ?`,
+        )
+      : null;
 
   return (
     <>
@@ -60,6 +72,42 @@ export default async function AdminOrgPage({ params }: PageProps<"/admin/[orgId]
           </>
         )}
       </Card>
+
+      {progress && (
+        <>
+          <SectionTitle>
+            Prise en main : {progress.done} sur {progress.total}
+          </SectionTitle>
+          <Card className="space-y-3">
+            <ProgressBar done={progress.done} total={progress.total} />
+            <ol className="space-y-1.5 text-sm">
+              {progress.steps.map((s) => (
+                <li key={s.key} className={`flex items-center gap-2 ${s.key === progress.next?.key ? "font-bold text-ink" : s.done ? "text-slate-600" : "text-slate-400"}`}>
+                  {s.done ? <Icon name="check" className="size-4 shrink-0 text-emerald-600" /> : <span className="size-4 shrink-0 rounded-full ring-1 ring-current" />}
+                  <span className="min-w-0 flex-1">{s.title}</span>
+                  {s.doneAt && <span className="shrink-0 text-xs text-slate-500">{formatIsoDate(s.doneAt, "medium")}</span>}
+                  {s.key === progress.next?.key && <span className="shrink-0 text-xs text-amber-700">prochaine étape</span>}
+                </li>
+              ))}
+            </ol>
+            {nudge && (
+              <ActionRow href={nudge} icon="whatsapp" hint="Message prêt à envoyer" external>
+                Proposer de l&apos;aide sur WhatsApp
+              </ActionRow>
+            )}
+            {org.plan === "essai" && (
+              <p className="border-t border-slate-100 pt-3 text-xs text-slate-500">
+                Conseils par e-mail :{" "}
+                {org.onboardingEmailsStoppedAt
+                  ? `arrêtés par le client le ${formatDateTime(org.onboardingEmailsStoppedAt)}.`
+                  : mails
+                      .map((m) => `J${MAIL_DAYS[m.key]} ${m.at ? (m.at.startsWith("saute") ? "sauté" : `envoyé le ${formatDate(new Date(m.at))}`) : "à venir"}`)
+                      .join(", ")}
+              </p>
+            )}
+          </Card>
+        </>
+      )}
 
       <SectionTitle>Décision</SectionTitle>
       <Card>

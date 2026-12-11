@@ -81,7 +81,7 @@ async function StockList({ ctx, q }: { ctx: Ctx; q: string }) {
   const showValue = rows.some((r) => r.valueCents !== null);
   if (rows.length === 0) {
     return (
-      <EmptyState title={q ? "Aucun article trouvé" : "Aucun article suivi en stock"}>
+      <EmptyState title={q ? "Aucun article trouvé" : "Aucun article suivi en stock"} actions={q ? [] : [{ href: "/catalogue", label: "Ouvrir le catalogue" }]}>
         Dans le catalogue, cochez « Suivre le stock » ou « Suivre les numéros de série » sur les articles que vous gardez au dépôt.
       </EmptyState>
     );

@@ -132,11 +132,27 @@ export function SectionTitle({ children, action }: { children: ReactNode; action
   );
 }
 
-export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
+export type EmptyAction = { href: string; label: string; primary?: boolean };
+
+/**
+ * Écran vide : dit à quoi sert la page et propose l'action utile (créer, importer, reprendre
+ * l'historique). Les actions ne sont passées que si l'utilisateur a le droit de les faire.
+ */
+export function EmptyState({ title, children, actions }: { title: string; children?: ReactNode; actions?: (EmptyAction | false | null | undefined)[] }) {
+  const list = (actions ?? []).filter((a): a is EmptyAction => !!a);
   return (
-    <div className="rounded-2xl border-2 border-dashed border-slate-300 px-6 py-10 text-center">
+    <div className="rounded-2xl border-2 border-dashed border-slate-300 px-6 py-10 text-center" data-empty>
       <p className="font-medium">{title}</p>
-      {children && <div className="mt-1 text-sm text-slate-500">{children}</div>}
+      {children && <div className="mx-auto mt-1 max-w-prose text-sm text-slate-500">{children}</div>}
+      {list.length > 0 && (
+        <div className="mt-5 flex flex-col items-stretch justify-center gap-2 sm:flex-row sm:items-center">
+          {list.map((a, i) => (
+            <Link key={a.href} href={a.href} className={cx(a.primary ?? i === 0 ? buttonStyles.primary : buttonStyles.secondary)}>
+              {a.label}
+            </Link>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

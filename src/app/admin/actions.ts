@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { requirePlatformAdmin } from "@/lib/session";
 import { adminNoteInput, adminPlanInput, adminStatusInput, adminTrialInput, demoResetInput, demoSpaceInput, fieldErrors, formToObject } from "@/lib/validation";
 import { addAdminNote, adminResetLink, setOrganizationPlan, setOrganizationStatus, setTrialEnd } from "@/server/admin";
@@ -8,6 +9,7 @@ import { requestOrigin } from "@/lib/origin";
 import { NotFoundError } from "@/server/clients";
 import { createDemoSpace, resetDemoSpace } from "@/server/demo";
 import { AuthError } from "@/server/auth";
+import { runOnboardingMails } from "@/server/onboarding";
 
 export type AdminFormState = { errors?: Record<string, string>; ok?: string; status?: "en_attente" | "active" | "suspendue" };
 
@@ -24,6 +26,12 @@ export async function setStatusAction(_prev: AdminFormState, form: FormData): Pr
     return { errors: { reason: "Indiquez le motif : il sera affiché au client." } };
   }
   await setOrganizationStatus(ctx, parsed.data.orgId, parsed.data.status, parsed.data.reason);
+  if (parsed.data.status === "active") {
+    // E-mail de bienvenue de l'essai tout de suite, sans attendre l'envoi quotidien.
+    const origin = await requestOrigin();
+    const orgId = parsed.data.orgId;
+    after(() => runOnboardingMails({ appUrl: origin, orgId }).catch((e) => console.error("[accompagnement] bienvenue", e)));
+  }
   revalidatePath("/admin");
   revalidatePath(`/admin/${parsed.data.orgId}`);
   const labels = { active: "Espace validé", suspendue: "Espace suspendu", en_attente: "Espace remis en attente" };
