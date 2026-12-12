@@ -27,7 +27,7 @@ export default async function ClientsPage({ searchParams }: PageProps<"/clients"
       />
 
       {/* Sur ordinateur, la recherche est dans la barre du haut. */}
-      <Form action="/clients" className="relative mb-4 lg:hidden">
+      <Form action="/clients" className="relative mb-4 md:hidden">
         <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-slate-400" />
         <input
           type="search"

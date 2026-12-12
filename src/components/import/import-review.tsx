@@ -145,7 +145,7 @@ export function ImportReview({
   const toUpdate = counts.maj;
 
   return (
-    <div className="space-y-4 pb-28 lg:pb-4">
+    <div className="space-y-4 pb-28 md:pb-4">
       <section className="grid gap-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 sm:grid-cols-3 lg:p-6">
         <label className="block">
           <span className="mb-1.5 block text-sm font-medium text-slate-700">Coefficient des nouveaux articles</span>
@@ -330,7 +330,7 @@ export function ImportReview({
       )}
 
       <div
-        className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:sticky lg:bottom-4 lg:rounded-2xl lg:border lg:shadow-lg"
+        className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur md:sticky md:bottom-4 md:rounded-2xl md:border md:shadow-lg"
       >
         <FormError message={error ?? undefined} />
         <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">

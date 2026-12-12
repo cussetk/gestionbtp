@@ -10,7 +10,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/clients",
     scope: "/",
     display: "standalone",
-    orientation: "portrait",
+    // Pas de verrouillage : une tablette peut tourner en paysage (menu complet).
+    orientation: "any",
     background_color: "#f2f5f7",
     theme_color: "#0c2433",
     icons: [

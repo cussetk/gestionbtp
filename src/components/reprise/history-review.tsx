@@ -199,7 +199,7 @@ export function HistoryReview({ review }: { review: Review }) {
   ];
 
   return (
-    <div className="space-y-4 pb-32 lg:pb-4">
+    <div className="space-y-4 pb-32 md:pb-4">
       <section className="grid grid-cols-2 gap-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 sm:grid-cols-4 lg:p-6">
         <div>
           <p className="text-sm text-slate-500">À reprendre</p>
@@ -481,7 +481,7 @@ export function HistoryReview({ review }: { review: Review }) {
         </section>
       )}
 
-      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:sticky lg:bottom-4 lg:rounded-2xl lg:border lg:shadow-lg">
+      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur md:sticky md:bottom-4 md:rounded-2xl md:border md:shadow-lg">
         <FormError message={error ?? undefined} />
         <div className="flex flex-col gap-2 sm:flex-row-reverse sm:items-center">
           <button type="button" onClick={submit} disabled={pending || selected.length === 0} className={cx(buttonStyles.primary, "w-full sm:w-auto")}>

@@ -8,6 +8,8 @@ import type { IconName } from "@/components/ui";
 export type NavItem = {
   href: string;
   label: string;
+  /** Libellé court pour le menu compact des tablettes en portrait. */
+  short?: string;
   icon: IconName;
   ready: boolean;
   /** Droit nécessaire pour voir la rubrique (sinon visible par tous). */
@@ -24,8 +26,8 @@ export const NAV: NavSection[] = [
   {
     label: "Pilotage",
     items: [
-      { href: "/tableau-de-bord", label: "Tableau de bord", icon: "home", ready: true, anyOf: ["devis.voir", "factures.voir", "tresorerie.gerer", "chantiers.rentabilite"] },
-      { href: "/pipeline", label: "Pipeline des devis", icon: "funnel", ready: true, permission: "devis.voir" },
+      { href: "/tableau-de-bord", label: "Tableau de bord", short: "Accueil", icon: "home", ready: true, anyOf: ["devis.voir", "factures.voir", "tresorerie.gerer", "chantiers.rentabilite"] },
+      { href: "/pipeline", label: "Pipeline des devis", short: "Pipeline", icon: "funnel", ready: true, permission: "devis.voir" },
       { href: "/tresorerie", label: "Trésorerie", icon: "wallet", ready: true, permission: "tresorerie.gerer" },
     ],
   },
@@ -44,16 +46,16 @@ export const NAV: NavSection[] = [
     items: [
       { href: "/planning", label: "Planning", icon: "calendar", ready: true, anyOf: ["planning.tous", "interventions.realiser"], match: ["/planning", "/interventions"] },
       { href: "/parc", label: "Parc", icon: "box", ready: true, permission: "clients.voir" },
-      { href: "/contrats", label: "Contrats d'entretien", icon: "clock", ready: true, permission: "contrats.gerer" },
+      { href: "/contrats", label: "Contrats d'entretien", short: "Contrats", icon: "clock", ready: true, permission: "contrats.gerer" },
       { href: "/fluides", label: "Fluides", icon: "drop", ready: true, permission: "fluides.registre" },
     ],
   },
   {
     label: "Achats",
     items: [
-      { href: "/fournisseurs", label: "Fournisseurs", icon: "building", ready: true, permission: "achats.gerer" },
-      { href: "/commandes", label: "Commandes", icon: "truck", ready: true, permission: "achats.gerer" },
-      { href: "/factures-achat", label: "Factures d'achat", icon: "receipt", ready: true, permission: "achats.gerer" },
+      { href: "/fournisseurs", label: "Fournisseurs", short: "Fournis.", icon: "building", ready: true, permission: "achats.gerer" },
+      { href: "/commandes", label: "Commandes", short: "Cdes", icon: "truck", ready: true, permission: "achats.gerer" },
+      { href: "/factures-achat", label: "Factures d'achat", short: "Achats", icon: "receipt", ready: true, permission: "achats.gerer" },
       { href: "/stock", label: "Stock", icon: "archive", ready: true, permission: "stock.gerer" },
     ],
   },
@@ -61,8 +63,8 @@ export const NAV: NavSection[] = [
     label: "Gestion",
     items: [
       { href: "/chantiers", label: "Chantiers", icon: "chart", ready: true, permission: "chantiers.rentabilite" },
-      { href: "/comptabilite", label: "Comptabilité", icon: "book", ready: true, permission: "compta.acces" },
-      { href: "/equipe", label: "Mon équipe", icon: "badge", ready: true, permission: "equipe.gerer" },
+      { href: "/comptabilite", label: "Comptabilité", short: "Compta", icon: "book", ready: true, permission: "compta.acces" },
+      { href: "/equipe", label: "Mon équipe", short: "Équipe", icon: "badge", ready: true, permission: "equipe.gerer" },
       { href: "/reglages", label: "Réglages", icon: "settings", ready: true, permission: "reglages.gerer" },
     ],
   },

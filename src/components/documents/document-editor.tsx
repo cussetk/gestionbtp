@@ -473,7 +473,7 @@ export function DocumentEditor({
   const label = DOC_LABELS[type];
 
   return (
-    <div className="space-y-4 pb-36 lg:pb-6">
+    <div className="space-y-4 pb-36 md:pb-6">
       {error && (
         <div role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800 ring-1 ring-red-200">
           <p className="font-bold">{error.error}</p>
@@ -740,7 +740,7 @@ export function DocumentEditor({
         </dl>
       </section>
 
-      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:sticky lg:bottom-4 lg:rounded-2xl lg:border lg:shadow-lg">
+      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur md:sticky md:bottom-4 md:rounded-2xl md:border md:shadow-lg">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2">
           <p className="min-w-0 flex-1 text-sm text-slate-600" role="status">
             <span className="whitespace-nowrap font-bold text-ink">

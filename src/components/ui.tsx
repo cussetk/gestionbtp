@@ -109,7 +109,7 @@ export function PageHeader({
       </div>
       {action}
       {primary && (
-        <span className="hidden lg:block">
+        <span className="hidden md:block">
           <Link href={primary.href} className={buttonStyles.primary}>
             <Icon name="plus" className="size-5" /> {primary.label}
           </Link>
@@ -182,7 +182,7 @@ export function Fab({ href, label }: { href: string; label: string }) {
   return (
     <Link
       href={href}
-      className="fixed right-4 z-30 flex h-14 items-center gap-2 rounded-full bg-brand-600 pl-4 pr-5 font-bold text-white shadow-lg shadow-brand-900/25 active:bg-brand-700 lg:hidden"
+      className="fixed right-4 z-30 flex h-14 items-center gap-2 rounded-full bg-brand-600 pl-4 pr-5 font-bold text-white shadow-lg shadow-brand-900/25 active:bg-brand-700 md:hidden"
       style={{ bottom: "calc(5.25rem + env(safe-area-inset-bottom))" }}
     >
       <Icon name="plus" className="size-6" />
