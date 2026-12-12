@@ -162,7 +162,7 @@ function CreateMenu({ user }: { user: ShellUser }) {
 /** Barre du haut sur ordinateur : recherche et création. */
 export function TopBar({ user }: { user: ShellUser }) {
   return (
-    <div className="sticky top-0 z-30 hidden h-16 items-center gap-4 border-b border-white/80 bg-white/65 px-8 shadow-[0_10px_30px_-24px_rgb(11_116_168/0.4)] backdrop-blur-xl backdrop-saturate-150 lg:flex">
+    <div className="glass-bar sticky top-0 z-30 hidden h-16 items-center gap-4 border-b border-white/80 px-8 shadow-[0_10px_30px_-24px_rgb(11_116_168/0.4)] lg:flex">
       <Form action="/clients" className="relative max-w-xl flex-1">
         <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-slate-400" />
         <input
