@@ -63,7 +63,7 @@ export default async function ParcPage({ searchParams }: PageProps<"/parc">) {
             : "Aucun appareil dans cette liste."}
         </EmptyState>
       ) : (
-        <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+        <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
           {rows.map((e) => (
             <li key={e.id}>
               <Link href={`/parc/${e.id}`} className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-slate-50">

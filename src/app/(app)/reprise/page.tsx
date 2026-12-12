@@ -46,7 +46,7 @@ export default async function HistoryPage() {
       {imports.length > 0 && (
         <>
           <SectionTitle>Imports précédents</SectionTitle>
-          <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+          <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
             {imports.map((i) => {
               const s = i.summary as (HistorySummary & { cancelledAt?: string }) | null;
               return (

@@ -37,7 +37,7 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/fourni
         )
       ) : (
         <>
-          <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 lg:hidden">
+          <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 lg:hidden">
             {items.map((s) => (
               <li key={s.id} className="flex items-center">
                 <Link href={`/fournisseurs/${s.id}`} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 px-4 py-3 active:bg-slate-50">

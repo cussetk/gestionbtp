@@ -43,7 +43,7 @@ export function PurchaseInvoiceForm({
     <form action={action} className="space-y-4" noValidate>
       <input type="hidden" name="id" value={val("id")} />
       <FormError message={e._form} />
-      <section className="space-y-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+      <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
         <div className="grid gap-4 lg:grid-cols-2">
           <Field label="Fournisseur *" name="supplierId" error={e.supplierId}>
             <select id="supplierId" name="supplierId" className="input" value={supplierId} onChange={(ev) => setSupplierId(ev.target.value)}>
@@ -79,7 +79,7 @@ export function PurchaseInvoiceForm({
         </div>
       </section>
 
-      <section className="space-y-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+      <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
         <div className="grid gap-4 lg:grid-cols-3">
           <Field label="Catégorie" name="category" error={e.category}>
             <select id="category" name="category" className="input" defaultValue={val("category") || "materiel"}>

@@ -200,7 +200,7 @@ export function HistoryReview({ review }: { review: Review }) {
 
   return (
     <div className="space-y-4 pb-32 lg:pb-4">
-      <section className="grid grid-cols-2 gap-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 sm:grid-cols-4 lg:p-6">
+      <section className="grid grid-cols-2 gap-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 sm:grid-cols-4 lg:p-6">
         <div>
           <p className="text-sm text-slate-500">À reprendre</p>
           <p className="text-2xl font-bold tabular-nums">{selected.length}</p>
@@ -264,7 +264,7 @@ export function HistoryReview({ review }: { review: Review }) {
               Tout décocher
             </button>
           </div>
-          <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+          <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
             {visible.slice(0, shown).map((d) => (
               <li key={d.key} className={cx("flex items-start gap-3 px-4 py-3", d.duplicate && "bg-slate-50 text-slate-500")}>
                 <input
@@ -308,7 +308,7 @@ export function HistoryReview({ review }: { review: Review }) {
       )}
 
       {tab === "clients" && (
-        <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+        <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
           {clientsShown.map((c) => (
             <li key={c.key} className="px-4 py-3">
               <span className="block font-bold">
@@ -353,11 +353,11 @@ export function HistoryReview({ review }: { review: Review }) {
             fluide et la charge pour suivre les contrôles d&apos;étanchéité.
           </p>
           {review.equipments.length === 0 ? (
-            <p className="rounded-2xl bg-white px-4 py-6 text-center text-sm text-slate-500 ring-1 ring-slate-200">
+            <p className="glass rounded-2xl bg-white px-4 py-6 text-center text-sm text-slate-500 ring-1 ring-slate-200">
               Aucun appareil repéré. Il faut un export avec le détail des lignes (désignations).
             </p>
           ) : (
-            <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+            <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
               {review.equipments.map((e) => {
                 const docOn = docsOn.has(e.docKey);
                 return (
@@ -405,9 +405,9 @@ export function HistoryReview({ review }: { review: Review }) {
             passée, le client apparaît dans les visites à prévoir. Aucune facturation automatique n&apos;est activée.
           </p>
           {review.contracts.length === 0 ? (
-            <p className="rounded-2xl bg-white px-4 py-6 text-center text-sm text-slate-500 ring-1 ring-slate-200">Aucune facture d&apos;entretien repérée.</p>
+            <p className="glass rounded-2xl bg-white px-4 py-6 text-center text-sm text-slate-500 ring-1 ring-slate-200">Aucune facture d&apos;entretien repérée.</p>
           ) : (
-            <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+            <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
               {review.contracts.map((c) => {
                 const v = contracts[c.key];
                 return (
@@ -469,7 +469,7 @@ export function HistoryReview({ review }: { review: Review }) {
       {tab === "ecartes" && (
         <section className="space-y-2">
           <p className="text-sm text-slate-600">Lignes du fichier qui ne seront pas reprises, avec la raison.</p>
-          <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white text-sm ring-1 ring-slate-200">
+          <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white text-sm ring-1 ring-slate-200">
             {review.skipped.map((s, i) => (
               <li key={i} className="px-4 py-2">
                 <span className="text-slate-500">Ligne {s.line} : </span>

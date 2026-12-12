@@ -26,7 +26,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <>
       <Sidebar nav={visibleNav(session.permissions)} user={user} />
-      <div className="flex min-h-dvh flex-col lg:pl-64">
+      <div className="app-light flex min-h-dvh flex-col lg:pl-64">
         <MobileHeader user={user} />
         <TopBar user={user} />
         {session.trial.kind === "running" && (

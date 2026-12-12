@@ -112,7 +112,7 @@ export function ReportForm({
   };
 
   return (
-    <section className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200" aria-labelledby="report-title">
+    <section className="space-y-3 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200" aria-labelledby="report-title">
       <h2 id="report-title" className="text-[17px] font-bold">
         Rapport
       </h2>

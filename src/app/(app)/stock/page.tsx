@@ -89,7 +89,7 @@ async function StockList({ ctx, q }: { ctx: Ctx; q: string }) {
   return (
     <>
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+        <div className="glass rounded-2xl bg-white p-4 ring-1 ring-slate-200">
           <p className="text-sm text-slate-500">Articles suivis</p>
           <p className="text-2xl font-bold tabular-nums">{rows.length}</p>
         </div>
@@ -98,13 +98,13 @@ async function StockList({ ctx, q }: { ctx: Ctx; q: string }) {
           <p className={cx("text-2xl font-bold tabular-nums", alerts.length > 0 && "text-amber-900")}>{alerts.length}</p>
         </div>
         {showValue && (
-          <div className="col-span-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:col-span-1">
+          <div className="col-span-2 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:col-span-1">
             <p className="text-sm text-slate-500">Valeur du stock (prix d&apos;achat)</p>
             <p className="text-2xl font-bold tabular-nums">{euros(value)}</p>
           </div>
         )}
       </div>
-      <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+      <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
         {rows.map((r) => (
           <li key={r.id} className="flex min-h-16 items-center gap-3 px-4 py-3">
             <Link href={`/catalogue/${r.id}`} className="min-w-0 flex-1">
@@ -142,7 +142,7 @@ async function SerialList({ ctx, q, tz }: { ctx: Ctx; q: string; tz: string }) {
       {rows.map((s) => {
         const st = SERIAL_STATUS[s.status];
         return (
-          <li key={s.id} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+          <li key={s.id} className="glass rounded-2xl bg-white p-4 ring-1 ring-slate-200">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-[15px] font-bold">{s.serial}</span>
               <span className={cx("rounded-full px-2.5 py-0.5 text-xs font-bold ring-1", st.cls)}>{st.label}</span>
@@ -232,7 +232,7 @@ async function SalesList({ ctx, tz, period }: { ctx: Ctx; tz: string; period: st
           <p className="mb-3 text-sm text-slate-600">
             {euros(total)} HT facturés sur {rows.length} article{rows.length > 1 ? "s" : ""} du catalogue, avoirs déduits.
           </p>
-          <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+          <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
             {rows.map((r) => (
               <li key={r.itemId}>
                 <Link href={`/catalogue/${r.itemId}`} className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-slate-50">

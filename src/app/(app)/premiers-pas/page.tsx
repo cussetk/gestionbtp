@@ -21,7 +21,7 @@ export default async function OnboardingPage() {
         subtitle="Les étapes pour bien démarrer, dans l'ordre. Elles se cochent toutes seules quand c'est fait."
         back="/tableau-de-bord"
       />
-      <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70 lg:p-5">
+      <section className="glass rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70 lg:p-5">
         <p className="mb-2 font-bold" role="status">
           {progress.complete ? "Tout est fait : bravo, ClimTerrain est en place." : `${progress.done} étapes faites sur ${progress.total}`}
         </p>

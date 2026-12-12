@@ -57,7 +57,7 @@ export default async function PurchaseInvoicesPage({ searchParams }: PageProps<"
           Saisissez les factures de vos fournisseurs : elles alimentent la rentabilité des chantiers et l&apos;espace comptable.
         </EmptyState>
       ) : (
-        <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+        <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
           {visible.map((r) => (
             <li key={r.id}>
               <Link href={`/factures-achat/${r.id}`} className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-slate-50 active:bg-slate-50">

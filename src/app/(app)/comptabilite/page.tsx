@@ -95,7 +95,7 @@ function Kpis({ items }: { items: { label: string; value: string; sub?: string }
   return (
     <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
       {items.map((k) => (
-        <div key={k.label} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+        <div key={k.label} className="glass rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
           <p className="text-sm text-slate-500">{k.label}</p>
           <p className="text-xl font-bold tabular-nums text-ink">{k.value}</p>
           {k.sub && <p className="text-xs text-slate-500">{k.sub}</p>}
@@ -190,7 +190,7 @@ function PeriodView({ view, data, periodKey }: { view: Exclude<View, "plan">; da
         {rows.length === 0 ? (
           <Empty>Aucun règlement sur la période.</Empty>
         ) : (
-          <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+          <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
             {rows.map((r) => (
               <li key={`${r.kind}:${r.id}`} className="flex items-center gap-2 pl-2 pr-4">
                 <BankCheck kind={r.kind} id={r.id} checked={r.checked} label={`${r.who} ${euros(r.cents)}`} />
@@ -262,7 +262,7 @@ function PeriodView({ view, data, periodKey }: { view: Exclude<View, "plan">; da
           Les écritures telles qu&apos;elles partent dans le fichier FEC. Total débit {euros(debit)}, total crédit {euros(credit)}
           {debit === credit ? " : équilibré." : " : écart à signaler."}
         </p>
-        <div className="overflow-x-auto rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+        <div className="overflow-x-auto glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
           <table className="w-full min-w-[52rem] text-sm">
             <thead className="text-left text-xs text-slate-500">
               <tr className="border-b border-slate-100">
@@ -308,12 +308,12 @@ function PeriodView({ view, data, periodKey }: { view: Exclude<View, "plan">; da
   return (
     <>
       <SectionTitle>Pour le logiciel du comptable</SectionTitle>
-      <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+      <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
         {exp("fec", "Écritures au format FEC (.txt)", `${exerciseLabel(fy)} complet : ventes, achats, banque et caisse, avec lettrage. Format de l'article A. 47 A-1 du LPF.`)}
         {exp("ecritures", "Écritures (CSV)", "Les mêmes écritures pour la période choisie, lisibles dans un tableur.")}
       </ul>
       <SectionTitle>Listes de la période</SectionTitle>
-      <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+      <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
         {exp("ventes", "Journal des ventes (CSV)", "Factures, acomptes et avoirs émis.")}
         {exp("achats", "Journal des achats (CSV)", "Factures fournisseurs.")}
         {exp("reglements", "Règlements (CSV)", "Encaissements et paiements fournisseurs, avec le pointage.")}
@@ -363,7 +363,7 @@ function Table({ head, rows }: { head: string[]; rows: { key: string; href: stri
   const numeric = (i: number) => i >= head.length - 3;
   return (
     <>
-      <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 lg:hidden">
+      <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 lg:hidden">
         {rows.map((r) => (
           <li key={r.key}>
             <Link href={r.href} className="flex items-center gap-3 px-4 py-3 active:bg-slate-50">
@@ -378,7 +378,7 @@ function Table({ head, rows }: { head: string[]; rows: { key: string; href: stri
           </li>
         ))}
       </ul>
-      <div className="hidden overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 lg:block">
+      <div className="hidden overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 lg:block">
         <table className="w-full text-sm">
           <thead className="text-left text-xs text-slate-500">
             <tr className="border-b border-slate-100">

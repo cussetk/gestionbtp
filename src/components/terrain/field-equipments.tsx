@@ -108,7 +108,7 @@ export function FieldEquipments({
   }
 
   return (
-    <section className="space-y-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200" aria-labelledby="eq-title">
+    <section className="space-y-2 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200" aria-labelledby="eq-title">
       <h2 id="eq-title" className="text-[17px] font-bold">
         Équipements
       </h2>

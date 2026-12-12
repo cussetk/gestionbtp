@@ -88,7 +88,7 @@ export function CostRatesForm({ defaultCost, members }: { defaultCost: string; m
   const [state, action] = useActionState<JobFormState, FormData>(updateCostRatesAction, {});
   const e = state.errors ?? {};
   return (
-    <form action={action} className="space-y-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6" noValidate>
+    <form action={action} className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6" noValidate>
       <FormError message={e._form} />
       <SavedNotice key={state.at} text={state.ok} />
       <p className="text-sm text-slate-600">

@@ -217,7 +217,7 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
             >
               Détail
             </SectionTitle>
-            <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+            <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
               {lines.filter((l) => l.kind !== "remise").map((l) =>
                 l.kind === "section" ? (
                   <li key={l.id} className="bg-brand-50/60 px-4 py-2 text-sm font-bold text-brand-800">
@@ -288,7 +288,7 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
           {payments.length > 0 && (
             <section>
               <SectionTitle>Règlements</SectionTitle>
-              <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+              <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
                 {payments.map((p) => (
                   <li key={p.id} className="px-4 py-3">
                     <div className="flex items-center gap-3">
@@ -329,7 +329,7 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
           {(source || children.length > 0) && (
             <section>
               <SectionTitle>Documents liés</SectionTitle>
-              <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+              <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
                 {source && (
                   <li>
                     <Link href={`/documents/${source.id}`} className="flex min-h-12 items-center gap-3 px-4 py-2 hover:bg-slate-50">
@@ -361,7 +361,7 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
           {(orders.length > 0 || purchaseInvoices.length > 0) && (
             <section>
               <SectionTitle>Achats du chantier</SectionTitle>
-              <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+              <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
                 {orders.map((o) => (
                   <li key={o.id}>
                     <Link href={`/commandes/${o.id}`} className="flex min-h-12 items-center gap-3 px-4 py-2 hover:bg-slate-50">
@@ -415,7 +415,7 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
 
         <aside className="mt-6 space-y-3 lg:sticky lg:top-24 lg:mt-0">
           {isQuote && (display === "a_signer" || display === "expire" || display === "accepte") && (canEdit || canSend) && (
-            <div className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200/70">
+            <div className="glass rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200/70">
               <p className="mb-2 text-sm font-medium text-slate-500">Suivi commercial</p>
               {doc.followUpNote && <p className="mb-2 text-sm text-slate-700">{doc.followUpNote}</p>}
               <FollowUpButton id={doc.id} label={client.displayName} on={doc.followUpOn} note={doc.followUpNote} today={d.today} />
@@ -445,7 +445,7 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
             }}
           />
           {job && (job.result.costs.totalCents > 0 || doc.status === "accepte" || type === "facture") && (
-            <Link href={`/chantiers/${job.id}`} className="block rounded-2xl bg-white p-3 ring-1 ring-slate-200 hover:ring-brand-300">
+            <Link href={`/chantiers/${job.id}`} className="block glass rounded-2xl bg-white p-3 ring-1 ring-slate-200 hover:ring-brand-300">
               <span className="block px-1 text-sm font-bold text-slate-500">Rentabilité du chantier</span>
               <span className="mt-1 flex items-baseline justify-between px-1">
                 <span className="text-sm text-slate-600">Coûts réels</span>
@@ -455,7 +455,7 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
             </Link>
           )}
           {(canBuy || canStock) && (
-            <div className="space-y-2 rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+            <div className="space-y-2 glass rounded-2xl bg-white p-3 ring-1 ring-slate-200">
               <p className="px-1 text-sm font-bold text-slate-500">Matériel du chantier</p>
               {canBuy && hasProducts && activeOrders.length === 0 && <OrderFromDocument documentId={doc.id} hasStock={(stock?.lines.length ?? 0) > 0} />}
               {canBuy && activeOrders.length > 0 && (

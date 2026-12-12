@@ -113,7 +113,7 @@ export default async function OrderPage({ params }: PageProps<"/commandes/[id]">
             >
               Articles
             </SectionTitle>
-            <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+            <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
               {lines.map((l) => {
                 const done = l.receivedX1000 >= l.quantityX1000;
                 return (
@@ -144,7 +144,7 @@ export default async function OrderPage({ params }: PageProps<"/commandes/[id]">
           {invoices.length > 0 && (
             <section>
               <SectionTitle>Factures du fournisseur</SectionTitle>
-              <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+              <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
                 {invoices.map((i) => (
                   <li key={i.id}>
                     <Link href={`/factures-achat/${i.id}`} className="flex min-h-12 items-center gap-3 px-4 py-2 hover:bg-slate-50">

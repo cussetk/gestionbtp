@@ -64,7 +64,7 @@ export default async function ClientsPage({ searchParams }: PageProps<"/clients"
       ) : (
         <>
           {/* Téléphone : liste tactile */}
-          <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 lg:hidden">
+          <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 lg:hidden">
             {items.map((c) => (
               <li key={c.id} className="flex items-center">
                 <Link href={`/clients/${c.id}`} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 px-4 py-3 active:bg-slate-50">

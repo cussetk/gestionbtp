@@ -492,7 +492,7 @@ export function DocumentEditor({
         </div>
       )}
 
-      <section className="space-y-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+      <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
         <div className="grid gap-4 lg:grid-cols-2">
           <div>
             <p className="mb-1.5 text-sm font-medium text-slate-700">Client *</p>
@@ -574,7 +574,7 @@ export function DocumentEditor({
             );
           }
           return (
-            <div key={l.key} className={cx("rounded-2xl bg-white p-3 ring-1", bad ? "ring-red-300" : "ring-slate-200")}>
+            <div key={l.key} className={cx("glass rounded-2xl bg-white p-3 ring-1", bad ? "ring-red-300" : "ring-slate-200")}>
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <input
@@ -671,7 +671,7 @@ export function DocumentEditor({
       )}
 
       <section className="grid gap-4 lg:grid-cols-[1fr_20rem]">
-        <div className="space-y-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+        <div className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium text-slate-700">Texte imprimé sur {label.article}</span>
             <textarea className="input" rows={2} value={h.publicNotes} onChange={(e) => change({ publicNotes: e.target.value })} placeholder="Conditions particulières, accès, délais…" />
@@ -689,7 +689,7 @@ export function DocumentEditor({
             Les mentions légales (identité, assurance décennale, conditions de paiement, pénalités) sont ajoutées automatiquement à partir de vos réglages.
           </p>
         </div>
-        <dl className="space-y-1.5 self-start rounded-2xl bg-white p-4 text-[15px] ring-1 ring-slate-200">
+        <dl className="space-y-1.5 self-start glass rounded-2xl bg-white p-4 text-[15px] ring-1 ring-slate-200">
           {totals.discountCents > 0 && (
             <>
               <div className="flex justify-between text-sm text-slate-600">
@@ -899,7 +899,7 @@ function OptionsSection({
         const err = optionValueError(o);
         const effect = optionEffect(o);
         return (
-          <div key={o.key} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200" data-option={o.kind}>
+          <div key={o.key} className="glass rounded-2xl bg-white p-4 ring-1 ring-slate-200" data-option={o.kind}>
             <div className="mb-3 flex items-center gap-2">
               <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-sm font-bold text-brand-800">{OPTION_KINDS[o.kind].label}</span>
               <span className="min-w-0 flex-1 truncate text-xs text-slate-500">

@@ -26,7 +26,7 @@ export default async function SharedDocumentPage({ params }: PageProps<"/d/[toke
         <p className="text-slate-600">Pour {d.clientName}</p>
       </header>
 
-      <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+      <section className="glass rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
         <ul className="divide-y divide-slate-100">
           {d.lines.map((l, i) =>
             l.section ? (
@@ -61,7 +61,7 @@ export default async function SharedDocumentPage({ params }: PageProps<"/d/[toke
       </section>
 
       {d.type === "devis" && (
-        <section className="mt-5 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+        <section className="mt-5 glass rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
           {d.signature ? (
             <p className="flex items-start gap-2 text-emerald-800">
               <Icon name="check" className="mt-0.5 size-5 shrink-0" />

@@ -134,7 +134,7 @@ export default async function AdminOrgPage({ params }: PageProps<"/admin/[orgId]
       </Card>
 
       <SectionTitle>Comptes ({members.length})</SectionTitle>
-      <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+      <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
         {members.map((m) => (
           <li key={m.userId} className="px-4 py-3 text-sm">
             <p className="font-medium">

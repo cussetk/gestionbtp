@@ -56,7 +56,7 @@ export default async function PipelinePage() {
       <PageHeader title="Pipeline des devis" subtitle="Où en est chaque devis, et qui relancer" primary={{ href: "/devis/nouveau", label: "Nouveau devis" }} />
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {kpis.map((k) => (
-          <div key={k.label} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+          <div key={k.label} className="glass rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
             <p className="text-sm text-slate-500">{k.label}</p>
             <p className="text-2xl font-bold tabular-nums text-ink">{k.value}</p>
             <p className="text-xs text-slate-500">{k.sub}</p>

@@ -243,7 +243,7 @@ export default async function ItemPage({ params }: PageProps<"/catalogue/[id]">)
 
           <section>
           <SectionTitle>Historique des prix</SectionTitle>
-          <ol className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+          <ol className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
             {history.map((h, idx) => {
               const prev = history[idx + 1];
               const up = prev && showPurchase && h.purchasePriceCents !== null && prev.purchasePriceCents !== null ? h.purchasePriceCents - prev.purchasePriceCents : null;
@@ -282,7 +282,7 @@ const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "aoû
 function SalesBars({ months }: { months: { month: string; htCents: number; quantityX1000: number }[] }) {
   const max = Math.max(...months.map((m) => m.htCents), 1);
   return (
-    <ol className="mt-3 flex h-36 items-end gap-1.5 rounded-2xl bg-white p-3 ring-1 ring-slate-200" aria-label="Chiffre d'affaires HT par mois">
+    <ol className="mt-3 flex h-36 items-end gap-1.5 glass rounded-2xl bg-white p-3 ring-1 ring-slate-200" aria-label="Chiffre d'affaires HT par mois">
       {months.map((m) => {
         const label = `${MONTHS[Number(m.month.slice(5, 7)) - 1]} ${m.month.slice(2, 4)}`;
         return (

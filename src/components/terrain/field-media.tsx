@@ -68,7 +68,7 @@ export function PhotosPanel({ id, photos, canFill, max }: { id: string; photos: 
   }
 
   return (
-    <section className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200" aria-labelledby="photos-title">
+    <section className="space-y-3 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200" aria-labelledby="photos-title">
       <h2 id="photos-title" className="text-[17px] font-bold">
         Photos <span className="text-sm font-normal text-slate-500">({photos.length}/{max})</span>
       </h2>
@@ -145,7 +145,7 @@ export function SignaturePanel({
   }
 
   return (
-    <section className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200" aria-labelledby="sign-title">
+    <section className="space-y-3 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200" aria-labelledby="sign-title">
       <h2 id="sign-title" className="text-[17px] font-bold">
         Signature du client
       </h2>

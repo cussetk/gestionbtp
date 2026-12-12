@@ -24,7 +24,7 @@ export default async function TeamPage() {
         primary={{ href: "/equipe/inviter", label: "Inviter un membre" }}
       />
 
-      <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+      <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
         {members.map((m) => {
           const isOwner = m.role === "proprietaire";
           const isMe = m.userId === session.userId;

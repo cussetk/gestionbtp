@@ -40,7 +40,7 @@ export function ImportStart({
 
   return (
     <div className="space-y-4">
-      <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+      <section className="glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
         <label htmlFor="supplier" className="text-[17px] font-bold">
           De quel fournisseur vient cette grille ?
         </label>
@@ -138,7 +138,7 @@ function FileImport({ supplierId }: { supplierId: string | null }) {
   }
 
   return (
-    <section className="space-y-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+    <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
       <div>
         <h2 className="text-[17px] font-bold">Fichier du fournisseur</h2>
         <p className="mt-0.5 text-sm text-slate-500">
@@ -251,7 +251,7 @@ function AiImport({ supplierId, enabled }: { supplierId: string | null; enabled:
 
   if (!enabled) {
     return (
-      <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+      <section className="glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
         <h2 className="text-[17px] font-bold">Lecture des photos et PDF</h2>
         <p className="mt-1 text-[15px] text-slate-600">
           La lecture automatique des grilles en photo ou en PDF n&apos;est pas encore activée pour votre espace. En attendant, demandez à votre
@@ -284,7 +284,7 @@ function AiImport({ supplierId, enabled }: { supplierId: string | null; enabled:
   }
 
   return (
-    <section className="space-y-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+    <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
       <div>
         <h2 className="text-[17px] font-bold">Photos ou PDF de la grille</h2>
         <p className="mt-0.5 text-sm text-slate-500">

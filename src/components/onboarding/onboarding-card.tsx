@@ -35,7 +35,7 @@ export function OnboardingCard({ progress }: { progress: Progress }) {
   const nextIndex = progress.steps.findIndex((s) => s.key === next.key);
   const after = progress.steps.slice(nextIndex + 1).filter((s) => !s.done).slice(0, 2);
   return (
-    <section className="mb-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-brand-100 lg:p-5" aria-labelledby="premiers-pas-title" data-onboarding>
+    <section className="mb-4 glass rounded-2xl bg-white p-4 shadow-sm ring-1 ring-brand-100 lg:p-5" aria-labelledby="premiers-pas-title" data-onboarding>
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="premiers-pas-title" className="text-lg font-bold">
           Premiers pas

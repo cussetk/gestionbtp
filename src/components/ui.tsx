@@ -120,7 +120,7 @@ export function PageHeader({
 }
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cx("rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70", className)}>{children}</section>;
+  return <section className={cx("glass rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70", className)}>{children}</section>;
 }
 
 export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {

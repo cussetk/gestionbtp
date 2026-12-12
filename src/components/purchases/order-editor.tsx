@@ -103,7 +103,7 @@ export function OrderEditor({
           {error}
         </p>
       )}
-      <section className="grid gap-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:grid-cols-2 lg:p-6">
+      <section className="grid gap-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:grid-cols-2 lg:p-6">
         <label className="block">
           <span className="mb-1.5 block text-sm font-medium text-slate-700">Fournisseur *</span>
           <select className="input" value={h.supplierId} onChange={(e) => { setH({ ...h, supplierId: e.target.value }); setSaved(false); }}>
@@ -127,7 +127,7 @@ export function OrderEditor({
 
       <section className="space-y-2" aria-label="Lignes de la commande">
         {lines.map((l, i) => (
-          <div key={l.key} className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+          <div key={l.key} className="glass rounded-2xl bg-white p-3 ring-1 ring-slate-200">
             <div className="flex items-start gap-2">
               <input className="input flex-1 font-medium" value={l.designation} onChange={(e) => update(l.key, { designation: e.target.value })} aria-label={`Désignation de la ligne ${i + 1}`} placeholder="Désignation" />
               <button type="button" onClick={() => { setLines((p) => p.filter((x) => x.key !== l.key)); setSaved(false); }} aria-label="Supprimer la ligne" className="grid size-11 shrink-0 place-items-center rounded-lg text-red-600 hover:bg-red-50">
@@ -195,7 +195,7 @@ export function OrderEditor({
         </div>
       </section>
 
-      <section className="grid gap-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:grid-cols-2 lg:p-6">
+      <section className="grid gap-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:grid-cols-2 lg:p-6">
         <label className="block">
           <span className="mb-1.5 block text-sm font-medium text-slate-700">Message au fournisseur (imprimé)</span>
           <textarea className="input" rows={2} value={h.notes} onChange={(e) => { setH({ ...h, notes: e.target.value }); setSaved(false); }} />

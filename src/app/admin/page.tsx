@@ -42,7 +42,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
     <>
       <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {counters.map((c) => (
-          <div key={c.label} className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200/70">
+          <div key={c.label} className="glass rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200/70">
             <p className={cx("text-2xl font-bold tabular-nums", c.tone)}>{c.value}</p>
             <p className="text-xs text-slate-500">{c.label}</p>
           </div>
@@ -81,7 +81,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
       {orgs.length === 0 ? (
         <EmptyState title={tab === "en_attente" ? "Aucun espace à valider" : "Aucune entreprise"} />
       ) : (
-        <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+        <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
           {orgs.map((o) => (
             <li key={o.id}>
               <Link href={`/admin/${o.id}`} className="flex items-center gap-3 px-4 py-3 active:bg-slate-50">

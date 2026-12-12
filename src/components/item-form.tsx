@@ -104,7 +104,7 @@ export function ItemForm({
       <input type="hidden" name="pricingMode" value={pricingMode} />
       <FormError message={e._form} />
 
-      <section className="space-y-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+      <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
         <Segmented
           name="kind"
           legend="Nature"
@@ -144,7 +144,7 @@ export function ItemForm({
         </Field>
       </section>
 
-      <section className="space-y-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+      <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
         <h2 className="text-[17px] font-bold">Prix</h2>
 
         <div className="grid gap-4 lg:grid-cols-2">
@@ -228,7 +228,7 @@ export function ItemForm({
       </section>
 
       {showPurchase && (
-        <section className="space-y-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+        <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
           <h2 className="text-[17px] font-bold">Fournisseur</h2>
           <div className="grid gap-4 lg:grid-cols-2">
             <Field label="Fournisseur principal" name="supplierId" error={e.supplierId}>
@@ -249,7 +249,7 @@ export function ItemForm({
       )}
 
       {kind === "produit" && (
-        <section className="space-y-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+        <section className="space-y-2 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
           <h2 className="text-[17px] font-bold">Suivi</h2>
           <label className="flex min-h-11 items-start gap-3 text-[15px]">
             <input type="checkbox" name="trackSerial" defaultChecked={val("trackSerial") === "on"} className="mt-0.5 size-5 accent-brand-600" />

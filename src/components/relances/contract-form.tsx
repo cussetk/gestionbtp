@@ -107,7 +107,7 @@ export function ContractForm({
   return (
     <div className="space-y-4">
       <FormError message={error ?? undefined} />
-      <section className="space-y-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+      <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
         <div>
           <span className="mb-1.5 block text-sm font-medium text-slate-700">Client *</span>
           {mode === "update" && v.client ? <p className="font-bold">{v.client.name}</p> : <ClientPicker value={v.client} onChange={pickClient} error={errors.clientId} />}
@@ -148,7 +148,7 @@ export function ContractForm({
         </label>
       </section>
 
-      <section className="space-y-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+      <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
         <h2 className="text-[17px] font-bold">Visites</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
@@ -190,7 +190,7 @@ export function ContractForm({
         )}
       </section>
 
-      <section className="space-y-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+      <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
         <h2 className="text-[17px] font-bold">Facturation</h2>
         <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-200/70 p-1">
           {[

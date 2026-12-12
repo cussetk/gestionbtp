@@ -28,16 +28,26 @@ export function BarChart({ bars, label, height = 144, thinLabels = false }: { ba
         {/* Ligne de zéro */}
         <div className="pointer-events-none absolute inset-x-0 border-t border-slate-300" style={{ top: posH }} />
         <div className="pointer-events-none absolute left-0 top-0 text-[11px] tabular-nums text-slate-400">{maxPos > 0 ? compact(maxPos) : ""}</div>
-        {bars.map((b) => {
+        {bars.map((b, i) => {
           const h = (Math.abs(b.cents) / span) * height;
           const neg = b.cents < 0;
           return (
             <div key={b.key} tabIndex={0} className="group relative flex-1 outline-none">
               <div className="absolute inset-x-0 flex flex-col justify-end" style={{ top: 0, height: posH }}>
-                {!neg && b.cents !== 0 && <div className="mx-auto w-full max-w-9 rounded-t-[4px] bg-brand-500 group-hover:bg-brand-600 group-focus:bg-brand-600" style={{ height: Math.max(h, 2) }} />}
+                {!neg && b.cents !== 0 && (
+                  <div
+                    className="anim-bar mx-auto w-full max-w-9 rounded-t-[5px] bg-gradient-to-t from-brand-600 to-[#35c2f0] shadow-[0_0_14px_-4px_rgb(53_194_240/0.7)] group-hover:from-brand-700 group-focus:from-brand-700"
+                    style={{ height: Math.max(h, 2), animationDelay: `${i * 45}ms` }}
+                  />
+                )}
               </div>
               <div className="absolute inset-x-0" style={{ top: posH, height: negH }}>
-                {neg && <div className="mx-auto w-full max-w-9 rounded-b-[4px] bg-amber-500 group-hover:bg-amber-600 group-focus:bg-amber-600" style={{ height: Math.max(h, 2) }} />}
+                {neg && (
+                  <div
+                    className="anim-bar-down mx-auto w-full max-w-9 rounded-b-[5px] bg-amber-500 group-hover:bg-amber-600 group-focus:bg-amber-600"
+                    style={{ height: Math.max(h, 2), animationDelay: `${i * 45}ms` }}
+                  />
+                )}
               </div>
               <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded-lg bg-glacier-950 px-2.5 py-1.5 text-xs text-white shadow-lg group-hover:block group-focus:block">
                 <span className="block text-white/70">{b.title}</span>

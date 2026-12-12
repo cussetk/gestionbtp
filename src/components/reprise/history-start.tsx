@@ -118,7 +118,7 @@ export function HistoryStart({ defaults }: { defaults: Defaults }) {
 
   return (
     <div className="space-y-4">
-      <section className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+      <section className="space-y-3 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
         <label htmlFor="source" className="block text-[17px] font-bold">
           De quel logiciel viennent vos documents ?
         </label>
@@ -135,7 +135,7 @@ export function HistoryStart({ defaults }: { defaults: Defaults }) {
         </div>
       </section>
 
-      <section className="space-y-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+      <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
         <div>
           <h2 className="text-[17px] font-bold">Fichier exporté</h2>
           <p className="mt-0.5 text-sm text-slate-500">Excel (.xlsx), CSV ou TXT. Le fichier est lu sur votre appareil : rien n&apos;est enregistré avant votre validation.</p>

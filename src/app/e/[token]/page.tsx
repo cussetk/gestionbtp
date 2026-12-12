@@ -34,7 +34,7 @@ export default async function PublicEquipmentPage({ params, searchParams }: Page
       </p>
       {e.status === "hors_service" && <p className="mt-2 rounded-xl bg-slate-100 px-3 py-2 text-sm">Cet appareil est indiqué hors service.</p>}
 
-      <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-2xl bg-white p-4 text-[15px] shadow-sm ring-1 ring-slate-200">
+      <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 glass rounded-2xl bg-white p-4 text-[15px] shadow-sm ring-1 ring-slate-200">
         {e.serial && (
           <>
             <dt className="text-slate-500">N° de série</dt>

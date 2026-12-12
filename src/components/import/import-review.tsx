@@ -146,7 +146,7 @@ export function ImportReview({
 
   return (
     <div className="space-y-4 pb-28 lg:pb-4">
-      <section className="grid gap-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 sm:grid-cols-3 lg:p-6">
+      <section className="grid gap-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 sm:grid-cols-3 lg:p-6">
         <label className="block">
           <span className="mb-1.5 block text-sm font-medium text-slate-700">Coefficient des nouveaux articles</span>
           <input className="input" inputMode="decimal" value={coefText} onChange={(e) => setCoefText(e.target.value)} aria-invalid={!coef || undefined} />
@@ -238,7 +238,7 @@ export function ImportReview({
             <li
               key={r.key}
               className={cx(
-                "rounded-2xl bg-white p-3 ring-1 lg:grid lg:grid-cols-[auto_minmax(0,1fr)_8rem_7rem_9rem_minmax(0,14rem)] lg:items-center lg:gap-3",
+                "glass rounded-2xl bg-white p-3 ring-1 lg:grid lg:grid-cols-[auto_minmax(0,1fr)_8rem_7rem_9rem_minmax(0,14rem)] lg:items-center lg:gap-3",
                 invalid ? "ring-red-300" : needsCheck(r) && included ? "ring-amber-300" : "ring-slate-200",
                 !included && "opacity-60",
               )}

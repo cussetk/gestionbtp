@@ -36,7 +36,7 @@ export default async function MorePage() {
   return (
     <div className="lg:max-w-3xl">
       <PageHeader title="Plus" subtitle={session.orgName} />
-      <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+      <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
         {entries
           .filter((e) => e.show)
           .map((e) => {

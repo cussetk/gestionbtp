@@ -35,7 +35,7 @@ export default async function TreasuryPage() {
       ) : (
         <>
           <div className="mb-4 grid gap-3 sm:grid-cols-3">
-            <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+            <div className="glass rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
               <p className="text-sm text-slate-500">Solde estimé aujourd&apos;hui</p>
               <p className="text-[26px] font-bold tabular-nums text-ink">{euros(t.estimatedTodayCents)}</p>
               <p className="text-xs text-slate-500">
@@ -44,7 +44,7 @@ export default async function TreasuryPage() {
                 {t.sinceOut ? `, − ${euros(t.sinceOut)} d'achats payés` : ""}
               </p>
             </div>
-            <div className={cx("rounded-2xl bg-white p-4 shadow-sm ring-1", t.lowest.cents < 0 ? "ring-amber-300" : "ring-slate-200/70")}>
+            <div className={cx("glass rounded-2xl bg-white p-4 shadow-sm ring-1", t.lowest.cents < 0 ? "ring-amber-300" : "ring-slate-200/70")}>
               <p className="text-sm text-slate-500">Point bas</p>
               <p className={cx("text-[26px] font-bold tabular-nums", t.lowest.cents < 0 ? "text-amber-800" : "text-ink")}>{euros(t.lowest.cents)}</p>
               <p className="text-xs text-slate-500">
@@ -52,7 +52,7 @@ export default async function TreasuryPage() {
                 {t.lowest.cents < 0 && " : découvert à anticiper"}
               </p>
             </div>
-            <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+            <div className="glass rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
               <p className="text-sm text-slate-500">Dans {HORIZON_WEEKS} semaines</p>
               <p className="text-[26px] font-bold tabular-nums text-ink">{euros(t.endCents)}</p>
               <p className="text-xs text-slate-500">si tout est payé à l&apos;échéance</p>
@@ -74,7 +74,7 @@ export default async function TreasuryPage() {
             />
           </Card>
 
-          <details className="mb-4 rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70" open={staleDays !== null && staleDays > 14}>
+          <details className="mb-4 glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70" open={staleDays !== null && staleDays > 14}>
             <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-2 px-4 font-bold">
               Mettre à jour le solde bancaire
               {staleDays !== null && staleDays > 14 && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">saisi il y a {staleDays} jours</span>}
@@ -85,7 +85,7 @@ export default async function TreasuryPage() {
           </details>
 
           <SectionTitle>Semaine par semaine</SectionTitle>
-          <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+          <div className="overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
             <div className="hidden grid-cols-[1fr_8rem_8rem_9rem] gap-2 border-b border-slate-100 px-4 py-2 text-xs font-bold text-slate-500 sm:grid">
               <span>Semaine</span>
               <span className="text-right">Entrées</span>
@@ -142,7 +142,7 @@ export default async function TreasuryPage() {
           Loyer, salaires, URSSAF, crédit du camion, abonnements : ajoutez ce qui sort régulièrement du compte pour une prévision fiable.
         </p>
       ) : (
-        <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+        <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
           {t.items.map((it) => (
             <li key={it.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
               <span className="min-w-0 flex-1">
@@ -209,9 +209,9 @@ export default async function TreasuryPage() {
 }
 
 function FlowList({ rows, empty, more }: { rows: { id: string; href: string; title: string; sub: string; cents: number; late: boolean }[]; empty: string; more: { href: string; count: number } | null }) {
-  if (!rows.length) return <p className="rounded-2xl bg-white px-4 py-4 text-sm text-slate-600 shadow-sm ring-1 ring-slate-200/70">{empty}</p>;
+  if (!rows.length) return <p className="glass rounded-2xl bg-white px-4 py-4 text-sm text-slate-600 shadow-sm ring-1 ring-slate-200/70">{empty}</p>;
   return (
-    <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+    <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
       {rows.map((r) => (
         <li key={r.id}>
           <Link href={r.href} className="flex items-center gap-3 px-4 py-3 active:bg-slate-50">

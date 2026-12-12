@@ -186,7 +186,7 @@ export function FluidSettingsForm({
   const [state, action] = useActionState<FluidFormState, FormData>(updateFluidSettingsAction, {});
   const e = state.errors ?? {};
   return (
-    <form action={action} className="space-y-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6" noValidate>
+    <form action={action} className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6" noValidate>
       <FormError message={e._form} />
       <SavedNotice key={state.at} text={state.ok} />
       <h2 className="text-[17px] font-bold">Attestation de capacité</h2>

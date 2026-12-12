@@ -80,7 +80,7 @@ export function EquipmentForm({
       <input type="hidden" name="refrigerant" value={code} />
       <FormError message={e._form} />
 
-      <section className="space-y-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+      <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
         {!interventionId && (
           <div>
             <span className="mb-1.5 block text-sm font-medium text-slate-700">Client *</span>
@@ -131,7 +131,7 @@ export function EquipmentForm({
         </div>
       </section>
 
-      <section className="space-y-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+      <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
         <h2 className="text-[17px] font-bold">Fluide frigorigène</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Fluide" name="refrigerantPick" error={e.refrigerant}>

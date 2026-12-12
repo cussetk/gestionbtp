@@ -20,6 +20,8 @@ import { listJobs } from "@/server/jobs";
 import { stockOverview } from "@/server/stock";
 import { Icon, cx } from "../ui";
 import { BarChart } from "./bar-chart";
+import { CountUp } from "./count-up";
+import { Ring, Sparkline, SplitBar } from "./mini-charts";
 
 const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 const monthLabel = (ym: string) => MONTHS[Number(ym.slice(5, 7)) - 1];
@@ -36,7 +38,7 @@ export function TileFrame({ tile, href, children, tone = "plain" }: { tile: Tile
     </>
   );
   const cls = cx(
-    "block h-full rounded-2xl bg-white p-4 shadow-sm ring-1",
+    "block h-full glass rounded-2xl bg-white p-4 shadow-sm ring-1",
     tone === "warn" ? "ring-amber-300" : "ring-slate-200/70",
     href && "transition hover:ring-brand-300 active:bg-slate-50",
   );
@@ -50,7 +52,7 @@ export function TileFrame({ tile, href, children, tone = "plain" }: { tile: Tile
 }
 
 function Big({ children }: { children: ReactNode }) {
-  return <p className="text-[26px] font-bold leading-tight tabular-nums text-ink">{children}</p>;
+  return <p className="text-[26px] font-bold leading-tight tabular-nums text-ink [font-stretch:108%]">{children}</p>;
 }
 function Sub({ children }: { children: ReactNode }) {
   return <p className="mt-1 text-sm text-slate-600">{children}</p>;
@@ -59,7 +61,7 @@ function Sub({ children }: { children: ReactNode }) {
 export function TileSkeleton({ tile }: { tile: TileKey }) {
   const def = tileDef(tile)!;
   return (
-    <div className="h-full rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70" aria-busy="true">
+    <div className="h-full glass rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70" aria-busy="true">
       <p className="text-sm font-medium text-slate-500">{def.label}</p>
       <div className="mt-2 h-8 w-32 animate-pulse rounded-lg bg-slate-100" />
       <div className="mt-2 h-4 w-44 animate-pulse rounded bg-slate-100" />
@@ -76,7 +78,9 @@ export async function Tile({ tile, ctx, tz }: { tile: TileKey; ctx: Ctx; tz: str
       const delta = ly > 0 ? Math.round(((invoices.monthHtCents - ly) / ly) * 100) : null;
       return (
         <TileFrame tile={tile} href="/factures">
-          <Big>{euros(invoices.monthHtCents)}</Big>
+          <Big>
+            <CountUp value={invoices.monthHtCents} kind="euros" />
+          </Big>
           <Sub>
             {delta === null ? (
               <>Rien de facturé en {monthLabel(today.slice(0, 7))} l&apos;an dernier.</>
@@ -91,6 +95,7 @@ export async function Tile({ tile, ctx, tz }: { tile: TileKey; ctx: Ctx; tz: str
             )}
           </Sub>
           <p className="mt-1 text-xs text-slate-500">Depuis janvier : {euros(invoices.yearHtCents)} HT</p>
+          <Sparkline values={invoices.months.map((m) => m.htCents)} />
         </TileFrame>
       );
     }
@@ -99,7 +104,9 @@ export async function Tile({ tile, ctx, tz }: { tile: TileKey; ctx: Ctx; tz: str
       if (!invoices) return null;
       return (
         <TileFrame tile={tile} href="/factures?statut=payees">
-          <Big>{euros(invoices.collectedMonthCents)}</Big>
+          <Big>
+            <CountUp value={invoices.collectedMonthCents} kind="euros" />
+          </Big>
           <Sub>Règlements clients enregistrés ce mois-ci (TTC).</Sub>
         </TileFrame>
       );
@@ -109,7 +116,9 @@ export async function Tile({ tile, ctx, tz }: { tile: TileKey; ctx: Ctx; tz: str
       if (!invoices) return null;
       return (
         <TileFrame tile={tile} href={invoices.overdueCount ? "/factures?statut=en-retard" : "/factures?statut=a-encaisser"} tone={invoices.overdueCount ? "warn" : "plain"}>
-          <Big>{euros(invoices.receivableCents)}</Big>
+          <Big>
+            <CountUp value={invoices.receivableCents} kind="euros" />
+          </Big>
           <Sub>
             {invoices.overdueCount ? (
               <>
@@ -119,6 +128,12 @@ export async function Tile({ tile, ctx, tz }: { tile: TileKey; ctx: Ctx; tz: str
               "Aucune facture en retard."
             )}
           </Sub>
+          <SplitBar
+            parts={[
+              { value: invoices.receivableCents - invoices.overdueCents, color: "#1690c7", label: "À échéance" },
+              { value: invoices.overdueCents, color: "#f0a43a", label: "En retard" },
+            ]}
+          />
         </TileFrame>
       );
     }
@@ -135,7 +150,9 @@ export async function Tile({ tile, ctx, tz }: { tile: TileKey; ctx: Ctx; tz: str
       const negative = t.lowest.cents < 0;
       return (
         <TileFrame tile={tile} href="/tresorerie" tone={negative ? "warn" : "plain"}>
-          <Big>{euros(t.estimatedTodayCents)}</Big>
+          <Big>
+            <CountUp value={t.estimatedTodayCents} kind="euros" />
+          </Big>
           <Sub>
             Point bas :{" "}
             <span className={cx("font-bold tabular-nums", negative && "text-amber-800")}>
@@ -145,6 +162,7 @@ export async function Tile({ tile, ctx, tz }: { tile: TileKey; ctx: Ctx; tz: str
             {negative && " (découvert)"}
           </Sub>
           <p className="mt-1 text-xs text-slate-500">Solde saisi le {formatIsoDate(t.balanceOn, "medium")}</p>
+          <Sparkline values={[t.estimatedTodayCents, ...t.weeks.map((w) => w.balanceCents)]} dashed />
         </TileFrame>
       );
     }
@@ -158,7 +176,7 @@ export async function Tile({ tile, ctx, tz }: { tile: TileKey; ctx: Ctx; tz: str
       return (
         <TileFrame tile={tile} href={`/pipeline#${stage}`}>
           <Big>
-            {v.count} <span className="text-base font-medium text-slate-500">devis</span>
+            <CountUp value={v.count} kind="int" /> <span className="text-base font-medium text-slate-500">devis</span>
           </Big>
           <Sub>{v.count ? `${euros(v.htCents)} HT` : "Rien en attente."}</Sub>
           {tile === "devis_en_attente" && quotes.expired.count > 0 && (
@@ -175,7 +193,10 @@ export async function Tile({ tile, ctx, tz }: { tile: TileKey; ctx: Ctx; tz: str
       const rate = quotes.issued90 ? Math.round((quotes.signed90 / quotes.issued90) * 100) : null;
       return (
         <TileFrame tile={tile} href="/pipeline">
-          <Big>{rate === null ? "—" : `${rate} %`}</Big>
+          <div className="flex items-center justify-between gap-3">
+            <Big>{rate === null ? "—" : <CountUp value={rate} kind="pct" />}</Big>
+            {rate !== null && <Ring pct={rate} />}
+          </div>
           <Sub>{quotes.issued90 ? `${quotes.signed90} signé${quotes.signed90 > 1 ? "s" : ""} sur ${quotes.issued90} émis en 90 jours.` : "Aucun devis émis ces 90 derniers jours."}</Sub>
           {quotes.signedHt90Cents > 0 && <p className="mt-1 text-xs text-slate-500">{euros(quotes.signedHt90Cents)} HT signés</p>}
         </TileFrame>

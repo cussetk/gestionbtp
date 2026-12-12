@@ -68,14 +68,14 @@ async function List({ ctx, filter }: { ctx: Ctx; filter: JobFilter }) {
   return (
     <>
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+        <div className="glass rounded-2xl bg-white p-4 ring-1 ring-slate-200">
           <p className="text-sm text-slate-500">Vendu HT</p>
           <p className="text-2xl font-bold tabular-nums">{euros(sold)}</p>
           <p className="text-xs text-slate-500">
             {rows.length} chantier{rows.length > 1 ? "s" : ""}
           </p>
         </div>
-        <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+        <div className="glass rounded-2xl bg-white p-4 ring-1 ring-slate-200">
           <p className="text-sm text-slate-500">Coûts réels</p>
           <p className="text-2xl font-bold tabular-nums">{euros(costs)}</p>
         </div>
@@ -93,7 +93,7 @@ async function List({ ctx, filter }: { ctx: Ctx; filter: JobFilter }) {
           </Link>
         </p>
       )}
-      <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+      <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
         {rows.map((r) => {
           const pct = r.result.soldHtCents > 0 ? Math.min(100, Math.round((r.result.invoicedHtCents * 100) / r.result.soldHtCents)) : 0;
           return (

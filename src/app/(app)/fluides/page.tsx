@@ -83,7 +83,7 @@ async function Controls({ ctx }: { ctx: Ctx }) {
     return <EmptyState title="Aucun contrôle à prévoir dans le mois">Les appareils dont le contrôle d&apos;étanchéité arrive à échéance (ou en retard) s&apos;affichent ici.</EmptyState>;
   }
   return (
-    <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+    <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
       {rows.map((e) => (
         <li key={e.id} className="flex min-h-16 items-center gap-3 px-4 py-3">
           <Link href={`/parc/${e.id}`} className="min-w-0 flex-1">
@@ -120,7 +120,7 @@ async function Cylinders({ ctx, today }: { ctx: Ctx; today: string }) {
       {active.length === 0 ? (
         <EmptyState title="Aucune bouteille en service">Enregistrez vos bouteilles de fluide neuf et de récupération : les charges et récupérations des interventions s&apos;y imputent.</EmptyState>
       ) : (
-        <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+        <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
           {active.map((c) => (
             <li key={c.id} className="flex min-h-16 items-center gap-3 px-4 py-3">
               <span className="min-w-0 flex-1">
@@ -146,7 +146,7 @@ async function Cylinders({ ctx, today }: { ctx: Ctx; today: string }) {
       {closed.length > 0 && (
         <details className="mt-4">
           <summary className="min-h-10 cursor-pointer py-2 text-sm font-bold text-slate-600">Bouteilles vides ou rendues ({closed.length})</summary>
-          <ul className="mt-2 divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+          <ul className="mt-2 divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
             {closed.map((c) => (
               <li key={c.id} className="px-4 py-2 text-sm">
                 <span className="font-bold">{c.identifier}</span> {fluidLabel(c.refrigerant)}, {c.status === "rendue" ? "rendue" : "vide"}
@@ -186,7 +186,7 @@ async function Register({ ctx, year, thisYear }: { ctx: Ctx; year: number; thisY
       {rows.length === 0 ? (
         <EmptyState title={`Aucun mouvement en ${year}`}>Achats de bouteilles, charges et récupérations des interventions s&apos;inscrivent ici automatiquement.</EmptyState>
       ) : (
-        <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+        <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
           {rows.map((m) => (
             <li key={m.id} className="flex items-center gap-3 px-4 py-3">
               <span className="min-w-0 flex-1">
@@ -231,7 +231,7 @@ async function Annual({ ctx, year, thisYear, settings }: { ctx: Ctx; year: numbe
       {lines.length === 0 ? (
         <EmptyState title={`Rien à déclarer en ${year}`}>Aucun mouvement de fluide enregistré.</EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
+        <div className="overflow-x-auto glass rounded-2xl bg-white ring-1 ring-slate-200">
           <table className="w-full min-w-[44rem] text-sm">
             <caption className="sr-only">Bilan des fluides {year}, en kilogrammes</caption>
             <thead className="bg-slate-50 text-left text-xs text-slate-600">
