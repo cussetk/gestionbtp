@@ -5,7 +5,8 @@
  *  - Les enregistrements (POST) ne passent jamais par le cache.
  * Le cache est vidé à la déconnexion (données clients sur le téléphone).
  */
-const VERSION = "v2";
+// v3 : le manifeste n'est plus mis en cache (sinon l'ancien restait servi et l'installation échouait).
+const VERSION = "v3";
 /** Fichiers gardés au plus (les anciennes versions de l'application s'accumulent sinon). */
 const STATIC_MAX = 300;
 const STATIC_CACHE = `static-${VERSION}`;
@@ -49,7 +50,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   // Fichiers versionnés de Next.js : immuables → cache d'abord.
-  if (url.pathname.startsWith("/_next/static/") || /\.(png|ico|svg|webmanifest)$/.test(url.pathname)) {
+  if (url.pathname.startsWith("/_next/static/") || /\.(png|ico|svg)$/.test(url.pathname)) {
     event.respondWith(
       caches.match(req).then(
         (hit) =>
