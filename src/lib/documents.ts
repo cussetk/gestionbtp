@@ -5,7 +5,7 @@
 import type { ItemKind } from "./catalog";
 
 export type DocKind = "devis" | "facture" | "acompte" | "avoir";
-export type DocStatus = "brouillon" | "finalise" | "accepte" | "refuse";
+export type DocStatus = "brouillon" | "finalise" | "accepte" | "refuse" | "annule";
 
 export const DOC_LABELS: Record<DocKind, { title: string; one: string; article: string }> = {
   devis: { title: "Devis", one: "devis", article: "le devis" },
@@ -201,6 +201,8 @@ export type DisplayStatus =
   | "accepte"
   | "facture"
   | "refuse"
+  | "sans_suite"
+  | "non_retenu"
   | "a_payer"
   | "en_retard"
   | "partiel"
@@ -216,6 +218,8 @@ export const STATUS_LABELS: Record<DisplayStatus, { label: string; tone: "slate"
   accepte: { label: "Accepté, à facturer", tone: "violet" },
   facture: { label: "Facturé", tone: "emerald" },
   refuse: { label: "Refusé", tone: "red" },
+  sans_suite: { label: "Annulé", tone: "slate" },
+  non_retenu: { label: "Version non retenue", tone: "slate" },
   a_payer: { label: "À payer", tone: "sky" },
   en_retard: { label: "En retard", tone: "red" },
   partiel: { label: "Partiellement payée", tone: "amber" },
@@ -238,11 +242,13 @@ export function displayStatus(
     primeCents?: number;
     primePaidCents?: number;
     invoiced?: boolean;
+    closedReason?: string | null;
   },
   today: string,
 ): DisplayStatus {
   if (d.status === "brouillon") return "brouillon";
   if (d.type === "devis") {
+    if (d.status === "annule") return d.closedReason === "version_non_retenue" ? "non_retenu" : "sans_suite";
     if (d.status === "refuse") return "refuse";
     if (d.status === "accepte") return d.invoiced ? "facture" : "accepte";
     return d.validUntil && d.validUntil < today ? "expire" : "a_signer";

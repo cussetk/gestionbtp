@@ -11,7 +11,9 @@ import { NotFoundError } from "@/server/clients";
 import {
   acceptQuote,
   addPayment,
+  cancelQuote,
   createCreditNote,
+  createQuoteVersion,
   createDeposit,
   createInvoiceFromQuote,
   createShareLink,
@@ -20,6 +22,8 @@ import {
   duplicateDocument,
   finalizeDocument,
   refuseQuote,
+  reopenQuote,
+  setVariantLabel,
   cancelPayment,
   saveDraft,
   searchCatalogForDocument,
@@ -161,6 +165,42 @@ export async function createCreditNoteAction(_prev: ChainResult | null, form: Fo
 export async function duplicateAction(_prev: ChainResult | null, form: FormData): Promise<ChainResult> {
   const c = await ctx();
   return chain(() => duplicateDocument(c, String(form.get("id"))));
+}
+
+export async function createVersionAction(_prev: ChainResult | null, form: FormData): Promise<ChainResult> {
+  const c = await ctx();
+  return chain(() => createQuoteVersion(c, String(form.get("id"))));
+}
+
+/** Annuler (sans suite) ou rouvrir un devis : le résultat s'affiche sous le bouton. */
+export async function quoteStatusAction(_prev: ChainResult | null, form: FormData): Promise<ChainResult> {
+  const c = await ctx();
+  const id = String(form.get("id"));
+  try {
+    if (form.get("op") === "rouvrir") await reopenQuote(c, id);
+    else await cancelQuote(c, id);
+  } catch (err) {
+    const k = known(err);
+    if (k) return { ok: false, error: k.error };
+    throw err;
+  }
+  refresh(id);
+  revalidatePath("/pipeline");
+  return { ok: true };
+}
+
+export async function variantLabelAction(_prev: ChainResult | null, form: FormData): Promise<ChainResult> {
+  const c = await ctx();
+  const id = String(form.get("id"));
+  try {
+    await setVariantLabel(c, id, String(form.get("label") ?? ""));
+  } catch (err) {
+    const k = known(err);
+    if (k) return { ok: false, error: k.error };
+    throw err;
+  }
+  refresh(id);
+  return { ok: true };
 }
 
 export type PaymentState = { errors?: Record<string, string>; values?: Record<string, string>; ok?: string; at?: number };

@@ -135,12 +135,19 @@ export async function salesFigures(ctx: Ctx): Promise<SalesFigures> {
           coalesce(sum(total_ht_cents) filter (where status = 'finalise' and valid_until < ${today}), 0) as expired_ht,
           count(*) filter (where status = 'accepte' and not invoiced) as to_invoice,
           coalesce(sum(total_ht_cents) filter (where status = 'accepte' and not invoiced), 0) as to_invoice_ht,
-          count(*) filter (where status <> 'brouillon' and issue_date >= ${since}) as issued90,
-          count(*) filter (where status = 'accepte' and issue_date >= ${since}) as signed90,
-          coalesce(sum(total_ht_cents) filter (where status <> 'brouillon' and issue_date >= ${since}), 0) as issued_ht90,
+          -- Taux de signature par affaire : les versions d'un même devis comptent une fois,
+          -- les devis annulés (sans suite) ne comptent pas.
+          count(distinct affaire) filter (where status <> 'brouillon' and coalesce(closed_reason, '') <> 'annule' and issue_date >= ${since}) as issued90,
+          count(distinct affaire) filter (where status = 'accepte' and issue_date >= ${since}) as signed90,
+          (select coalesce(sum(m), 0) from (
+            select max(total_ht_cents) as m from documents d2
+            where d2.deleted_at is null and d2.type = 'devis' and d2.status <> 'brouillon' and coalesce(d2.closed_reason, '') <> 'annule' and d2.issue_date >= ${since}
+            group by coalesce(d2.variant_group_id, d2.id)
+          ) g) as issued_ht90,
           coalesce(sum(total_ht_cents) filter (where status = 'accepte' and issue_date >= ${since}), 0) as signed_ht90
         from (
-          select d.*, (d.imported_invoiced or exists (select 1 from documents f where f.source_id = d.id and f.type = 'facture' and f.status <> 'brouillon' and f.deleted_at is null)) as invoiced
+          select d.*, coalesce(d.variant_group_id, d.id) as affaire,
+            (d.imported_invoiced or exists (select 1 from documents f where f.source_id = d.id and f.type = 'facture' and f.status <> 'brouillon' and f.deleted_at is null)) as invoiced
           from documents d where d.deleted_at is null and d.type = 'devis'
         ) x`)) as unknown as { rows: Record<string, unknown>[] };
       const r = q.rows[0] ?? {};

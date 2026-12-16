@@ -675,8 +675,10 @@ export type CatalogImport = typeof catalogImports.$inferSelect;
  * brouillon : modifiable, sans numéro.
  * finalise : numéroté et figé (devis envoyé / facture émise). Plus aucune modification possible.
  * accepte / refuse : réponse du client à un devis.
+ * annule : devis classé sans suite par l'entreprise (ou version non retenue) — ni signé ni refusé,
+ * il sort du pipeline et des taux de conversion.
  */
-export const documentStatus = pgEnum("document_status", ["brouillon", "finalise", "accepte", "refuse"]);
+export const documentStatus = pgEnum("document_status", ["brouillon", "finalise", "accepte", "refuse", "annule"]);
 /** « remise » : ligne générée par une option de fin de document (remise globale, par taux de TVA). */
 export const lineKind = pgEnum("line_kind", ["article", "section", "deduction", "remise"]);
 
@@ -738,6 +740,15 @@ export const documents = pgTable(
     /** Suivi commercial d'un devis (pipeline) : prochaine action prévue et note libre. */
     followUpOn: date("follow_up_on", { mode: "string" }),
     followUpNote: text("follow_up_note"),
+    /**
+     * Versions d'un même devis (ex. une en Panasonic, une en Midea) : même identifiant de groupe
+     * (celui de la première version). Une seule affaire dans les statistiques.
+     */
+    variantGroupId: uuid("variant_group_id"),
+    /** Nom de la version, imprimé sur le devis (« Panasonic », « Option économique »…). */
+    variantLabel: text("variant_label"),
+    /** Devis annulé : « annule » (sans suite) ou « version_non_retenue » (une autre version a été signée). */
+    closedReason: text("closed_reason"),
     /** Lien de consultation / signature envoyé au client (empreinte du jeton). */
     shareTokenHash: text("share_token_hash"),
     shareExpiresAt: timestamp("share_expires_at", { withTimezone: true }),
@@ -771,6 +782,7 @@ export const documents = pgTable(
     index("documents_org_type_idx").on(t.orgId, t.type, t.createdAt),
     index("documents_org_client_idx").on(t.orgId, t.clientId),
     index("documents_org_source_idx").on(t.orgId, t.sourceId),
+    index("documents_org_variant_idx").on(t.orgId, t.variantGroupId),
     check("documents_number_ck", sql`(${t.status} = 'brouillon') = (${t.number} is null)`),
   ],
 );

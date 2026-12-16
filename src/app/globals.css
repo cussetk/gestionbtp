@@ -249,3 +249,24 @@ html[data-nav="pending"] {
   border: 3px solid var(--color-brand-600);
   box-shadow: 0 2px 6px rgb(11 53 80 / 0.25);
 }
+
+/* Barres de défilement horizontales bien visibles et faciles à attraper à la souris (pipeline). */
+.scroll-x-visible {
+  scrollbar-width: auto;
+  scrollbar-color: var(--color-slate-400, #94a3b8) var(--color-slate-100, #f1f5f9);
+}
+.scroll-x-visible::-webkit-scrollbar {
+  height: 14px;
+}
+.scroll-x-visible::-webkit-scrollbar-track {
+  background: var(--color-slate-100, #f1f5f9);
+  border-radius: 9999px;
+}
+.scroll-x-visible::-webkit-scrollbar-thumb {
+  background: var(--color-slate-400, #94a3b8);
+  border-radius: 9999px;
+  border: 3px solid var(--color-slate-100, #f1f5f9);
+}
+.scroll-x-visible::-webkit-scrollbar-thumb:hover {
+  background: var(--color-brand-600);
+}

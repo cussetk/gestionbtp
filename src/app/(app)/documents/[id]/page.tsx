@@ -5,15 +5,16 @@ import { can } from "@/lib/permissions";
 import { loadOr404 } from "@/lib/page-helpers";
 import { euros, unitShort } from "@/lib/catalog";
 import { formatDateTime, formatIsoDate } from "@/lib/dates";
-import { balanceDue, balanceSplit, DOC_LABELS, formatQuantity, type DocKind } from "@/lib/documents";
+import { balanceDue, balanceSplit, displayStatus, DOC_LABELS, formatQuantity, type DocKind } from "@/lib/documents";
 import { PAYMENT_METHOD_LABELS } from "@/lib/validation";
 import { formatRate } from "@/lib/tax";
 import { editorInitialFrom } from "@/lib/document-editor-data";
-import { clientForEditor, editorOptions, getDocument } from "@/server/documents";
+import { clientForEditor, editorOptions, getDocument, getQuoteVersions } from "@/server/documents";
 import { Card, Icon, PageHeader, SectionTitle, buttonStyles, cx } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { DocumentEditor } from "@/components/documents/document-editor";
-import { DocumentActions, DuplicateButton } from "@/components/documents/document-actions";
+import { DocumentActions, DuplicateButton, VersionButton } from "@/components/documents/document-actions";
+import { VersionsCard, type VersionRow } from "@/components/documents/versions-card";
 import { FollowUpButton } from "@/components/pipeline/follow-up";
 import { DocStatusBadge } from "@/components/documents/doc-status";
 import { OrderFromDocument } from "@/components/purchases/order-from-document";
@@ -49,6 +50,15 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
   const back = isQuote ? "/devis" : "/factures";
   const canEdit = can(session, isQuote ? "devis.modifier" : "factures.emettre");
   const canSend = can(session, isQuote ? "devis.envoyer" : "factures.emettre");
+  const versions: VersionRow[] = isQuote
+    ? (await getQuoteVersions(ctx, doc.id)).map((v) => ({
+        id: v.id,
+        number: v.number,
+        label: v.label,
+        totalHtCents: v.totalHtCents,
+        display: displayStatus({ type: "devis", status: v.status, closedReason: v.closedReason, validUntil: v.validUntil, dueDate: null, totalTtcCents: v.totalTtcCents, paidCents: 0, creditedCents: 0 }, today),
+      }))
+    : [];
 
   // ─── Brouillon : éditeur ────────────────────────────────────────────────
   if (doc.status === "brouillon" && canEdit) {
@@ -57,10 +67,11 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
       <>
         <PageHeader
           back={back}
-          title={`${label.title} (brouillon)`}
+          title={`${label.title} (brouillon)${doc.variantLabel ? `, version ${doc.variantLabel}` : ""}`}
           subtitle={source ? `${type === "avoir" ? "Sur la facture" : "D'après le devis"} n° ${source.number}` : "Pas encore numéroté : modifiable librement"}
           action={
             <div className="flex items-center gap-1">
+              {type === "devis" && <VersionButton id={doc.id} />}
               {(type === "devis" || type === "facture") && <DuplicateButton id={doc.id} />}
               <form action={deleteDraftAction}>
                 <input type="hidden" name="id" value={doc.id} />
@@ -71,6 +82,11 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
             </div>
           }
         />
+        {versions.length > 1 && (
+          <div className="mb-4">
+            <VersionsCard versions={versions} currentId={doc.id} canEdit={canEdit} draft />
+          </div>
+        )}
         <DocumentEditor
           type={type}
           mode="update"
@@ -102,7 +118,7 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
 
   // Matériel du chantier : commandes fournisseurs, sortie de stock, factures d'achat
   // Document repris : seul un devis accepté pas encore facturé est un chantier en cours.
-  const isJob = (type === "devis" || type === "facture") && doc.status !== "refuse" && (!imported || (isQuote && doc.status === "accepte" && !doc.importedInvoiced));
+  const isJob = (type === "devis" || type === "facture") && doc.status !== "refuse" && doc.status !== "annule" && (!imported || (isQuote && doc.status === "accepte" && !doc.importedInvoiced));
   const canBuy = isJob && can(session, "achats.gerer");
   const canStock = isJob && can(session, "stock.gerer");
   const [orders, purchaseInvoices, stock] = await Promise.all([
@@ -134,12 +150,14 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
             </Link>
             {doc.issueDate && `, ${formatIsoDate(doc.issueDate)}`}
             {doc.subject && <span className="block">{doc.subject}</span>}
+            {doc.variantLabel && <span className="block font-medium text-slate-700">Version {doc.variantLabel}</span>}
           </>
         }
       />
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-x-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <div className="space-y-4">
+          <VersionsCard versions={versions} currentId={doc.id} canEdit={canEdit && !imported} draft={false} />
           {imported && (
             <Card className="bg-slate-50 ring-slate-300">
               <p className="font-bold text-ink">

@@ -8,7 +8,7 @@
  *  - la validation est refusée tant qu'une mention obligatoire manque dans les réglages.
  */
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { getDb, withTenant, type Tx } from "@/db";
 import {
   catalogItems,
@@ -39,6 +39,7 @@ import {
   priceDocument,
   type DisplayStatus,
   type DocKind,
+  type DocStatus,
 } from "@/lib/documents";
 import { formatRate } from "@/lib/tax";
 import { normalizeSearch } from "@/lib/text";
@@ -97,6 +98,7 @@ export type DocumentListRow = Pick<
   | "createdAt"
   | "clientId"
   | "importSource"
+  | "variantLabel"
 > & { clientName: string; display: DisplayStatus };
 
 /** Devis : liste avec statut affiché (à signer, expiré, accepté à facturer, facturé…). */
@@ -137,6 +139,8 @@ export async function listDocuments(
         createdAt: documents.createdAt,
         clientId: documents.clientId,
         importSource: documents.importSource,
+        variantLabel: documents.variantLabel,
+        closedReason: documents.closedReason,
         clientName: clients.displayName,
         invoiced: sql<boolean>`("documents"."imported_invoiced" or exists (select 1 from documents f where f.source_id = "documents"."id" and f.type = 'facture' and f.status <> 'brouillon' and f.deleted_at is null))`,
       })
@@ -147,9 +151,9 @@ export async function listDocuments(
       .limit(Math.min(opts.limit ?? 300, 1000));
     return {
       today,
-      rows: rows.map(({ invoiced, ...r }) => ({
+      rows: rows.map(({ invoiced, closedReason, ...r }) => ({
         ...r,
-        display: displayStatus({ ...r, type: r.type as DocKind, invoiced }, today),
+        display: displayStatus({ ...r, type: r.type as DocKind, invoiced, closedReason }, today),
       })) as DocumentListRow[],
     };
   });
@@ -745,6 +749,15 @@ async function recordAcceptance(tx: Tx, orgId: string, doc: DocumentRow, p: Sign
     userAgent: p.userAgent?.slice(0, 300) ?? null,
   });
   await tx.update(documents).set({ status: "accepte", respondedAt: new Date() }).where(eq(documents.id, doc.id));
+  // Versions : le client en a choisi une, les autres ne sont pas « refusées » mais non retenues.
+  if (doc.variantGroupId) {
+    const siblings = and(eq(documents.variantGroupId, doc.variantGroupId), ne(documents.id, doc.id), isNull(documents.deletedAt));
+    await tx
+      .update(documents)
+      .set({ status: "annule", closedReason: "version_non_retenue", respondedAt: new Date() })
+      .where(and(siblings, sql`${documents.status} in ('finalise', 'refuse')`));
+    await tx.update(documents).set({ deletedAt: new Date() }).where(and(siblings, eq(documents.status, "brouillon")));
+  }
 }
 
 export async function acceptQuote(ctx: Ctx, id: string, p: SignaturePayload): Promise<void> {
@@ -765,6 +778,120 @@ export async function refuseQuote(ctx: Ctx, id: string): Promise<void> {
       .where(and(eq(documents.id, id), eq(documents.type, "devis"), eq(documents.status, "finalise")))
       .returning({ id: documents.id });
     if (updated.length === 0) throw new DocumentError("Seul un devis validé et sans réponse peut être marqué refusé.");
+  });
+}
+
+/** Classe un devis sans suite : ni signé ni refusé, il sort du pipeline et des taux de conversion. */
+export async function cancelQuote(ctx: Ctx, id: string): Promise<void> {
+  assertCan(ctx, "devis.envoyer");
+  await withTenant(ctx.orgId, async (tx) => {
+    const updated = await tx
+      .update(documents)
+      .set({ status: "annule", closedReason: "annule", followUpOn: null })
+      .where(and(eq(documents.id, id), eq(documents.type, "devis"), sql`${documents.status} in ('finalise', 'refuse')`, isNull(documents.deletedAt)))
+      .returning({ id: documents.id });
+    if (updated.length === 0) throw new DocumentError("Seul un devis validé, en attente ou refusé, peut être annulé.");
+  });
+}
+
+/** Remet un devis refusé ou annulé « en attente de réponse » (le client a changé d'avis, erreur de clic…). */
+export async function reopenQuote(ctx: Ctx, id: string): Promise<void> {
+  assertCan(ctx, "devis.envoyer");
+  await withTenant(ctx.orgId, async (tx) => {
+    const doc = await lockedDoc(tx, id);
+    if (doc.type !== "devis" || (doc.status !== "refuse" && doc.status !== "annule")) {
+      throw new DocumentError("Seul un devis refusé ou annulé peut être rouvert.");
+    }
+    if (doc.variantGroupId) {
+      const [signed] = await tx
+        .select({ number: documents.number })
+        .from(documents)
+        .where(and(eq(documents.variantGroupId, doc.variantGroupId), eq(documents.status, "accepte"), isNull(documents.deletedAt)));
+      if (signed) throw new DocumentError(`Le client a déjà signé une autre version (${signed.number}). Rouvrez plutôt celle-ci si besoin.`);
+    }
+    await tx.update(documents).set({ status: "finalise", closedReason: null, respondedAt: null }).where(eq(documents.id, id));
+  });
+}
+
+/**
+ * Nouvelle version d'un devis (autre marque, autre gamme…) : copie en brouillon, dans le même
+ * groupe. Toutes les versions comptent pour une seule affaire ; à la signature de l'une, les
+ * autres passent « version non retenue ».
+ */
+export async function createQuoteVersion(ctx: Ctx, id: string): Promise<{ id: string }> {
+  assertDocRight(ctx, "devis", "modifier");
+  return withTenant(ctx.orgId, async (tx) => {
+    const src = await lockedDoc(tx, id);
+    if (src.type !== "devis") throw new DocumentError("Seul un devis peut avoir des versions.");
+    if (src.importedAt) throw new DocumentError("Un devis repris d'un autre logiciel ne se décline pas.");
+    const group = src.variantGroupId ?? src.id;
+    const [signed] = await tx
+      .select({ number: documents.number })
+      .from(documents)
+      .where(and(or(eq(documents.variantGroupId, group), eq(documents.id, group)), eq(documents.status, "accepte"), isNull(documents.deletedAt)));
+    if (signed) throw new DocumentError(`Le client a déjà signé ${signed.number} : créez plutôt un nouveau devis.`);
+    if (!src.variantGroupId) await tx.update(documents).set({ variantGroupId: group }).where(eq(documents.id, src.id));
+    const bundle = await loadBundle(tx, ctx.orgId);
+    const today = localDate(bundle.org.timezone);
+    const newId = await newDraftFrom(tx, ctx, src, "devis", {
+      validUntil: addDays(today, bundle.settings.quoteValidityDays),
+      workDuration: src.workDuration,
+      workStartDate: src.workStartDate,
+      publicNotes: src.publicNotes,
+      variantGroupId: group,
+    });
+    await copyLines(tx, ctx.orgId, id, newId, { withDeductions: false });
+    await copyOptions(tx, ctx.orgId, id, newId, () => true);
+    await recompute(tx, ctx.orgId, newId);
+    return { id: newId };
+  });
+}
+
+export type QuoteVersion = {
+  id: string;
+  number: string | null;
+  label: string | null;
+  status: DocStatus;
+  closedReason: string | null;
+  totalHtCents: number;
+  totalTtcCents: number;
+  validUntil: string | null;
+};
+
+/** Les versions d'un devis, dans l'ordre de création (vide s'il n'en a pas). */
+export async function getQuoteVersions(ctx: Ctx, id: string): Promise<QuoteVersion[]> {
+  assertCan(ctx, "devis.voir");
+  return withTenant(ctx.orgId, async (tx) => {
+    const [doc] = await tx.select({ group: documents.variantGroupId }).from(documents).where(eq(documents.id, id));
+    if (!doc?.group) return [];
+    return tx
+      .select({
+        id: documents.id,
+        number: documents.number,
+        label: documents.variantLabel,
+        status: documents.status,
+        closedReason: documents.closedReason,
+        totalHtCents: documents.totalHtCents,
+        totalTtcCents: documents.totalTtcCents,
+        validUntil: documents.validUntil,
+      })
+      .from(documents)
+      .where(and(eq(documents.variantGroupId, doc.group), isNull(documents.deletedAt)))
+      .orderBy(documents.createdAt);
+  });
+}
+
+/** Nom d'une version (modifiable même après validation : c'est un repère, il ne change aucun montant). */
+export async function setVariantLabel(ctx: Ctx, id: string, label: string): Promise<void> {
+  assertDocRight(ctx, "devis", "modifier");
+  const value = label.trim().slice(0, 60) || null;
+  await withTenant(ctx.orgId, async (tx) => {
+    const updated = await tx
+      .update(documents)
+      .set({ variantLabel: value })
+      .where(and(eq(documents.id, id), eq(documents.type, "devis"), isNull(documents.deletedAt)))
+      .returning({ id: documents.id });
+    if (updated.length === 0) throw new NotFoundError("Devis introuvable");
   });
 }
 

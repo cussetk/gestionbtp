@@ -171,6 +171,7 @@ function anchorCondition(since: string) {
       and(
         eq(documents.type, "devis"),
         ne(documents.status, "refuse"),
+        ne(documents.status, "annule"),
         or(
           eq(documents.status, "accepte"),
           sql`exists (select 1 from documents c where c.source_id = ${documents.id} and c.type in ('acompte','facture') and c.status <> 'brouillon' and c.deleted_at is null)`,

@@ -8,7 +8,9 @@ import {
   createCreditNoteAction,
   createDepositAction,
   createInvoiceAction,
+  createVersionAction,
   duplicateAction,
+  quoteStatusAction,
   refuseAction,
   shareLinkAction,
   type ChainResult,
@@ -74,6 +76,35 @@ function ChainForm({
   );
 }
 
+/** Annuler (sans suite) ou rouvrir un devis. */
+function QuoteStatusForm({ id, op, icon, label, confirm, variant = "ghost" }: { id: string; op: "annuler" | "rouvrir"; icon: IconName; label: string; confirm?: string; variant?: keyof typeof buttonStyles }) {
+  const [state, formAction] = useActionState(quoteStatusAction, null);
+  return (
+    <form action={formAction}>
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="op" value={op} />
+      <SubmitButton variant={variant} className="w-full justify-start" confirm={confirm}>
+        <Icon name={icon} /> {label}
+      </SubmitButton>
+      {state && !state.ok && <FormError message={state.error} />}
+    </form>
+  );
+}
+
+/** Bouton compact pour l'en-tête d'un brouillon : « Dupliquer » ou « Nouvelle version ». */
+export function VersionButton({ id }: { id: string }) {
+  const [state, formAction] = useActionState(createVersionAction, null);
+  return (
+    <form action={formAction} className="contents">
+      <input type="hidden" name="id" value={id} />
+      <SubmitButton variant="ghost" className="px-3" pendingLabel="…">
+        <Icon name="plus" /> <span className="hidden sm:inline">Nouvelle version</span>
+      </SubmitButton>
+      {state && !state.ok && <span className="text-sm text-red-700">{state.error}</span>}
+    </form>
+  );
+}
+
 /** Bouton compact « Dupliquer » pour l'en-tête d'un brouillon. */
 export function DuplicateButton({ id }: { id: string }) {
   const [state, formAction] = useActionState(duplicateAction, null);
@@ -91,7 +122,7 @@ export function DuplicateButton({ id }: { id: string }) {
 export type ActionContext = {
   id: string;
   type: "devis" | "facture" | "acompte" | "avoir";
-  status: "brouillon" | "finalise" | "accepte" | "refuse";
+  status: "brouillon" | "finalise" | "accepte" | "refuse" | "annule";
   number: string;
   clientName: string;
   clientPhone: string | null;
@@ -144,7 +175,7 @@ export function DocumentActions({ c }: { c: ActionContext }) {
 
   return (
     <div className="space-y-2">
-      {c.can.send && <ActionButton icon="whatsapp" onClick={openSend} variant="primary">Envoyer au client</ActionButton>}
+      {c.can.send && !(isQuote && c.status === "annule") && <ActionButton icon="whatsapp" onClick={openSend} variant="primary">Envoyer au client</ActionButton>}
 
       {isQuote && c.status === "finalise" && c.can.send && (
         <>
@@ -156,7 +187,27 @@ export function DocumentActions({ c }: { c: ActionContext }) {
               <Icon name="ban" /> Refusé par le client
             </SubmitButton>
           </form>
+          <QuoteStatusForm
+            id={c.id}
+            op="annuler"
+            icon="archive"
+            label="Annuler (sans suite)"
+            confirm="Annuler ce devis ? Il ne sera compté ni comme signé ni comme refusé. Vous pourrez le rouvrir."
+          />
         </>
+      )}
+
+      {isQuote && (c.status === "refuse" || c.status === "annule") && c.can.send && (
+        <>
+          <QuoteStatusForm id={c.id} op="rouvrir" icon="clock" label="Rouvrir (le client a changé d'avis)" variant="secondary" />
+          {c.status === "refuse" && (
+            <QuoteStatusForm id={c.id} op="annuler" icon="archive" label="Classer sans suite plutôt que refusé" confirm="Ce devis ne comptera plus comme refusé dans vos taux de signature. Continuer ?" />
+          )}
+        </>
+      )}
+
+      {isQuote && !c.imported && (c.status === "finalise" || c.status === "refuse") && c.can.duplicate && (
+        <ChainForm action={createVersionAction} id={c.id} icon="plus" label="Créer une autre version" variant="secondary" />
       )}
 
       {isQuote && (c.status === "accepte" || c.status === "finalise") && c.can.invoice && !c.hasInvoice && (

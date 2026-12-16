@@ -36,6 +36,8 @@ export type PipelineCard = {
   stage: Stage;
   /** Jours depuis l'envoi (ou la création pour un brouillon). */
   ageDays: number;
+  /** Versions du même devis (Panasonic / Midea…) : une seule carte, une seule affaire. */
+  versions: { id: string; number: string | null; label: string | null; htCents: number }[];
 };
 
 function days(from: string, to: string): number {
@@ -64,6 +66,8 @@ export async function getPipeline(ctx: Ctx) {
         respondedAt: documents.respondedAt,
         followUpOn: documents.followUpOn,
         followUpNote: documents.followUpNote,
+        variantGroupId: documents.variantGroupId,
+        variantLabel: documents.variantLabel,
         invoicedOn: sql<string | null>`coalesce((select max(f.issue_date)::text from documents f where f.source_id = "documents"."id" and f.type = 'facture' and f.status <> 'brouillon' and f.deleted_at is null), case when "documents"."imported_invoiced" then "documents"."issue_date"::text end)`,
       })
       .from(documents)
@@ -72,6 +76,8 @@ export async function getPipeline(ctx: Ctx) {
         and(
           isNull(documents.deletedAt),
           eq(documents.type, "devis"),
+          // Devis annulés (sans suite, versions non retenues) : hors pipeline.
+          sql`${documents.status} <> 'annule'`,
           // Les dossiers clos ne restent visibles que 90 jours.
           or(sql`${documents.status} in ('brouillon', 'finalise')`, gte(documents.issueDate, since), sql`${documents.status} = 'accepte'`),
         ),
@@ -79,18 +85,32 @@ export async function getPipeline(ctx: Ctx) {
       .orderBy(desc(documents.createdAt))
       .limit(500);
 
-    const cards: PipelineCard[] = [];
+    type Row = (typeof rows)[number];
+    const stageOf = (r: Row): Stage | null => {
+      if (r.status === "brouillon") return "a_valider";
+      if (r.status === "refuse") return "perdu";
+      if (r.status === "accepte") {
+        if (r.invoicedOn) return r.invoicedOn < since ? null : "facture";
+        return "signe";
+      }
+      return r.validUntil && r.validUntil < today ? "expire" : "envoye";
+    };
+    // Une affaire = un devis, ou toutes ses versions. Carte : la version signée, sinon la plus avancée.
+    const RANK: Record<Stage, number> = { facture: 6, signe: 5, envoye: 4, expire: 3, a_valider: 2, perdu: 1 };
+    const groups = new Map<string, Row[]>();
     for (const r of rows) {
-      let stage: Stage;
-      if (r.status === "brouillon") stage = "a_valider";
-      else if (r.status === "refuse") stage = "perdu";
-      else if (r.status === "accepte") {
-        if (r.invoicedOn) {
-          if (r.invoicedOn < since) continue;
-          stage = "facture";
-        } else stage = "signe";
-      } else stage = r.validUntil && r.validUntil < today ? "expire" : "envoye";
+      const key = r.variantGroupId ?? r.id;
+      groups.set(key, [...(groups.get(key) ?? []), r]);
+    }
+
+    const cards: PipelineCard[] = [];
+    for (const members of groups.values()) {
+      const staged = members.map((m) => ({ m, stage: stageOf(m) }));
+      if (staged.some((x) => x.stage === null)) continue; // facturé il y a plus de 90 jours
+      staged.sort((a, b) => RANK[b.stage!] - RANK[a.stage!] || b.m.htCents - a.m.htCents);
+      const { m: r, stage } = staged[0];
       const createdOn = localDate(tz, r.createdAt);
+      const issued = members.map((m) => m.issueDate).filter((x): x is string => !!x).sort()[0] ?? null;
       cards.push({
         id: r.id,
         number: r.number,
@@ -98,16 +118,23 @@ export async function getPipeline(ctx: Ctx) {
         clientId: r.clientId,
         clientName: r.clientName,
         htCents: r.htCents,
-        issueDate: r.issueDate,
+        issueDate: issued ?? r.issueDate,
         validUntil: r.validUntil,
         createdOn,
         respondedOn: r.respondedAt ? localDate(tz, r.respondedAt) : null,
         followUpOn: r.followUpOn,
         followUpNote: r.followUpNote,
-        stage,
-        ageDays: days(r.issueDate ?? createdOn, today),
+        stage: stage!,
+        ageDays: days(issued ?? createdOn, today),
+        versions:
+          members.length > 1
+            ? [...members]
+                .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+                .map((m) => ({ id: m.id, number: m.number, label: m.variantLabel, htCents: m.htCents }))
+            : [],
       });
     }
+    cards.sort((a, b) => (b.createdOn < a.createdOn ? -1 : b.createdOn > a.createdOn ? 1 : 0));
 
     // Indicateurs sur 90 jours : devis émis, signés, délai moyen de signature.
     const issued = cards.filter((c) => c.issueDate && c.issueDate >= since);

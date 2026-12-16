@@ -145,6 +145,8 @@ export function buildDocData(input: BuildInput): DocData {
     const base = doc.depositPercent ? `Acompte de ${doc.depositPercent} % sur le devis n° ${source.number}` : `Acompte sur le devis n° ${source.number}`;
     subject = subject ? `${base} : ${subject}` : base;
   }
+  // Versions d'un devis : le client voit laquelle il a sous les yeux (« Version Panasonic »).
+  if (kind === "devis" && doc.variantLabel) subject = subject ? `${subject} (version ${doc.variantLabel})` : `Version ${doc.variantLabel}`;
 
   return {
     kind,

@@ -216,7 +216,7 @@ export async function createOrdersFromDocument(
   return withTenant(ctx.orgId, async (tx) => {
     const [doc] = await tx.select().from(documents).where(and(eq(documents.id, documentId), isNull(documents.deletedAt)));
     if (!doc) throw new NotFoundError("Document introuvable");
-    if (doc.status === "brouillon" || doc.status === "refuse") throw new PurchaseError("Commandez le matériel d'un devis validé ou accepté.");
+    if (doc.status === "brouillon" || doc.status === "refuse" || doc.status === "annule") throw new PurchaseError("Commandez le matériel d'un devis validé ou accepté.");
     const [existing] = await tx
       .select({ id: purchaseOrders.id })
       .from(purchaseOrders)
@@ -662,7 +662,7 @@ export async function costTargets(ctx: Ctx) {
       select d.id, d.type, d.status, d.number, d.subject, c.display_name as client
       from documents d join clients c on c.id = d.client_id
       where d.deleted_at is null and d.status <> 'brouillon' and d.type in ('devis', 'facture')
-        and d.status <> 'refuse'
+        and d.status not in ('refuse', 'annule')
       order by d.created_at desc limit 150`)) as unknown as { rows: { id: string; type: string; status: string; number: string; subject: string | null; client: string }[] };
     return rows.rows.map((r) => ({
       id: r.id,

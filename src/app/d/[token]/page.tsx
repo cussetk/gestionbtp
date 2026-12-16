@@ -72,6 +72,8 @@ export default async function SharedDocumentPage({ params }: PageProps<"/d/[toke
             </p>
           ) : d.status === "refuse" ? (
             <p className="text-slate-600">Ce devis a été marqué comme refusé.</p>
+          ) : d.status === "annule" ? (
+            <p className="text-slate-600">Ce devis n&apos;est plus d&apos;actualité. Contactez {d.companyName} pour toute question.</p>
           ) : d.expired ? (
             <p className="text-amber-800">Ce devis a expiré. Contactez {d.companyName} pour une nouvelle version.</p>
           ) : canSign ? (

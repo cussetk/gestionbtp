@@ -6,6 +6,7 @@ import { formatIsoDate } from "@/lib/dates";
 import { getPipeline, STAGES, type PipelineCard, type Stage } from "@/server/pipeline";
 import { PageHeader, cx } from "@/components/ui";
 import { FollowUpButton } from "@/components/pipeline/follow-up";
+import { BoardScroller } from "@/components/pipeline/board-scroller";
 
 export const metadata: Metadata = { title: "Pipeline des devis" };
 
@@ -47,7 +48,7 @@ export default async function PipelinePage() {
   const { stats } = p;
   const kpis = [
     { label: "En jeu", value: euros(stats.openHtCents), sub: `${stats.openCount} devis envoyé${stats.openCount > 1 ? "s" : ""}, HT` },
-    { label: "Taux de signature", value: stats.signRate === null ? "—" : `${Math.round(stats.signRate * 100)} %`, sub: `${stats.issuedCount} devis émis en 90 jours` },
+    { label: "Taux de signature", value: stats.signRate === null ? "—" : `${Math.round(stats.signRate * 100)} %`, sub: `${stats.issuedCount} affaire${stats.issuedCount > 1 ? "s" : ""} en 90 jours (versions comptées une fois)` },
     { label: "Délai de signature", value: stats.averageDelayDays === null ? "—" : `${stats.averageDelayDays} j`, sub: "en moyenne, entre envoi et signature" },
     { label: "Relances du jour", value: String(stats.followUpsDue), sub: "prévues aujourd'hui ou en retard" },
   ];
@@ -64,14 +65,14 @@ export default async function PipelinePage() {
         ))}
       </div>
 
-      <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-4 lg:mx-0 lg:px-0">
+      <BoardScroller stages={STAGES.map((s) => ({ key: s.key, label: s.label, count: p.cards.filter((c) => c.stage === s.key).length }))}>
         {STAGES.map((s) => {
           const cards = p.cards
             .filter((c) => c.stage === s.key)
             .sort((a, b) => (a.followUpOn ?? "9999").localeCompare(b.followUpOn ?? "9999") || b.ageDays - a.ageDays);
           const total = cards.reduce((t, c) => t + c.htCents, 0);
           return (
-            <section key={s.key} id={s.key} aria-labelledby={`h-${s.key}`} className="flex w-[82vw] max-w-80 shrink-0 snap-start scroll-mt-24 flex-col rounded-2xl bg-slate-100 p-2 sm:w-72">
+            <section key={s.key} id={s.key} aria-labelledby={`h-${s.key}`} className="flex w-[82vw] max-w-80 shrink-0 snap-start scroll-mt-24 scroll-ml-4 flex-col rounded-2xl bg-slate-100 p-2 sm:w-72">
               <header className="px-2 pb-2 pt-1">
                 <h2 id={`h-${s.key}`} className="flex items-center gap-2 font-bold text-ink">
                   <span className={cx("size-2.5 rounded-full", STAGE_TONE[s.key])} aria-hidden="true" />
@@ -95,6 +96,24 @@ export default async function PipelinePage() {
                         {c.number ?? "Brouillon"}, {meta(c)}
                       </span>
                     </Link>
+                    {c.versions.length > 1 && (
+                      <ul className="mt-2 space-y-1 border-t border-slate-100 pt-2" aria-label={`${c.versions.length} versions`}>
+                        {c.versions.map((v, i) => (
+                          <li key={v.id}>
+                            <Link
+                              href={`/documents/${v.id}`}
+                              className={cx("flex items-center gap-2 rounded-lg px-1.5 py-1 text-xs hover:bg-slate-50", v.id === c.id && "font-bold text-ink")}
+                            >
+                              <span className="grid size-5 shrink-0 place-items-center rounded-full bg-slate-100 text-[11px] font-bold text-slate-600">
+                                {String.fromCharCode(65 + i)}
+                              </span>
+                              <span className="min-w-0 flex-1 truncate">{v.label || v.number || "Brouillon"}</span>
+                              <span className="tabular-nums">{euros(v.htCents)}</span>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                     {c.followUpNote && <p className="mt-2 rounded-lg bg-slate-50 px-2 py-1.5 text-xs text-slate-700">{c.followUpNote}</p>}
                     {p.canEdit && (c.stage === "a_valider" || c.stage === "envoye" || c.stage === "expire" || c.stage === "signe") && (
                       <div className="mt-2">
@@ -107,7 +126,7 @@ export default async function PipelinePage() {
             </section>
           );
         })}
-      </div>
+      </BoardScroller>
     </>
   );
 }
