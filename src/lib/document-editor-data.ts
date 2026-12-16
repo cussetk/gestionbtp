@@ -35,7 +35,7 @@ export function editorInitialFrom(d: DocumentDetail, sites: { id: string; label:
           price: centsToInput(l.unitPriceCents),
           discount: l.discountBp ? String(l.discountBp / 100).replace(".", ",") : "",
           taxRateId: l.taxRateId,
-          unitCostCents: l.unitCostCents,
+          cost: centsToInput(l.unitCostCents),
         }),
       ),
     deductions: lines.filter((l) => l.kind === "deduction").map((l) => ({ designation: l.designation, totalHtCents: l.totalHtCents, taxRateBp: l.taxRateBp })),

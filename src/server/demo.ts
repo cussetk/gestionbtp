@@ -377,6 +377,7 @@ export async function seedDemoData(orgId: string, ownerId: string): Promise<void
         unitPriceCents: l.price ?? it.price,
         discountBp: 0,
         taxRateId: rate.id,
+        unitCostCents: null,
       };
     });
   const draft = async (type: "devis" | "facture", c: { id: string; siteId: string | null }, subject: string, ls: Line[], extra: { workStartDate?: string; serviceDate?: string } = {}) => {

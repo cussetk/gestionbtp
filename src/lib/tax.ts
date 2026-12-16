@@ -33,6 +33,20 @@ const AUTOLIQUIDATION: TaxRateDefault = {
   isDefault: false,
 };
 
+/**
+ * Guadeloupe, Martinique, La Réunion : exonération des produits listés à l'article 50 duodecies
+ * de l'annexe IV au CGI (art. 295-1-5° du CGI). À utiliser seulement si le matériel figure sur la
+ * liste ; la pose reste en principe taxable. À valider avec l'expert-comptable.
+ */
+export const EXONERE_DOM: TaxRateDefault = {
+  label: "Exonéré (matériel, art. 295 du CGI)",
+  rateBp: 0,
+  kind: "exonere",
+  mention: "Exonération de TVA, article 295-1-5° du CGI",
+  requiresAttestation: false,
+  isDefault: false,
+};
+
 const METROPOLE: TaxRateDefault[] = [
   { label: "Taux normal", rateBp: 2000, kind: "normal", mention: null, requiresAttestation: false, isDefault: true },
   {
@@ -65,6 +79,7 @@ const DOM_TVA: TaxRateDefault[] = [
     requiresAttestation: true,
     isDefault: false,
   },
+  EXONERE_DOM,
   AUTOLIQUIDATION,
 ];
 

@@ -74,6 +74,20 @@ function ChainForm({
   );
 }
 
+/** Bouton compact « Dupliquer » pour l'en-tête d'un brouillon. */
+export function DuplicateButton({ id }: { id: string }) {
+  const [state, formAction] = useActionState(duplicateAction, null);
+  return (
+    <form action={formAction} className="contents">
+      <input type="hidden" name="id" value={id} />
+      <SubmitButton variant="ghost" className="px-3" pendingLabel="…">
+        <Icon name="copy" /> <span className="hidden sm:inline">Dupliquer</span>
+      </SubmitButton>
+      {state && !state.ok && <span className="text-sm text-red-700">{state.error}</span>}
+    </form>
+  );
+}
+
 export type ActionContext = {
   id: string;
   type: "devis" | "facture" | "acompte" | "avoir";
@@ -167,7 +181,7 @@ export function DocumentActions({ c }: { c: ActionContext }) {
         </>
       )}
 
-      {c.can.duplicate && (isQuote || c.type === "facture") && <ChainForm action={duplicateAction} id={c.id} icon="copy" label="Dupliquer en brouillon" variant="ghost" />}
+      {c.can.duplicate && (isQuote || c.type === "facture") && <ChainForm action={duplicateAction} id={c.id} icon="copy" label={isQuote ? "Dupliquer le devis" : "Dupliquer la facture"} variant="secondary" />}
 
       {sheet === "send" && (
         <Sheet title={`Envoyer ${docWord}`} onClose={() => setSheet(null)}>

@@ -13,7 +13,7 @@ import { clientForEditor, editorOptions, getDocument } from "@/server/documents"
 import { Card, Icon, PageHeader, SectionTitle, buttonStyles, cx } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { DocumentEditor } from "@/components/documents/document-editor";
-import { DocumentActions } from "@/components/documents/document-actions";
+import { DocumentActions, DuplicateButton } from "@/components/documents/document-actions";
 import { FollowUpButton } from "@/components/pipeline/follow-up";
 import { DocStatusBadge } from "@/components/documents/doc-status";
 import { OrderFromDocument } from "@/components/purchases/order-from-document";
@@ -60,12 +60,15 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
           title={`${label.title} (brouillon)`}
           subtitle={source ? `${type === "avoir" ? "Sur la facture" : "D'après le devis"} n° ${source.number}` : "Pas encore numéroté : modifiable librement"}
           action={
-            <form action={deleteDraftAction}>
-              <input type="hidden" name="id" value={doc.id} />
-              <SubmitButton variant="ghost" className="px-3 text-red-700" pendingLabel="…" confirm="Supprimer ce brouillon ?">
-                <Icon name="archive" /> <span className="hidden sm:inline">Supprimer</span>
-              </SubmitButton>
-            </form>
+            <div className="flex items-center gap-1">
+              {(type === "devis" || type === "facture") && <DuplicateButton id={doc.id} />}
+              <form action={deleteDraftAction}>
+                <input type="hidden" name="id" value={doc.id} />
+                <SubmitButton variant="ghost" className="px-3 text-red-700" pendingLabel="…" confirm="Supprimer ce brouillon ?">
+                  <Icon name="archive" /> <span className="hidden sm:inline">Supprimer</span>
+                </SubmitButton>
+              </form>
+            </div>
           }
         />
         <DocumentEditor
@@ -76,6 +79,7 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
           franchise={options.franchise}
           canFinalize={canSend}
           showCost={options.showCost}
+          labourHourCostCents={options.labourHourCostCents}
           primeTypes={options.primeTypes}
         />
       </>

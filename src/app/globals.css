@@ -224,3 +224,28 @@ html[data-nav="pending"] {
 @media (prefers-reduced-motion: reduce) {
   html[data-nav="pending"]::before { animation: none; transform: scaleX(0.6); }
 }
+
+/* Curseur de remise (vue marge du devis) : piste colorée en ligne, pouce net et large pour le doigt. */
+.range-margin {
+  appearance: none;
+  height: 0.5rem;
+  border-radius: 9999px;
+  cursor: pointer;
+}
+.range-margin::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 9999px;
+  background: #fff;
+  border: 3px solid var(--color-brand-600);
+  box-shadow: 0 2px 6px rgb(11 53 80 / 0.25);
+}
+.range-margin::-moz-range-thumb {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 9999px;
+  background: #fff;
+  border: 3px solid var(--color-brand-600);
+  box-shadow: 0 2px 6px rgb(11 53 80 / 0.25);
+}

@@ -59,12 +59,13 @@ beforeAll(async () => {
 });
 
 describe("TVA par défaut selon la zone", () => {
-  it("Guadeloupe : 8,5 % par défaut, 2,1 % travaux avec attestation, autoliquidation", async () => {
+  it("Guadeloupe : 8,5 % par défaut, 2,1 % travaux avec attestation, exonéré, autoliquidation", async () => {
     const { taxRates } = await getSettings(gwada);
-    expect(taxRates.map((r) => [r.rateBp, r.isDefault, r.requiresAttestation])).toEqual([
-      [850, true, false],
-      [210, false, true],
-      [0, false, false],
+    expect(taxRates.map((r) => [r.rateBp, r.isDefault, r.requiresAttestation, r.kind])).toEqual([
+      [850, true, false, "normal"],
+      [210, false, true, "reduit"],
+      [0, false, false, "exonere"],
+      [0, false, false, "autoliquidation"],
     ]);
   });
   it("Métropole : 20 %, 10 % et 5,5 % avec attestation", async () => {
@@ -96,8 +97,8 @@ describe("gestion des taux", () => {
     await resetTaxRates(gwada);
     ({ taxRates } = await getSettings(gwada));
     const active = taxRates.filter((r) => r.active);
-    expect(active.map((r) => r.rateBp)).toEqual([850, 210, 0]);
-    expect(taxRates.filter((r) => !r.active)).toHaveLength(4); // historique conservé
+    expect(active.map((r) => r.rateBp)).toEqual([850, 210, 0, 0]);
+    expect(taxRates.filter((r) => !r.active)).toHaveLength(5); // historique conservé
   });
 
   it("une autre entreprise ne peut pas toucher ces taux", async () => {

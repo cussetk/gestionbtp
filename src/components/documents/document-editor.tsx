@@ -4,7 +4,7 @@ import Link from "@/components/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { finalizeAction, saveDraftAction, searchCatalogAction, searchClientsAction } from "@/app/(app)/documents/actions";
-import { UNITS, centsToInput, euros, parseEuros, type ItemKind, type Unit } from "@/lib/catalog";
+import { ITEM_KINDS, UNITS, centsToInput, euros, parseEuros, type ItemKind, type Unit } from "@/lib/catalog";
 import {
   DOC_LABELS,
   lineTotal,
@@ -19,6 +19,8 @@ import {
   type PrimeTreatment,
 } from "@/lib/documents";
 import { formatRate } from "@/lib/tax";
+import { marginBreakdown, marginLevel, type MarginLine } from "@/lib/margin";
+import { MarginPanel, pct, useMarginTarget } from "./margin-panel";
 import { Icon, buttonStyles, cx } from "../ui";
 
 type ClientOption = { id: string; name: string; city: string | null; type: string; sites: { id: string; label: string; city: string; addressLine1: string }[] };
@@ -61,7 +63,8 @@ export type EditorLine = {
   price: string;
   discount: string;
   taxRateId: string | null;
-  unitCostCents: number | null;
+  /** Coût d'achat unitaire HT, tel que saisi (vide : inconnu). */
+  cost: string;
 };
 
 export type EditorInitial = {
@@ -97,7 +100,7 @@ export function blankLine(kind: "article" | "section", defaultRateId: string | n
     price: "",
     discount: "",
     taxRateId: defaultRateId,
-    unitCostCents: null,
+    cost: "",
   };
 }
 
@@ -255,6 +258,7 @@ export function DocumentEditor({
   franchise,
   canFinalize,
   showCost,
+  labourHourCostCents = null,
   primeTypes = [],
 }: {
   type: DocKind;
@@ -264,6 +268,7 @@ export function DocumentEditor({
   franchise: boolean;
   canFinalize: boolean;
   showCost: boolean;
+  labourHourCostCents?: number | null;
   primeTypes?: PrimeOption[];
 }) {
   const router = useRouter();
@@ -296,7 +301,7 @@ export function DocumentEditor({
     unitPriceCents: parseEuros(l.price) ?? 0,
     discountBp: Math.round((Number(l.discount.replace(",", ".")) || 0) * 100),
     taxRateBp: rateBp(l.taxRateId),
-    unitCostCents: l.unitCostCents,
+    unitCostCents: showCost && l.cost.trim() ? parseEuros(l.cost) : null,
   }));
   const optionInputs = options.map(optionToInput);
   const totals = priceDocument(
@@ -306,8 +311,29 @@ export function DocumentEditor({
     ],
     optionInputs,
   );
-  const soldHt = computed.reduce((sum, l) => sum + lineTotal(l), 0);
-  const knownCost = lines.every((l) => l.kind === "section" || l.unitCostCents != null);
+  // Rentabilité : chaque ligne vendue, rattachée à sa section et à sa nature.
+  let section: string | null = null;
+  const marginLines: MarginLine[] = [];
+  lines.forEach((l, i) => {
+    if (l.kind === "section") {
+      section = l.designation.trim() || null;
+      return;
+    }
+    const c = computed[i];
+    marginLines.push({
+      key: l.key,
+      label: l.designation.trim(),
+      section,
+      itemKind: l.itemKind,
+      saleCents: lineTotal(c),
+      costCents: c.unitCostCents == null ? null : Math.round((c.quantityX1000 * c.unitCostCents) / 1000),
+    });
+  });
+  const remiseIndex = options.findIndex((o) => o.kind === "remise");
+  const remiseOption = remiseIndex >= 0 ? options[remiseIndex] : null;
+  const remiseBp = remiseOption ? (remiseOption.mode === "percent" ? (parsePercent(remiseOption.value) ?? 0) : null) : 0;
+  const marginTotal = showCost && type !== "avoir" ? marginBreakdown(marginLines, totals.discountCents, "nature").total : null;
+  const marginTarget = useMarginTarget();
   const attestationNeeded = !franchise && lines.some((l) => l.kind === "article" && taxRates.find((r) => r.id === l.taxRateId)?.requiresAttestation);
 
   function change(patch: Partial<typeof h>) {
@@ -351,7 +377,8 @@ export function DocumentEditor({
         price: centsToInput(i.salePriceCents),
         discount: "",
         taxRateId: i.taxRateId ?? defaultRate?.id ?? null,
-        unitCostCents: null,
+        // Heures de main-d'œuvre sans prix d'achat : coût horaire de l'entreprise, modifiable.
+        cost: centsToInput(i.purchasePriceCents ?? (i.kind === "main_oeuvre" && i.unit === "h" ? labourHourCostCents : null)),
       };
       if (emptyIndex >= 0 && prev.length === 1) return [line];
       return [...prev, line];
@@ -370,6 +397,17 @@ export function DocumentEditor({
   }
   function removeOption(key: string) {
     setOptions((prev) => prev.filter((o) => o.key !== key));
+    setDirty(true);
+  }
+  /** Curseur de la vue marge : pilote la première remise (en %), la crée ou l'enlève. */
+  function setGlobalRemise(bp: number) {
+    const value = String(bp / 100).replace(".", ",");
+    setOptions((prev) => {
+      const i = prev.findIndex((o) => o.kind === "remise");
+      if (i < 0) return bp > 0 ? [...prev, { ...blankOption("remise"), mode: "percent", value }] : prev;
+      if (bp === 0) return prev.filter((_, k) => k !== i);
+      return prev.map((o, k) => (k === i ? { ...o, mode: "percent", value } : o));
+    });
     setDirty(true);
   }
 
@@ -398,6 +436,7 @@ export function DocumentEditor({
         unitPriceCents: computed[i].unitPriceCents,
         discountBp: Math.min(10000, Math.max(0, computed[i].discountBp)),
         taxRateId: l.taxRateId,
+        unitCostCents: l.kind === "section" ? null : computed[i].unitCostCents,
       })),
       options: options.map((o, i) => ({
         kind: o.kind,
@@ -411,7 +450,11 @@ export function DocumentEditor({
     };
   }
 
-  const invalidLines = lines.filter((l, i) => l.kind === "article" && (parseQuantity(l.qty) === null || parseEuros(l.price || "0") === null || computed[i].discountBp > 10000));
+  const invalidLines = lines.filter(
+    (l, i) =>
+      l.kind === "article" &&
+      (parseQuantity(l.qty) === null || parseEuros(l.price || "0") === null || computed[i].discountBp > 10000 || (showCost && !!l.cost.trim() && parseEuros(l.cost) === null)),
+  );
   const invalidOptions = options.filter((o) => optionValueError(o) !== null);
 
   async function save(): Promise<boolean> {
@@ -473,7 +516,7 @@ export function DocumentEditor({
   const label = DOC_LABELS[type];
 
   return (
-    <div className="space-y-4 pb-36 md:pb-6">
+    <div className="space-y-4 pb-44 md:pb-6">
       {error && (
         <div role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800 ring-1 ring-red-200">
           <p className="font-bold">{error.error}</p>
@@ -595,7 +638,7 @@ export function DocumentEditor({
                 </div>
                 <LineTools index={index} count={lines.length} onMove={move} onRemove={() => remove(l.key)} />
               </div>
-              <div className={cx("mt-2 grid gap-2", franchise ? "grid-cols-[1fr_1fr_1.3fr] sm:grid-cols-[6rem_6rem_9rem_6rem_1fr]" : "grid-cols-[1fr_1fr_1.3fr] sm:grid-cols-[6rem_6rem_9rem_6rem_minmax(10rem,16rem)_1fr]")}>
+              <div className={cx("mt-2 grid gap-2", franchise ? "grid-cols-[1fr_1fr_1.3fr] sm:grid-cols-[6rem_6rem_9rem_6rem_1fr]" : "grid-cols-[1fr_1fr_1.3fr] sm:grid-cols-[6rem_6rem_9rem_6rem_minmax(8rem,16rem)_1fr]")}>
                 <label>
                   <span className="mb-0.5 block text-xs text-slate-500">Quantité</span>
                   <input className={cx("input py-2 text-right tabular-nums", parseQuantity(l.qty) === null && "ring-2 ring-red-400")} inputMode="decimal" value={l.qty} onChange={(e) => update(l.key, { qty: e.target.value })} />
@@ -631,9 +674,21 @@ export function DocumentEditor({
                   </label>
                 )}
                 <div className="col-span-full flex items-end justify-end pb-2 text-right sm:col-span-1">
-                  <span className="font-bold tabular-nums">{euros(total)}</span>
+                  <span className="whitespace-nowrap font-bold tabular-nums">{euros(total)}</span>
                 </div>
               </div>
+              {(showCost || !l.itemId) && (
+                <LineExtras
+                  line={l}
+                  index={index}
+                  showCost={showCost}
+                  saleCents={total}
+                  costCents={computed[index].unitCostCents == null ? null : Math.round((computed[index].quantityX1000 * computed[index].unitCostCents!) / 1000)}
+                  target={marginTarget}
+                  beforeGlobalDiscount={totals.discountCents > 0}
+                  onChange={(patch) => update(l.key, patch)}
+                />
+              )}
             </div>
           );
         })}
@@ -668,6 +723,10 @@ export function DocumentEditor({
           onChange={updateOption}
           onRemove={removeOption}
         />
+      )}
+
+      {showCost && type !== "avoir" && (
+        <MarginPanel lines={marginLines} discountCents={totals.discountCents} remiseBp={remiseBp} onRemise={setGlobalRemise} />
       )}
 
       <section className="grid gap-4 lg:grid-cols-[1fr_20rem]">
@@ -731,33 +790,47 @@ export function DocumentEditor({
               <dd className="tabular-nums">{euros(totals.netToPayCents)}</dd>
             </div>
           )}
-          {showCost && knownCost && totals.totalCostCents > 0 && (
-            <div className="flex justify-between border-t border-dashed border-slate-200 pt-2 text-sm text-slate-600">
-              <dt>Marge estimée</dt>
-              <dd className="tabular-nums">{euros(soldHt - totals.totalCostCents)}</dd>
-            </div>
-          )}
         </dl>
       </section>
 
       <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur md:sticky md:bottom-4 md:rounded-2xl md:border md:shadow-lg">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2">
-          <p className="min-w-0 flex-1 text-sm text-slate-600" role="status">
+          <p className="flex w-full items-baseline justify-between gap-3 text-sm text-slate-600 sm:block sm:w-auto sm:min-w-0 sm:flex-1" role="status">
             <span className="whitespace-nowrap font-bold text-ink">
               {euros(franchise ? totals.totalHtCents : totals.totalTtcCents)}
               {franchise ? "" : " TTC"}
               {totals.deductionCents + totals.primeCents > 0 && <span className="font-normal text-slate-600"> · client {euros(totals.netToPayCents)}</span>}
             </span>
-            <span className="block truncate text-xs">{pending ? "Enregistrement…" : dirty ? "Modifications non enregistrées" : (saved ?? "Brouillon")}</span>
+            <span className="min-w-0 truncate text-xs sm:block">
+              {marginTotal && marginTotal.saleCents > 0 && marginTotal.costCents > 0 && (
+                <span className="font-bold text-ink sm:hidden">Marge {pct(marginTotal.rateBp)} · </span>
+              )}
+              {pending ? "Enregistrement…" : dirty ? "Modifications non enregistrées" : (saved ?? "Brouillon")}
+            </span>
           </p>
+          {marginTotal && marginTotal.saleCents > 0 && marginTotal.costCents > 0 && (
+            <a
+              href="#marge-titre"
+              data-testid="margin-chip"
+              className={cx(
+                "hidden shrink-0 rounded-full px-2.5 py-1 text-sm font-bold tabular-nums ring-1 sm:inline-block",
+                { bon: "bg-emerald-50 text-emerald-800 ring-emerald-200", moyen: "bg-amber-50 text-amber-900 ring-amber-200", faible: "bg-red-50 text-red-800 ring-red-200" }[
+                  marginLevel(marginTotal.rateBp, marginTarget)
+                ],
+              )}
+              title="Taux de marque : voir la rentabilité"
+            >
+              Marge {pct(marginTotal.rateBp)}
+            </a>
+          )}
           <button type="button" onClick={onPreview} disabled={pending} className={cx(buttonStyles.ghost, "px-3")} title="Aperçu PDF">
             <Icon name="doc" /> <span className="hidden sm:inline">Aperçu</span>
           </button>
-          <button type="button" onClick={onSave} disabled={pending} className={cx(buttonStyles.secondary, "px-4")}>
+          <button type="button" onClick={onSave} disabled={pending} className={cx(buttonStyles.secondary, "flex-1 px-4 sm:flex-none")}>
             Enregistrer
           </button>
           {canFinalize && (
-            <button type="button" onClick={onFinalize} disabled={pending} className={cx(buttonStyles.primary, "px-4")}>
+            <button type="button" onClick={onFinalize} disabled={pending} className={cx(buttonStyles.primary, "flex-1 px-4 sm:flex-none")}>
               Valider
             </button>
           )}
@@ -765,6 +838,87 @@ export function DocumentEditor({
       </div>
 
       {picker && <CatalogPicker onPick={addItem} onClose={() => setPicker(false)} />}
+    </div>
+  );
+}
+
+/** Sous la ligne : nature (lignes libres) et coût d'achat avec la marge de la ligne. */
+function LineExtras({
+  line,
+  index,
+  showCost,
+  saleCents,
+  costCents,
+  target,
+  beforeGlobalDiscount,
+  onChange,
+}: {
+  line: EditorLine;
+  index: number;
+  showCost: boolean;
+  saleCents: number;
+  costCents: number | null;
+  target: number;
+  beforeGlobalDiscount: boolean;
+  onChange: (patch: Partial<EditorLine>) => void;
+}) {
+  const margin = costCents == null ? null : saleCents - costCents;
+  const rateBp = margin == null || saleCents <= 0 ? null : Math.round((margin * 10000) / saleCents);
+  const level = marginLevel(rateBp, target);
+  const badCost = !!line.cost.trim() && parseEuros(line.cost) === null;
+  return (
+    <div className="mt-2 flex flex-wrap items-end gap-2 border-t border-dashed border-slate-200 pt-2">
+      {!line.itemId && (
+        <label className="min-w-[9rem] flex-1 sm:flex-none">
+          <span className="mb-0.5 block text-xs text-slate-500">Nature</span>
+          <select
+            className="input py-2"
+            value={line.itemKind ?? ""}
+            onChange={(e) => onChange({ itemKind: (e.target.value || null) as ItemKind | null })}
+            aria-label={`Nature de la ligne ${index + 1}`}
+          >
+            <option value="">Non précisée</option>
+            {ITEM_KINDS.map((k) => (
+              <option key={k.key} value={k.key}>
+                {k.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {showCost && (
+        <>
+          <label className="w-[9rem]">
+            <span className="mb-0.5 block text-xs text-slate-500">Coût d&apos;achat unitaire HT</span>
+            <input
+              className={cx("input py-2 text-right tabular-nums", badCost && "ring-2 ring-red-400")}
+              inputMode="decimal"
+              value={line.cost}
+              onChange={(e) => onChange({ cost: e.target.value })}
+              placeholder="Inconnu"
+              aria-label={`Coût d'achat unitaire de la ligne ${index + 1}`}
+            />
+          </label>
+          <p className="ml-auto pb-2 text-right text-sm" data-testid={`line-margin-${index}`}>
+            {margin == null ? (
+              <span className="text-slate-400">Marge inconnue</span>
+            ) : (
+              <>
+                <span className="text-slate-500">{beforeGlobalDiscount ? "Marge avant remise globale " : "Marge "}</span>
+                <span className="font-bold tabular-nums">{euros(margin)}</span>{" "}
+                <span
+                  className={cx(
+                    "rounded-full px-1.5 py-0.5 text-xs font-bold tabular-nums",
+                    { bon: "bg-emerald-50 text-emerald-800", moyen: "bg-amber-50 text-amber-900", faible: "bg-red-50 text-red-800" }[level],
+                  )}
+                >
+                  {pct(rateBp)}
+                </span>
+              </>
+            )}
+          </p>
+        </>
+      )}
     </div>
   );
 }

@@ -529,6 +529,8 @@ export const documentLineInput = z.object({
   unitPriceCents: z.number().int().min(0).max(1_000_000_000),
   discountBp: z.number().int().min(0).max(10000),
   taxRateId: z.uuid().nullable().default(null),
+  /** Coût d'achat unitaire saisi à l'écran (pris en compte seulement avec le droit « prix d'achat »). */
+  unitCostCents: z.number().int().min(0).max(1_000_000_000).nullable().default(null),
 });
 export type DocumentLineInput = z.output<typeof documentLineInput>;
 

@@ -77,7 +77,7 @@ export function DashboardBoard({ available, visible, nodes }: { available: Board
       {shown.length === 0 && !editing ? (
         <p className="rounded-2xl border-2 border-dashed border-slate-300 px-6 py-10 text-center text-slate-600">Toutes les tuiles sont masquées. « Personnaliser » pour en afficher.</p>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {shown.map((key, i) => {
             const t = byKey.get(key);
             if (!t) return null;

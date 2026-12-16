@@ -239,6 +239,8 @@ export async function editorOptions(ctx: Ctx) {
       depositPercent: bundle.settings.depositPercent,
       timezone: bundle.org.timezone,
       showCost: can(ctx, "prix.achat"),
+      /** Coût horaire de la main-d'œuvre (réglages des chantiers), pour estimer la marge des heures. */
+      labourHourCostCents: can(ctx, "prix.achat") ? bundle.settings.labourHourCostCents : null,
       primeTypes: await tx
         .select({
           id: primeTypes.id,
@@ -261,7 +263,9 @@ export async function editorOptions(ctx: Ctx) {
 
 /**
  * Crée ou met à jour un brouillon (idempotent sur l'id fourni par l'appareil).
- * Les taux de TVA et les coûts d'achat sont relus en base : l'écran ne peut pas les imposer.
+ * Les taux de TVA sont relus en base : l'écran ne peut pas les imposer. Le coût d'achat saisi
+ * n'est retenu qu'avec le droit « prix d'achat » ; sinon on garde celui du catalogue ou celui
+ * déjà enregistré sur la ligne (un technicien ne l'efface pas en modifiant le devis).
  */
 export async function saveDraft(ctx: Ctx, input: DocumentDraftInput): Promise<{ id: string }> {
   assertDocRight(ctx, input.type, "modifier");
@@ -302,8 +306,24 @@ export async function saveDraft(ctx: Ctx, input: DocumentDraftInput): Promise<{ 
         : [],
     );
 
+    const costEditable = can(ctx, "prix.achat");
+    const previousCost = new Map<string, number>();
+    if (existing && !costEditable) {
+      const prev = await tx
+        .select({ designation: documentLines.designation, unitPriceCents: documentLines.unitPriceCents, cost: documentLines.unitCostCents })
+        .from(documentLines)
+        .where(eq(documentLines.documentId, input.id));
+      for (const p of prev) if (p.cost != null) previousCost.set(`${p.designation}|${p.unitPriceCents}`, p.cost);
+    }
+
     const newLines = input.lines.map((l, position) => {
       const item = l.itemId ? items.get(l.itemId) : undefined;
+      const unitCostCents =
+        l.kind === "section"
+          ? null
+          : costEditable
+            ? (l.unitCostCents ?? item?.cost ?? null)
+            : (item?.cost ?? previousCost.get(`${l.designation}|${l.unitPriceCents}`) ?? null);
       let rate = l.taxRateId ? rates.get(l.taxRateId) : defaultRate;
       if (!rate || (!rate.active && rate.id !== l.taxRateId)) rate = defaultRate ?? undefined;
       const taxRateId = franchise || l.kind === "section" ? null : (rate?.id ?? null);
@@ -326,7 +346,7 @@ export async function saveDraft(ctx: Ctx, input: DocumentDraftInput): Promise<{ 
         unit: l.unit,
         taxRateId,
         taxRateBp,
-        unitCostCents: item?.cost ?? null,
+        unitCostCents,
         totalHtCents: lineTotal(base),
       };
     });
@@ -1233,6 +1253,7 @@ export async function searchCatalogForDocument(ctx: Ctx, q: string) {
         reference: catalogItems.reference,
         unit: catalogItems.unit,
         salePriceCents: catalogItems.salePriceCents,
+        purchasePriceCents: catalogItems.purchasePriceCents,
         taxRateId: catalogItems.taxRateId,
         rateActive: taxRates.active,
       })
@@ -1241,7 +1262,12 @@ export async function searchCatalogForDocument(ctx: Ctx, q: string) {
       .where(and(...conditions))
       .orderBy(asc(sql`lower(${catalogItems.name})`))
       .limit(30);
-    return rows.map(({ rateActive, ...r }) => ({ ...r, taxRateId: rateActive ? r.taxRateId : null }));
+    const showCost = can(ctx, "prix.achat");
+    return rows.map(({ rateActive, purchasePriceCents, ...r }) => ({
+      ...r,
+      purchasePriceCents: showCost ? purchasePriceCents : null,
+      taxRateId: rateActive ? r.taxRateId : null,
+    }));
   });
 }
 
