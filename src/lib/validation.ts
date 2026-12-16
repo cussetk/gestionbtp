@@ -673,11 +673,20 @@ export const receiptInput = z.object({
 export type ReceiptInput = z.output<typeof receiptInput>;
 
 
+export const RECEIPT_KINDS = {
+  facture: "Facture du fournisseur",
+  ticket: "Ticket ou reçu",
+  aucun: "Sans justificatif (prélèvement, cotisation…)",
+} as const;
+
 export const purchaseInvoiceInput = z
   .object({
     id: uuidField.optional().or(z.literal("").transform(() => undefined)),
-    supplierId: z.uuid({ error: "Choisissez le fournisseur" }),
-    supplierNumber: requiredText("N° de facture", 60),
+    supplierId: z.string().trim().nullish(),
+    /** Fournisseur créé à la volée (nom seul) quand il n'est pas encore dans la liste. */
+    newSupplierName: optionalText(150),
+    receiptKind: z.enum(["facture", "ticket", "aucun"]).default("facture"),
+    supplierNumber: optionalText(60),
     invoiceDate: z.string({ error: "Date obligatoire" }).regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Date obligatoire" }),
     dueDate: isoDate,
     totalHt: euroField("Montant HT").refine((v) => v !== null, { error: "Montant HT obligatoire" }),
@@ -686,11 +695,27 @@ export const purchaseInvoiceInput = z
     purchaseOrderId: optionalUuid,
     documentId: optionalUuid,
     notes: optionalText(2000),
+    /** Payée tout de suite (dépense saisie depuis la trésorerie). */
+    paid: checkbox,
+    paidOn: isoDate,
+    paymentMethod: z.enum(["virement", "cheque", "especes", "carte", "prelevement"]).nullish(),
+    /** Prévision de trésorerie réglée par cette dépense. */
+    cashItemId: optionalUuid,
   })
-  .transform(({ totalHt, totalTax, ...rest }) => {
+  .superRefine((v, ctx) => {
+    const sid = v.supplierId && /^[0-9a-f-]{36}$/i.test(v.supplierId) ? v.supplierId : null;
+    if (!sid && !v.newSupplierName) ctx.addIssue({ code: "custom", path: ["supplierId"], message: "Choisissez le fournisseur ou saisissez son nom" });
+    if (v.receiptKind === "facture" && !v.supplierNumber) ctx.addIssue({ code: "custom", path: ["supplierNumber"], message: "N° de facture obligatoire" });
+    if (v.receiptKind !== "facture" && (v.totalTax ?? 0) > 0) {
+      ctx.addIssue({ code: "custom", path: ["totalTax"], message: "TVA déductible seulement avec une facture : saisissez le montant TTC en HT" });
+    }
+    if (v.paid && !v.paidOn) ctx.addIssue({ code: "custom", path: ["paidOn"], message: "Date du paiement obligatoire" });
+  })
+  .transform(({ totalHt, totalTax, supplierId, ...rest }) => {
     const ht = totalHt ?? 0;
-    const tax = totalTax ?? 0;
-    return { ...rest, totalHtCents: ht, totalTaxCents: tax, totalTtcCents: ht + tax };
+    const tax = rest.receiptKind === "facture" ? (totalTax ?? 0) : 0;
+    const sid = supplierId && /^[0-9a-f-]{36}$/i.test(supplierId) ? supplierId : null;
+    return { ...rest, supplierId: sid, totalHtCents: ht, totalTaxCents: tax, totalTtcCents: ht + tax };
   });
 export type PurchaseInvoiceInput = z.output<typeof purchaseInvoiceInput>;
 
@@ -1010,6 +1035,40 @@ export const cashItemInput = z
   .refine((v) => (v.amount ?? 0) > 0, { error: "Montant obligatoire", path: ["amount"] })
   .transform(({ amount, ...rest }) => ({ ...rest, amountCents: amount ?? 0 }));
 export type CashItemInput = z.output<typeof cashItemInput>;
+
+/** Encaissement saisi depuis la trésorerie : réparti sur des factures et/ou un acompte sur devis signé. */
+export const clientReceiptInput = z
+  .object({
+    clientId: uuidField,
+    paidOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Date invalide" }),
+    method: z.enum(["virement", "cheque", "especes", "carte", "prelevement"]),
+    reference: optionalText(80),
+    allocations: z.array(z.object({ documentId: uuidField, amountCents: z.number().int().positive() })).max(50),
+    deposit: z.object({ quoteId: uuidField, amountCents: z.number().int().positive() }).nullable().default(null),
+  })
+  .refine((v) => v.allocations.length > 0 || v.deposit, { error: "Choisissez au moins une facture ou un devis à régler." });
+export type ClientReceiptInput = z.output<typeof clientReceiptInput>;
+
+export const CASH_ENTRY_CATEGORIES = {
+  apport: "Apport du dirigeant ou des associés",
+  pret: "Prêt bancaire ou d'un tiers",
+  subvention: "Subvention ou aide",
+  remboursement: "Remboursement (fournisseur, assurance, trop-perçu)",
+  autre: "Autre entrée (hors vente)",
+} as const;
+
+export const cashEntryInput = z
+  .object({
+    category: z.enum(Object.keys(CASH_ENTRY_CATEGORIES) as [keyof typeof CASH_ENTRY_CATEGORIES, ...(keyof typeof CASH_ENTRY_CATEGORIES)[]]),
+    label: requiredText("Libellé", 120),
+    amount: euroField("Montant"),
+    receivedOn: requiredDate("Date"),
+    method: z.enum(["virement", "cheque", "especes", "carte", "prelevement"]),
+    reference: optionalText(80),
+  })
+  .refine((v) => (v.amount ?? 0) > 0, { error: "Montant obligatoire", path: ["amount"] })
+  .transform(({ amount, ...rest }) => ({ ...rest, amountCents: amount ?? 0 }));
+export type CashEntryInput = z.output<typeof cashEntryInput>;
 
 export const followUpInput = z.object({
   id: uuidField,

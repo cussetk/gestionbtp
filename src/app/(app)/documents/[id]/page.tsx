@@ -1,3 +1,4 @@
+import { itemFormOptions } from "@/server/catalog";
 import type { Metadata } from "next";
 import Link from "@/components/link";
 import { requireActiveSession, toCtx } from "@/lib/session";
@@ -95,6 +96,7 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
           franchise={options.franchise}
           canFinalize={canSend}
           showCost={options.showCost}
+          catalog={can(session, "catalogue.modifier") ? { options: await itemFormOptions(ctx), showPurchase: can(session, "prix.achat") } : null}
           labourHourCostCents={options.labourHourCostCents}
           primeTypes={options.primeTypes}
         />

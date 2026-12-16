@@ -13,7 +13,15 @@ import { archiveItem, CatalogError, createItem, updateDefaultCoef, updateItem } 
 import { abandonImport, applyImport, createImportDraft, ImportError, type ImportSummary } from "@/server/catalog-import";
 import { AI_MAX_BYTES, AI_MAX_FILES, AiExtractError, extractPriceGrid } from "@/server/ai-extract";
 
-export type FormState = { errors?: Record<string, string>; values?: Record<string, string>; ok?: string; at?: number };
+export type FormState = {
+  errors?: Record<string, string>;
+  values?: Record<string, string>;
+  ok?: string;
+  at?: number;
+  /** Article créé depuis l'éditeur de devis (sans redirection). */
+  savedId?: string;
+  savedKind?: string;
+};
 
 async function ctx() {
   return toCtx(await requireActiveSession());
@@ -48,6 +56,8 @@ export async function saveItemAction(_prev: FormState, form: FormData): Promise<
     throw err;
   }
   revalidatePath("/catalogue");
+  // Création depuis une ligne de devis : on reste sur le devis.
+  if (values.inline === "1") return { ok: "Article ajouté au catalogue", at: Date.now(), savedId: id, savedKind: parsed.data.kind };
   redirect(`/catalogue/${id}`);
 }
 

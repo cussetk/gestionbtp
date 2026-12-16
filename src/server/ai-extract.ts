@@ -152,3 +152,90 @@ export async function extractPriceGrid(files: AiFile[]): Promise<{ rows: RawRow[
     .join(" ");
   return { rows, notes: notes || null };
 }
+
+// ─── Lecture d'un justificatif de dépense ────────────────────────────────
+
+const RECEIPT_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["type", "fournisseur", "numero", "date", "total_ht", "tva", "total_ttc", "remarques"],
+  properties: {
+    type: { type: "string", enum: ["facture", "ticket", "autre"], description: "facture = facture nominative avec n° et TVA détaillée ; ticket = ticket de caisse ou reçu" },
+    fournisseur: { type: "string", description: "Nom du vendeur ou de l'organisme, vide si illisible" },
+    numero: { type: "string", description: "N° de facture ou de ticket, vide si absent" },
+    date: { type: "string", description: "Date du document au format AAAA-MM-JJ, vide si illisible" },
+    total_ht: { anyOf: [{ type: "number" }, { type: "null" }], description: "Total hors taxes en euros" },
+    tva: { anyOf: [{ type: "number" }, { type: "null" }], description: "Montant total de TVA en euros" },
+    total_ttc: { anyOf: [{ type: "number" }, { type: "null" }], description: "Total TTC (net à payer) en euros" },
+    remarques: { type: "string", description: "Ce qui mérite une vérification (montant illisible, plusieurs taux…), vide sinon" },
+  },
+} as const;
+
+export type ReceiptReading = {
+  kind: "facture" | "ticket" | "autre";
+  supplier: string;
+  number: string;
+  date: string | null;
+  htCents: number | null;
+  taxCents: number | null;
+  ttcCents: number | null;
+  notes: string | null;
+};
+
+/** Lit un justificatif (photo ou PDF) : rien n'est enregistré, l'utilisateur relit et valide. */
+export async function extractReceipt(file: AiFile): Promise<ReceiptReading> {
+  if (!isAiEnabled()) throw new AiExtractError("La lecture automatique n'est pas activée sur ce serveur.");
+  if (file.data.length > AI_MAX_BYTES) throw new AiExtractError("Fichier trop lourd pour la lecture (4 Mo maximum).");
+  const data = file.data.toString("base64");
+  const doc: ContentBlockParam =
+    file.mime === "application/pdf"
+      ? { type: "document", source: { type: "base64", media_type: "application/pdf", data } }
+      : file.mime === "image/jpeg" || file.mime === "image/png" || file.mime === "image/webp"
+        ? { type: "image", source: { type: "base64", media_type: file.mime, data } }
+        : (() => {
+            throw new AiExtractError("Format non pris en charge : photo (JPEG, PNG) ou PDF.");
+          })();
+  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, maxRetries: 2, timeout: 60_000 });
+  let message;
+  try {
+    message = await client.messages.create({
+      model: process.env.AI_MODEL || "claude-sonnet-5-5",
+      max_tokens: 1_000,
+      output_config: { effort: "low", format: { type: "json_schema", schema: RECEIPT_SCHEMA } },
+      messages: [
+        {
+          role: "user",
+          content: [
+            doc,
+            {
+              type: "text",
+              text: "Tu lis une facture ou un ticket reçu par un artisan. Recopie les informations demandées telles qu'écrites, sans rien deviner : laisse vide ou null ce qui est illisible.",
+            },
+          ],
+        },
+      ],
+    });
+  } catch (err) {
+    console.error("[ia] lecture de justificatif impossible", err instanceof Error ? err.message : err);
+    throw new AiExtractError("Le service de lecture ne répond pas. Saisissez les montants à la main.");
+  }
+  const text = message.content.find((b) => b.type === "text")?.text;
+  if (!text) throw new AiExtractError("Ce document n'a pas pu être lu.");
+  let p: { type: "facture" | "ticket" | "autre"; fournisseur: string; numero: string; date: string; total_ht: number | null; tva: number | null; total_ttc: number | null; remarques: string };
+  try {
+    p = JSON.parse(text);
+  } catch {
+    throw new AiExtractError("La lecture a échoué. Réessayez avec une photo plus nette.");
+  }
+  const cents = (n: number | null) => (typeof n === "number" && Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null);
+  return {
+    kind: p.type,
+    supplier: p.fournisseur.trim().slice(0, 150),
+    number: p.numero.trim().slice(0, 60),
+    date: /^\d{4}-\d{2}-\d{2}$/.test(p.date) ? p.date : null,
+    htCents: cents(p.total_ht),
+    taxCents: cents(p.tva),
+    ttcCents: cents(p.total_ttc),
+    notes: p.remarques.trim() || null,
+  };
+}

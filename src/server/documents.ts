@@ -40,6 +40,7 @@ import {
   type DisplayStatus,
   type DocKind,
   type DocStatus,
+  splitDepositTtc,
 } from "@/lib/documents";
 import { formatRate } from "@/lib/tax";
 import { normalizeSearch } from "@/lib/text";
@@ -55,6 +56,8 @@ export class DocumentError extends Error {
   constructor(
     message: string,
     public details: string[] = [],
+    /** Document resté en brouillon à terminer (lien proposé à l'utilisateur). */
+    public draftId: string | null = null,
   ) {
     super(message);
   }
@@ -1105,6 +1108,93 @@ export async function createDeposit(ctx: Ctx, quoteId: string, percent: number):
     );
     await recompute(tx, ctx.orgId, id);
     return { id };
+  });
+}
+
+/**
+ * Facture d'acompte d'un montant TTC reçu (encaissement depuis la trésorerie) : obligatoire dès
+ * qu'un acompte est versé. Ventilée par taux de TVA au prorata du devis, au centime près.
+ */
+export async function createDepositForAmount(ctx: Ctx, quoteId: string, ttcCents: number): Promise<{ id: string }> {
+  assertCan(ctx, "factures.emettre");
+  if (!Number.isInteger(ttcCents) || ttcCents <= 0) throw new DocumentError("Montant d'acompte invalide.");
+  return withTenant(ctx.orgId, async (tx) => {
+    const quote = await lockedDoc(tx, quoteId);
+    if (quote.type !== "devis" || quote.status !== "accepte") throw new DocumentError("L'acompte se fait sur un devis signé.");
+    const remaining = await quoteLeftToInvoice(tx, quote);
+    if (ttcCents > remaining) throw new DocumentError(`L'acompte dépasse ce qui reste à facturer sur ce devis (${formatEurosPlain(remaining)}).`);
+    const lines = await tx.select().from(documentLines).where(eq(documentLines.documentId, quoteId));
+    const byRate = new Map<string, { taxRateId: string | null; rateBp: number; baseCents: number }>();
+    for (const l of lines.filter((x) => x.kind === "article" || x.kind === "remise")) {
+      const key = `${l.taxRateId}-${l.taxRateBp}`;
+      const g = byRate.get(key) ?? { taxRateId: l.taxRateId, rateBp: l.taxRateBp, baseCents: 0 };
+      g.baseCents += l.totalHtCents;
+      byRate.set(key, g);
+    }
+    const groups = [...byRate.values()].filter((g) => g.baseCents > 0);
+    const split = splitDepositTtc(groups, ttcCents);
+    if (!split) throw new DocumentError("Ce montant ne se répartit pas au centime entre les taux de TVA du devis : ajustez-le d'un centime.");
+    const id = await newDraftFrom(tx, ctx, quote, "acompte", { sourceId: quote.id, serviceDate: null });
+    await tx.insert(documentLines).values(
+      groups.map((g, position) => ({
+        orgId: ctx.orgId,
+        documentId: id,
+        position,
+        kind: "article" as const,
+        itemKind: "prestation" as const,
+        designation: groups.length > 1 ? `Acompte sur le devis n° ${quote.number} (part à ${formatRate(g.rateBp)})` : `Acompte sur le devis n° ${quote.number}`,
+        quantityX1000: 1000,
+        unit: "forfait" as const,
+        unitPriceCents: split[position],
+        taxRateId: g.taxRateId,
+        taxRateBp: g.rateBp,
+        totalHtCents: split[position],
+      })),
+    );
+    await recompute(tx, ctx.orgId, id);
+    return { id };
+  });
+}
+
+/** Reste à facturer sur un devis : son TTC moins les acomptes déjà émis (hors avoirs). */
+async function quoteLeftToInvoice(tx: Tx, quote: DocumentRow): Promise<number> {
+  const [r] = await tx
+    .select({ billed: sql<number>`coalesce(sum(${documents.totalTtcCents} - ${documents.creditedCents}), 0)::int` })
+    .from(documents)
+    .where(and(eq(documents.sourceId, quote.id), eq(documents.type, "acompte"), ne(documents.status, "brouillon"), isNull(documents.deletedAt)));
+  return Math.max(0, quote.totalTtcCents - (r?.billed ?? 0));
+}
+
+export type OpenReceivable = {
+  id: string;
+  type: "facture" | "acompte";
+  number: string;
+  issueDate: string | null;
+  dueDate: string | null;
+  balanceCents: number;
+};
+export type SignedQuote = { id: string; number: string; subject: string | null; totalTtcCents: number; leftCents: number };
+
+/** Ce qu'un client peut régler : ses factures non soldées, et ses devis signés pas encore facturés (acompte). */
+export async function clientReceivables(ctx: Ctx, clientId: string): Promise<{ invoices: OpenReceivable[]; quotes: SignedQuote[] }> {
+  assertCan(ctx, "factures.emettre");
+  return withTenant(ctx.orgId, async (tx) => {
+    const docs = await tx
+      .select()
+      .from(documents)
+      .where(and(eq(documents.clientId, clientId), isNull(documents.deletedAt), ne(documents.status, "brouillon")))
+      .orderBy(asc(documents.issueDate));
+    const invoices = docs
+      .filter((d) => d.type === "facture" || d.type === "acompte")
+      .map((d) => ({ id: d.id, type: d.type as "facture" | "acompte", number: d.number!, issueDate: d.issueDate, dueDate: d.dueDate, balanceCents: balanceDue(d) }))
+      .filter((d) => d.balanceCents > 0);
+    const finalBilled = new Set(docs.filter((d) => d.type === "facture" && d.sourceId).map((d) => d.sourceId!));
+    const quotes: SignedQuote[] = [];
+    for (const q of docs.filter((d) => d.type === "devis" && d.status === "accepte" && !d.importedInvoiced && !finalBilled.has(d.id))) {
+      const left = await quoteLeftToInvoice(tx, q);
+      if (left > 0) quotes.push({ id: q.id, number: q.number!, subject: q.subject, totalTtcCents: q.totalTtcCents, leftCents: left });
+    }
+    return { invoices, quotes };
   });
 }
 

@@ -3,14 +3,14 @@ import Link from "@/components/link";
 import { requirePermission, toCtx } from "@/lib/session";
 import { loadOr404 } from "@/lib/page-helpers";
 import { centsToInput, euros } from "@/lib/catalog";
-import { formatIsoDate, localDate } from "@/lib/dates";
+import { formatDateTime, formatIsoDate, localDate } from "@/lib/dates";
 import { PAYMENT_METHOD_LABELS, PURCHASE_CATEGORIES } from "@/lib/validation";
 import { costTargets, getPurchaseInvoice, listOrders } from "@/server/purchases";
 import { supplierOptions } from "@/server/suppliers";
 import { Card, Icon, PageHeader, SectionTitle } from "@/components/ui";
-import { SubmitButton } from "@/components/submit-button";
 import { PurchaseInvoiceForm } from "@/components/purchases/purchase-invoice-form";
-import { deletePurchaseInvoiceAction, markPaidAction } from "../actions";
+import { DeleteExpenseButton, PaidPanel } from "@/components/purchases/paid-panel";
+import { RECEIPT_KINDS } from "@/lib/validation";
 
 export const metadata: Metadata = { title: "Facture d'achat" };
 
@@ -24,7 +24,11 @@ export default async function PurchaseInvoicePage({ params }: PageProps<"/factur
 
   return (
     <div className="lg:max-w-4xl">
-      <PageHeader back="/factures-achat" title={`Facture ${i.supplierNumber}`} subtitle={`${supplierName}, ${formatIsoDate(i.invoiceDate)}`} />
+      <PageHeader
+        back="/factures-achat"
+        title={i.receiptKind === "facture" ? `Facture ${i.supplierNumber}` : `Dépense ${supplierName}`}
+        subtitle={`${supplierName}, ${formatIsoDate(i.invoiceDate)}, ${RECEIPT_KINDS[i.receiptKind as keyof typeof RECEIPT_KINDS].toLowerCase()}`}
+      />
       <Card>
         <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <div>
@@ -63,50 +67,32 @@ export default async function PurchaseInvoicePage({ params }: PageProps<"/factur
             </dd>
           </div>
         </dl>
-        {file && (
-          <a href={`/factures-achat/${i.id}/fichier`} target="_blank" rel="noopener" className="mt-4 inline-flex min-h-11 items-center gap-2 font-bold text-brand-700">
-            <Icon name="doc" /> Voir la facture ({file.fileName})
-          </a>
+        {file ? (
+          <div className="mt-4">
+            <a href={`/factures-achat/${i.id}/fichier`} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center gap-2 font-bold text-brand-700">
+              <Icon name="doc" /> Voir le justificatif ({file.fileName})
+            </a>
+            {file.sha256 && (
+              <p className="text-xs text-slate-500" data-testid="file-proof">
+                Déposé {file.uploadedAt ? `le ${formatDateTime(file.uploadedAt, session.orgTimezone)}` : ""}, conservé tel quel. Empreinte SHA-256 :{" "}
+                <span className="font-mono break-all">{file.sha256}</span>
+              </p>
+            )}
+          </div>
+        ) : (
+          i.receiptKind !== "aucun" && (
+            <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Justificatif manquant : ajoutez la photo ou le PDF (Modifier, plus bas). À conserver 10 ans.</p>
+          )
         )}
       </Card>
 
       <Card className="mt-3">
-        {i.paidOn ? (
-          <form action={markPaidAction} className="flex flex-wrap items-center gap-3">
-            <input type="hidden" name="id" value={i.id} />
-            <input type="hidden" name="unpay" value="1" />
-            <p className="flex-1 font-bold text-emerald-800">
-              <Icon name="check" className="mr-1 inline size-5" />
-              Payée le {formatIsoDate(i.paidOn)}
-              {i.paymentMethod ? ` (${PAYMENT_METHOD_LABELS[i.paymentMethod].toLowerCase()})` : ""}
-            </p>
-            <SubmitButton variant="ghost" pendingLabel="…">
-              Annuler le paiement
-            </SubmitButton>
-          </form>
-        ) : (
-          <form action={markPaidAction} className="flex flex-wrap items-end gap-3">
-            <input type="hidden" name="id" value={i.id} />
-            <p className="w-full font-bold">
-              {i.dueDate ? (i.dueDate < today ? `En retard : échéance le ${formatIsoDate(i.dueDate)}` : `À payer avant le ${formatIsoDate(i.dueDate)}`) : "À payer"}
-            </p>
-            <label className="text-sm">
-              Payée le
-              <input type="date" name="paidOn" defaultValue={today} className="input mt-1" />
-            </label>
-            <label className="text-sm">
-              Moyen
-              <select name="method" className="input mt-1" defaultValue="virement">
-                {Object.entries(PAYMENT_METHOD_LABELS).map(([k, label]) => (
-                  <option key={k} value={k}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <SubmitButton>Marquer payée</SubmitButton>
-          </form>
-        )}
+        <PaidPanel
+          id={i.id}
+          today={today}
+          paidLabel={i.paidOn ? `Payée le ${formatIsoDate(i.paidOn)}${i.paymentMethod ? ` (${PAYMENT_METHOD_LABELS[i.paymentMethod].toLowerCase()})` : ""}` : null}
+          dueLabel={i.dueDate ? (i.dueDate < today ? `En retard : échéance le ${formatIsoDate(i.dueDate)}` : `À payer avant le ${formatIsoDate(i.dueDate)}`) : "À payer"}
+        />
       </Card>
 
       <details className="mt-6">
@@ -117,8 +103,10 @@ export default async function PurchaseInvoicePage({ params }: PageProps<"/factur
             orders={orders.filter((o) => o.status !== "brouillon").map((o) => ({ id: o.id, supplierId: o.supplierId, label: `${o.number} (${o.supplierName})` }))}
             targets={targets}
             hasFile={!!file}
+            fileLocked={!!file && !!i.paidOn}
             initial={{
               id: i.id,
+              receiptKind: i.receiptKind,
               supplierId: i.supplierId,
               supplierNumber: i.supplierNumber,
               invoiceDate: i.invoiceDate,
@@ -135,12 +123,11 @@ export default async function PurchaseInvoicePage({ params }: PageProps<"/factur
       </details>
 
       <SectionTitle>Suppression</SectionTitle>
-      <form action={deletePurchaseInvoiceAction}>
-        <input type="hidden" name="id" value={i.id} />
-        <SubmitButton variant="danger" confirm="Supprimer cette facture d'achat ?">
-          <Icon name="archive" /> Supprimer la facture
-        </SubmitButton>
-      </form>
+      {i.paidOn ? (
+        <p className="text-sm text-slate-600">Une dépense payée ne se supprime pas. Annulez d&apos;abord son paiement, avec un motif.</p>
+      ) : (
+        <DeleteExpenseButton id={i.id} />
+      )}
     </div>
   );
 }

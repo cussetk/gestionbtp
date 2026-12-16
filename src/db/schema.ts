@@ -1060,6 +1060,11 @@ export const purchaseInvoices = pgTable(
     paymentMethod: paymentMethod("payment_method"),
     /** Pointé sur le relevé bancaire (rapprochement). */
     bankCheckedOn: date("bank_checked_on", { mode: "string" }),
+    /**
+     * Pièce justificative : « facture » (TVA déductible), « ticket » (reçu, ticket de caisse)
+     * ou « aucun » (prélèvement, cotisation…). TVA à zéro hors facture.
+     */
+    receiptKind: text("receipt_kind").notNull().default("facture"),
     notes: text("notes"),
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
     ...syncColumns,
@@ -1073,6 +1078,7 @@ export const purchaseInvoices = pgTable(
     index("purchase_invoices_org_idx").on(t.orgId, t.invoiceDate),
     index("purchase_invoices_document_idx").on(t.orgId, t.documentId),
     check("purchase_invoices_amounts_ck", sql`${t.totalTtcCents} = ${t.totalHtCents} + ${t.totalTaxCents}`),
+    check("purchase_invoices_receipt_ck", sql`${t.receiptKind} in ('facture', 'ticket', 'aucun') and (${t.receiptKind} = 'facture' or ${t.totalTaxCents} = 0)`),
   ],
 );
 
@@ -1087,6 +1093,10 @@ export const purchaseInvoiceFiles = pgTable(
     fileName: text("file_name").notNull(),
     mime: text("mime").notNull(),
     data: bytea("data").notNull(),
+    /** Empreinte SHA-256 du fichier tel que reçu (preuve qu'il n'a pas été modifié) et horodatage du dépôt. */
+    sha256: text("sha256"),
+    uploadedAt: timestamp("uploaded_at", { withTimezone: true }).defaultNow(),
+    uploadedBy: uuid("uploaded_by").references(() => users.id, { onDelete: "set null" }),
     ...syncColumns,
   },
   (t) => [
@@ -1678,3 +1688,35 @@ export const cashItems = pgTable(
   ],
 );
 export type CashItem = typeof cashItems.$inferSelect;
+
+/**
+ * Entrées d'argent qui ne sont pas des ventes : apport, prêt, subvention, remboursement…
+ * (une vente s'encaisse toujours sur une facture). Comme un règlement client, une entrée
+ * ne se supprime pas : elle s'annule avec un motif.
+ */
+export const cashEntries = pgTable(
+  "cash_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    category: text("category").notNull(),
+    label: text("label").notNull(),
+    amountCents: integer("amount_cents").notNull(),
+    receivedOn: date("received_on", { mode: "string" }).notNull(),
+    method: paymentMethod("method").notNull(),
+    reference: text("reference"),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelledBy: uuid("cancelled_by").references(() => users.id, { onDelete: "set null" }),
+    cancelReason: text("cancel_reason"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    ...syncColumns,
+  },
+  (t) => [
+    index("cash_entries_org_idx").on(t.orgId, t.receivedOn),
+    check("cash_entries_amount_ck", sql`${t.amountCents} > 0`),
+    check("cash_entries_category_ck", sql`${t.category} in ('apport', 'pret', 'subvention', 'remboursement', 'autre')`),
+  ],
+);
+export type CashEntry = typeof cashEntries.$inferSelect;

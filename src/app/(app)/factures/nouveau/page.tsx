@@ -1,3 +1,4 @@
+import { itemFormOptions } from "@/server/catalog";
 import type { Metadata } from "next";
 import { requirePermission, toCtx } from "@/lib/session";
 import { can } from "@/lib/permissions";
@@ -28,6 +29,7 @@ export default async function NewInvoicePage({ searchParams }: PageProps<"/factu
         franchise={options.franchise}
         canFinalize={can(session, "factures.emettre")}
         showCost={options.showCost}
+          catalog={can(session, "catalogue.modifier") ? { options: await itemFormOptions(ctx), showPurchase: can(session, "prix.achat") } : null}
           labourHourCostCents={options.labourHourCostCents}
         primeTypes={options.primeTypes}
       />

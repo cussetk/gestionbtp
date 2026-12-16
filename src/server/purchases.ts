@@ -22,7 +22,7 @@ import {
   suppliers,
   type PurchaseOrder,
 } from "@/db/schema";
-import { assertCan } from "@/lib/permissions";
+import { assertCan, can } from "@/lib/permissions";
 import { addDays, formatIsoDate, localDate } from "@/lib/dates";
 import { unitShort } from "@/lib/catalog";
 import { companyAddress, identityLine } from "@/lib/legal-mentions";
@@ -31,6 +31,7 @@ import type { PurchaseInvoiceInput, PurchaseOrderDraftInput, ReceiptInput } from
 import { NotFoundError, type Ctx } from "./clients";
 import { allocateNumber, loadBundle } from "./settings";
 import { insertSerials, stockLevels, StockError, uniqueSerials } from "./stock";
+import { markCashItemDone } from "./treasury";
 import { renderDocumentPdf, type DocData } from "./pdf/document";
 import { stampIfDemo } from "./pdf/demo-stamp";
 
@@ -506,7 +507,8 @@ export async function sharedOrderPdf(token: string) {
 
 // ─── Factures d'achat ─────────────────────────────────────────────────────
 
-export const MAX_INVOICE_FILE = 3 * 1024 * 1024;
+/** Limite d'envoi (Vercel : 4,5 Mo par requête). Au-delà, la photo est réduite dans le navigateur. */
+export const MAX_INVOICE_FILE = 4 * 1024 * 1024;
 
 export async function listPurchaseInvoices(ctx: Ctx, opts: { supplierId?: string; documentId?: string } = {}) {
   assertCan(ctx, "achats.gerer");
@@ -553,7 +555,7 @@ export async function getPurchaseInvoice(ctx: Ctx, id: string) {
       .where(and(eq(purchaseInvoices.id, id), isNull(purchaseInvoices.deletedAt)));
     if (!row) throw new NotFoundError("Facture d'achat introuvable");
     const [file] = await tx
-      .select({ fileName: purchaseInvoiceFiles.fileName, mime: purchaseInvoiceFiles.mime })
+      .select({ fileName: purchaseInvoiceFiles.fileName, mime: purchaseInvoiceFiles.mime, sha256: purchaseInvoiceFiles.sha256, uploadedAt: purchaseInvoiceFiles.uploadedAt })
       .from(purchaseInvoiceFiles)
       .where(eq(purchaseInvoiceFiles.invoiceId, id));
     return { ...row, file: file ?? null };
@@ -566,14 +568,27 @@ export async function savePurchaseInvoice(
   file?: { name: string; mime: string; data: Buffer } | null,
 ): Promise<{ id: string }> {
   assertCan(ctx, "achats.gerer");
-  if (file && file.data.length > MAX_INVOICE_FILE) throw new PurchaseError("Fichier trop lourd (3 Mo maximum).");
+  if (file && file.data.length > MAX_INVOICE_FILE) throw new PurchaseError("Fichier trop lourd (4 Mo maximum).");
   if (file && !["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(file.mime)) throw new PurchaseError("Format accepté : PDF ou photo (JPEG, PNG).");
-  return withTenant(ctx.orgId, async (tx) => {
-    const [supplier] = await tx.select({ id: suppliers.id, terms: suppliers.paymentTermsDays }).from(suppliers).where(and(eq(suppliers.id, input.supplierId), isNull(suppliers.deletedAt)));
+  const saved = await withTenant(ctx.orgId, async (tx) => {
+    // Fournisseur saisi par son nom : on reprend celui qui existe déjà, sinon on le crée.
+    let supplierId = input.supplierId;
+    if (!supplierId && input.newSupplierName) {
+      const [same] = await tx
+        .select({ id: suppliers.id })
+        .from(suppliers)
+        .where(and(isNull(suppliers.deletedAt), sql`lower(${suppliers.name}) = lower(${input.newSupplierName})`));
+      supplierId = same?.id ?? (await tx.insert(suppliers).values({ orgId: ctx.orgId, name: input.newSupplierName }).returning({ id: suppliers.id }))[0].id;
+    }
+    if (!supplierId) throw new PurchaseError("Choisissez le fournisseur.");
+    const [supplier] = await tx.select({ id: suppliers.id, terms: suppliers.paymentTermsDays }).from(suppliers).where(and(eq(suppliers.id, supplierId), isNull(suppliers.deletedAt)));
     if (!supplier) throw new NotFoundError("Fournisseur introuvable");
+    // Ticket ou dépense sans facture : pas de n° fournisseur, on en génère un repère unique.
+    const supplierNumber =
+      input.supplierNumber ?? `${input.receiptKind === "ticket" ? "TICKET" : "SANS-FACTURE"}-${input.invoiceDate}-${(input.id ?? crypto.randomUUID()).slice(0, 6).toUpperCase()}`;
     if (input.purchaseOrderId) {
       const [o] = await tx.select({ supplierId: purchaseOrders.supplierId }).from(purchaseOrders).where(eq(purchaseOrders.id, input.purchaseOrderId));
-      if (!o || o.supplierId !== input.supplierId) throw new PurchaseError("Ce bon de commande n'est pas chez ce fournisseur.");
+      if (!o || o.supplierId !== supplierId) throw new PurchaseError("Ce bon de commande n'est pas chez ce fournisseur.");
     }
     if (input.documentId) {
       const [d] = await tx.select({ id: documents.id }).from(documents).where(and(eq(documents.id, input.documentId), isNull(documents.deletedAt)));
@@ -584,16 +599,26 @@ export async function savePurchaseInvoice(
       .from(purchaseInvoices)
       .where(
         and(
-          eq(purchaseInvoices.supplierId, input.supplierId),
-          eq(purchaseInvoices.supplierNumber, input.supplierNumber),
+          eq(purchaseInvoices.supplierId, supplierId),
+          eq(purchaseInvoices.supplierNumber, supplierNumber),
           isNull(purchaseInvoices.deletedAt),
           input.id ? ne(purchaseInvoices.id, input.id) : undefined,
         ),
       );
     if (dup) throw new PurchaseError("Cette facture de ce fournisseur est déjà enregistrée.");
+    const [current] = input.id
+      ? await tx
+          .select({ paidOn: purchaseInvoices.paidOn, hasFile: sql<boolean>`exists (select 1 from ${purchaseInvoiceFiles} f where f.invoice_id = ${purchaseInvoices.id})` })
+          .from(purchaseInvoices)
+          .where(eq(purchaseInvoices.id, input.id))
+      : [];
+    if (file && current?.paidOn && current.hasFile) {
+      throw new PurchaseError("Le justificatif d'une dépense payée ne se remplace pas (il fait foi). Annulez d'abord le paiement si c'était le mauvais fichier.");
+    }
     const values = {
-      supplierId: input.supplierId,
-      supplierNumber: input.supplierNumber,
+      supplierId,
+      supplierNumber,
+      receiptKind: input.receiptKind,
       invoiceDate: input.invoiceDate,
       dueDate: input.dueDate ?? (supplier.terms != null ? addDays(input.invoiceDate, supplier.terms) : null),
       totalHtCents: input.totalHtCents,
@@ -603,6 +628,7 @@ export async function savePurchaseInvoice(
       purchaseOrderId: input.purchaseOrderId,
       documentId: input.documentId,
       notes: input.notes,
+      ...(input.paid && input.paidOn ? { paidOn: input.paidOn, paymentMethod: input.paymentMethod ?? "virement" } : {}),
     };
     let id = input.id;
     if (id) {
@@ -618,30 +644,54 @@ export async function savePurchaseInvoice(
       id = (await tx.insert(purchaseInvoices).values({ orgId: ctx.orgId, createdBy: ctx.userId, ...values }).returning({ id: purchaseInvoices.id }))[0].id;
     }
     if (file) {
+      // Justificatif conservé tel que reçu, avec son empreinte et l'heure du dépôt (preuve d'intégrité).
+      const proof = { fileName: file.name.slice(0, 150), mime: file.mime, data: file.data, sha256: createHash("sha256").update(file.data).digest("hex"), uploadedAt: new Date(), uploadedBy: ctx.userId };
       await tx
         .insert(purchaseInvoiceFiles)
-        .values({ invoiceId: id, orgId: ctx.orgId, fileName: file.name.slice(0, 150), mime: file.mime, data: file.data })
-        .onConflictDoUpdate({ target: purchaseInvoiceFiles.invoiceId, set: { fileName: file.name.slice(0, 150), mime: file.mime, data: file.data } });
+        .values({ invoiceId: id, orgId: ctx.orgId, ...proof })
+        .onConflictDoUpdate({ target: purchaseInvoiceFiles.invoiceId, set: proof });
     }
     return { id };
   });
+  // Dépense prévue réglée : la prévision passe à sa prochaine échéance.
+  if (input.cashItemId && can(ctx, "tresorerie.gerer")) await markCashItemDone(ctx, input.cashItemId).catch(() => undefined);
+  return saved;
 }
 
-export async function setPurchaseInvoicePaid(ctx: Ctx, id: string, paid: { paidOn: string; method: "virement" | "cheque" | "especes" | "carte" | "prelevement" } | null) {
+/**
+ * Marque une dépense payée, ou annule son paiement. L'annulation exige un motif, gardé
+ * dans les notes avec la date et le paiement annulé : rien ne disparaît sans trace.
+ */
+export async function setPurchaseInvoicePaid(
+  ctx: Ctx,
+  id: string,
+  paid: { paidOn: string; method: "virement" | "cheque" | "especes" | "carte" | "prelevement" } | null,
+  reason?: string,
+) {
   assertCan(ctx, "achats.gerer");
   await withTenant(ctx.orgId, async (tx) => {
-    const updated = await tx
+    const [inv] = await tx.select().from(purchaseInvoices).where(and(eq(purchaseInvoices.id, id), isNull(purchaseInvoices.deletedAt))).for("update");
+    if (!inv) throw new NotFoundError("Facture d'achat introuvable");
+    if (paid) {
+      await tx.update(purchaseInvoices).set({ paidOn: paid.paidOn, paymentMethod: paid.method }).where(eq(purchaseInvoices.id, id));
+      return;
+    }
+    if (!inv.paidOn) return;
+    const why = (reason ?? "").trim().slice(0, 300);
+    if (!why) throw new PurchaseError("Indiquez pourquoi vous annulez ce paiement.");
+    const trace = `Paiement du ${inv.paidOn} annulé le ${new Date().toISOString().slice(0, 10)} : ${why}`;
+    await tx
       .update(purchaseInvoices)
-      .set({ paidOn: paid?.paidOn ?? null, paymentMethod: paid?.method ?? null })
-      .where(and(eq(purchaseInvoices.id, id), isNull(purchaseInvoices.deletedAt)))
-      .returning({ id: purchaseInvoices.id });
-    if (updated.length === 0) throw new NotFoundError("Facture d'achat introuvable");
+      .set({ paidOn: null, paymentMethod: null, bankCheckedOn: null, notes: inv.notes ? `${inv.notes}\n${trace}` : trace })
+      .where(eq(purchaseInvoices.id, id));
   });
 }
 
 export async function deletePurchaseInvoice(ctx: Ctx, id: string) {
   assertCan(ctx, "achats.gerer");
   await withTenant(ctx.orgId, async (tx) => {
+    const [inv] = await tx.select({ paidOn: purchaseInvoices.paidOn }).from(purchaseInvoices).where(eq(purchaseInvoices.id, id));
+    if (inv?.paidOn) throw new PurchaseError("Une dépense payée ne se supprime pas : annulez d'abord son paiement, avec un motif.");
     await tx.update(purchaseInvoices).set({ deletedAt: new Date() }).where(eq(purchaseInvoices.id, id));
   });
 }

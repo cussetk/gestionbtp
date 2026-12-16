@@ -4,9 +4,12 @@ import { requirePermission, toCtx } from "@/lib/session";
 import { centsToInput, euros } from "@/lib/catalog";
 import { formatIsoDate } from "@/lib/dates";
 import { getTreasury, HORIZON_WEEKS } from "@/server/treasury";
-import { Card, PageHeader, SectionTitle, cx } from "@/components/ui";
+import { recentMovements } from "@/server/cash";
+import { can } from "@/lib/permissions";
+import { CASH_ENTRY_CATEGORIES } from "@/lib/validation";
+import { Card, Icon, PageHeader, SectionTitle, buttonStyles, cx } from "@/components/ui";
 import { BarChart } from "@/components/dashboard/bar-chart";
-import { BalanceForm, CashItemButton } from "@/components/treasury/forms";
+import { BalanceForm, CancelEntryForm, CashItemButton } from "@/components/treasury/forms";
 import { cashItemAction } from "./actions";
 
 export const metadata: Metadata = { title: "Trésorerie" };
@@ -17,11 +20,28 @@ const short = (iso: string) => formatIsoDate(iso, "medium").replace(/ \d{4}$/, "
 export default async function TreasuryPage() {
   const session = await requirePermission("tresorerie.gerer");
   const t = await getTreasury(toCtx(session));
+  const movements = await recentMovements(toCtx(session));
+  const canCollect = can(session, "factures.emettre");
+  const canSpend = can(session, "achats.gerer");
   const staleDays = t.balanceOn ? Math.round((Date.parse(t.today) - Date.parse(t.balanceOn)) / 86_400_000) : null;
 
   return (
     <>
       <PageHeader title="Trésorerie" subtitle={`Prévision sur ${HORIZON_WEEKS} semaines à partir de votre solde bancaire`} />
+      {(canCollect || canSpend) && (
+        <div className="mb-4 grid grid-cols-2 gap-2 sm:flex">
+          {canCollect && (
+            <Link href="/tresorerie/encaissement" className={buttonStyles.primary}>
+              <Icon name="plus" /> Enregistrer un règlement
+            </Link>
+          )}
+          {canSpend && (
+            <Link href="/factures-achat/nouvelle?depuis=tresorerie" className={buttonStyles.secondary}>
+              <Icon name="camera" /> Nouvelle dépense
+            </Link>
+          )}
+        </div>
+      )}
 
       {t.balance === null ? (
         <Card className="mb-4 space-y-3">
@@ -136,6 +156,41 @@ export default async function TreasuryPage() {
         </>
       )}
 
+      {movements.length > 0 && (
+        <>
+          <SectionTitle>Derniers mouvements</SectionTitle>
+          <ul className="mb-6 divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70" data-testid="movements">
+            {movements.map((m) => (
+              <li key={m.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
+                <span className="w-16 shrink-0 text-xs tabular-nums text-slate-500">{short(m.on)}</span>
+                <span className={cx("min-w-0 flex-1", m.cancelled && "text-slate-400 line-through")}>
+                  {m.href ? (
+                    <Link href={m.href} className="block truncate font-medium hover:underline">
+                      {m.label}
+                    </Link>
+                  ) : (
+                    <span className="block truncate font-medium">{m.label}</span>
+                  )}
+                  <span className="block truncate text-xs text-slate-500">
+                    {m.entryId ? (CASH_ENTRY_CATEGORIES[m.detail as keyof typeof CASH_ENTRY_CATEGORIES] ?? m.detail) : m.detail}
+                    {m.missingReceipt && <span className="ml-1 rounded bg-amber-100 px-1 font-bold text-amber-900">justificatif manquant</span>}
+                  </span>
+                </span>
+                <span className={cx("shrink-0 font-bold tabular-nums", m.cancelled ? "text-slate-400 line-through" : m.amountCents > 0 ? "text-emerald-800" : "text-slate-700")}>
+                  {m.amountCents > 0 ? "+ " : "− "}
+                  {euros(Math.abs(m.amountCents))}
+                </span>
+                {m.entryId && !m.cancelled && (
+                  <span className="w-full pl-[4.75rem]">
+                    <CancelEntryForm id={m.entryId} />
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
       <SectionTitle action={<CashItemButton today={t.today} />}>Charges et rentrées prévues</SectionTitle>
       {t.items.length === 0 ? (
         <p className="rounded-2xl border-2 border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-600">
@@ -158,6 +213,11 @@ export default async function TreasuryPage() {
                 {euros(it.amountCents)}
               </span>
               <span className="flex w-full justify-end gap-1 sm:w-auto">
+                {it.direction === "sortie" && canSpend && (
+                  <Link href={`/factures-achat/nouvelle?prevu=${it.id}`} className="grid min-h-9 place-items-center rounded-lg px-2.5 text-sm font-bold text-brand-700 hover:bg-brand-50">
+                    Payée + justificatif
+                  </Link>
+                )}
                 <form action={cashItemAction}>
                   <input type="hidden" name="id" value={it.id} />
                   <input type="hidden" name="op" value="done" />

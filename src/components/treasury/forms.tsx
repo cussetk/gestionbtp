@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { saveCashItemAction, updateCashBalanceAction, type TreasuryState } from "@/app/(app)/tresorerie/actions";
+import { cancelCashEntryAction, saveCashItemAction, updateCashBalanceAction, type TreasuryState } from "@/app/(app)/tresorerie/actions";
 import { Sheet } from "../sheet";
 import { Field, FormError, Icon, TextInput, buttonStyles, cx } from "../ui";
 import { SubmitButton } from "../submit-button";
@@ -113,5 +113,23 @@ export function CashItemButton({ item, today }: { item?: CashItemView; today: st
         </Sheet>
       )}
     </>
+  );
+}
+
+/** Annuler une entrée hors vente : motif obligatoire, l'entrée reste visible, barrée. */
+export function CancelEntryForm({ id }: { id: string }) {
+  const [state, action] = useActionState<TreasuryState, FormData>(cancelCashEntryAction, {});
+  return (
+    <details className="text-xs">
+      <summary className="cursor-pointer font-bold text-slate-500">Annuler</summary>
+      <form action={action} className="mt-1 flex flex-wrap gap-2">
+        <input type="hidden" name="id" value={id} />
+        <input name="reason" required maxLength={300} placeholder="Motif" aria-label="Motif de l'annulation" className="input min-h-9 min-w-0 flex-1 py-1 text-sm" />
+        <SubmitButton variant="danger" className="min-h-9 px-3 text-sm" pendingLabel="…">
+          Annuler l&apos;entrée
+        </SubmitButton>
+        <FormError message={state.errors?._form} />
+      </form>
+    </details>
   );
 }

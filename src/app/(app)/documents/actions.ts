@@ -6,12 +6,13 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireActiveSession, toCtx } from "@/lib/session";
 import { ForbiddenError } from "@/lib/permissions";
-import { documentDraftInput, fieldErrors, formToObject, paymentRecordInput, signatureInput } from "@/lib/validation";
-import { NotFoundError } from "@/server/clients";
+import { clientInput, documentDraftInput, fieldErrors, formToObject, paymentRecordInput, signatureInput } from "@/lib/validation";
+import { createClient, NotFoundError } from "@/server/clients";
 import {
   acceptQuote,
   addPayment,
   cancelQuote,
+  clientForEditor,
   createCreditNote,
   createQuoteVersion,
   createDeposit,
@@ -235,6 +236,27 @@ export async function cancelPaymentAction(form: FormData) {
 export async function searchCatalogAction(q: string) {
   const c = await ctx();
   return searchCatalogForDocument(c, q.slice(0, 100));
+}
+
+export type QuickClientResult =
+  | { ok: true; client: NonNullable<Awaited<ReturnType<typeof clientForEditor>>> }
+  | { ok: false; errors: Record<string, string> };
+
+/** Création rapide d'un client depuis l'éditeur de devis (sans quitter le devis). */
+export async function quickClientAction(input: Record<string, string>): Promise<QuickClientResult> {
+  const c = await ctx();
+  const parsed = clientInput.safeParse({ ...input, id: crypto.randomUUID() });
+  if (!parsed.success) return { ok: false, errors: fieldErrors(parsed.error) };
+  try {
+    const { id } = await createClient(c, parsed.data);
+    const client = await clientForEditor(c, id);
+    if (!client) return { ok: false, errors: { _form: "Client introuvable après création." } };
+    revalidatePath("/clients");
+    return { ok: true, client };
+  } catch (err) {
+    if (err instanceof ForbiddenError) return { ok: false, errors: { _form: "Vous n'avez pas le droit de créer un client." } };
+    throw err;
+  }
 }
 
 export async function searchClientsAction(q: string) {

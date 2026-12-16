@@ -4,7 +4,7 @@
  */
 import { and, asc, eq, gt, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { withTenant } from "@/db";
-import { cashItems, clients, companySettings, documentPayments, documents, maintenanceContracts, organizations, purchaseInvoices, suppliers, taxRates } from "@/db/schema";
+import { cashEntries, cashItems, clients, companySettings, documentPayments, documents, maintenanceContracts, organizations, purchaseInvoices, suppliers, taxRates } from "@/db/schema";
 import { assertCan } from "@/lib/permissions";
 import { addDays, localDate } from "@/lib/dates";
 import { addMonths } from "@/lib/fluids";
@@ -40,7 +40,12 @@ export async function getTreasury(ctx: Ctx) {
         .select({ total: sql<number>`coalesce(sum(${purchaseInvoices.totalTtcCents}), 0)::int` })
         .from(purchaseInvoices)
         .where(and(isNull(purchaseInvoices.deletedAt), gt(purchaseInvoices.paidOn, balanceOn), sql`${purchaseInvoices.paidOn} <= ${today}`));
-      sinceIn = a?.total ?? 0;
+      // Entrées hors vente (apport, prêt, subvention…) non annulées.
+      const [e] = await tx
+        .select({ total: sql<number>`coalesce(sum(${cashEntries.amountCents}), 0)::int` })
+        .from(cashEntries)
+        .where(and(isNull(cashEntries.deletedAt), isNull(cashEntries.cancelledAt), gt(cashEntries.receivedOn, balanceOn), sql`${cashEntries.receivedOn} <= ${today}`));
+      sinceIn = (a?.total ?? 0) + (e?.total ?? 0);
       sinceOut = b?.total ?? 0;
     }
     const estimatedTodayCents = (s?.balance ?? 0) + sinceIn - sinceOut;
@@ -201,5 +206,17 @@ export async function markCashItemDone(ctx: Ctx, id: string): Promise<void> {
     if (!it) throw new NotFoundError("Prévision introuvable");
     if (it.everyMonths) await tx.update(cashItems).set({ nextOn: addMonths(it.nextOn, it.everyMonths) }).where(eq(cashItems.id, id));
     else await tx.update(cashItems).set({ active: false }).where(eq(cashItems.id, id));
+  });
+}
+
+/** Prévision de sortie à régler par une dépense réelle (pré-remplissage du formulaire). */
+export async function cashItemForExpense(ctx: Ctx, id: string) {
+  assertCan(ctx, "tresorerie.gerer");
+  return withTenant(ctx.orgId, async (tx) => {
+    const [it] = await tx
+      .select({ id: cashItems.id, label: cashItems.label, amountCents: cashItems.amountCents, nextOn: cashItems.nextOn, direction: cashItems.direction })
+      .from(cashItems)
+      .where(and(eq(cashItems.id, id), isNull(cashItems.deletedAt), eq(cashItems.active, true)));
+    return it && it.direction === "sortie" ? it : null;
   });
 }

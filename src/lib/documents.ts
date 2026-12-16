@@ -294,3 +294,24 @@ export function parseQuantity(raw: string): number | null {
 export function formatQuantity(x1000: number): string {
   return (x1000 / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 3 }).replace(/[  ]/g, " ");
 }
+
+/**
+ * Acompte d'un montant TTC donné (argent reçu) : répartit le HT par taux de TVA au prorata
+ * du devis, de sorte que HT + TVA (arrondie par taux, comme sur le document) tombe pile
+ * sur le montant reçu. Renvoie null si aucun découpage au centime n'y parvient.
+ */
+export function splitDepositTtc(groups: { rateBp: number; baseCents: number }[], ttcCents: number): number[] | null {
+  const positive = groups.map((g) => Math.max(0, g.baseCents));
+  const quoteTtc = groups.reduce((s, g, i) => s + positive[i] + Math.round((positive[i] * g.rateBp) / 10000), 0);
+  if (quoteTtc <= 0 || ttcCents <= 0) return null;
+  const ht = groups.map((g, i) => Math.round((positive[i] * ttcCents) / quoteTtc));
+  const ttcOf = (h: number[]) => h.reduce((s, v, i) => s + v + Math.round((v * groups[i].rateBp) / 10000), 0);
+  // Le plus gros groupe absorbe l'écart d'arrondi.
+  const big = positive.indexOf(Math.max(...positive));
+  for (let step = 0; step < 6; step++) {
+    const diff = ttcCents - ttcOf(ht);
+    if (diff === 0) return ht;
+    ht[big] += Math.round(diff / (1 + groups[big].rateBp / 10000)) || Math.sign(diff);
+  }
+  return ttcOf(ht) === ttcCents ? ht : null;
+}

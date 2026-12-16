@@ -3,7 +3,7 @@
 import Link from "@/components/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { finalizeAction, saveDraftAction, searchCatalogAction, searchClientsAction } from "@/app/(app)/documents/actions";
+import { finalizeAction, quickClientAction, saveDraftAction, searchCatalogAction, searchClientsAction } from "@/app/(app)/documents/actions";
 import { ITEM_KINDS, UNITS, centsToInput, euros, parseEuros, type ItemKind, type Unit } from "@/lib/catalog";
 import {
   DOC_LABELS,
@@ -21,7 +21,9 @@ import {
 import { formatRate } from "@/lib/tax";
 import { marginBreakdown, marginLevel, type MarginLine } from "@/lib/margin";
 import { MarginPanel, pct, useMarginTarget } from "./margin-panel";
-import { Icon, buttonStyles, cx } from "../ui";
+import { ItemForm, type ItemFormOptions } from "../item-form";
+import { Sheet } from "../sheet";
+import { FormError, Icon, buttonStyles, cx } from "../ui";
 
 type ClientOption = { id: string; name: string; city: string | null; type: string; sites: { id: string; label: string; city: string; addressLine1: string }[] };
 type RateOption = { id: string; label: string; rateBp: number; isDefault: boolean; requiresAttestation: boolean };
@@ -115,10 +117,80 @@ function useDebounced<T>(value: T, ms: number) {
 
 // ─── Choix du client ──────────────────────────────────────────────────────
 
+/** Création rapide d'un client sans quitter le devis : l'essentiel, le reste se complète plus tard. */
+function QuickClientForm({ initialName, onCreated, onCancel }: { initialName: string; onCreated: (c: ClientOption) => void; onCancel: () => void }) {
+  const [type, setType] = useState<"particulier" | "professionnel">("particulier");
+  const [f, setF] = useState<Record<string, string>>({ lastName: initialName, companyName: initialName });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [pending, start] = useTransition();
+  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => setF((p) => ({ ...p, [k]: e.target.value }));
+  const field = (k: string, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <label className="block">
+      <span className="mb-1 block text-sm font-medium text-slate-700">{label}</span>
+      <input className={cx("input", errors[k] && "ring-2 ring-red-400")} value={f[k] ?? ""} onChange={set(k)} aria-invalid={!!errors[k]} {...props} />
+      {errors[k] && <span className="mt-1 block text-sm font-bold text-red-600">{errors[k]}</span>}
+    </label>
+  );
+  function submit() {
+    setErrors({});
+    start(async () => {
+      const payload: Record<string, string> = { type, createSiteFromAddress: "on" };
+      for (const k of ["firstName", "lastName", "companyName", "phone", "email", "addressLine1", "postalCode", "city"]) {
+        if (type === "particulier" && k === "companyName") continue;
+        if (type === "professionnel" && (k === "firstName" || k === "lastName")) continue;
+        if (f[k]?.trim()) payload[k] = f[k].trim();
+      }
+      const r = await quickClientAction(payload);
+      if (r.ok) onCreated(r.client);
+      else setErrors(r.errors);
+    });
+  }
+  return (
+    <div className="space-y-3 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200" data-testid="quick-client">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-bold">Nouveau client</p>
+        <div role="radiogroup" aria-label="Type de client" className="inline-flex rounded-lg bg-white p-0.5 text-sm ring-1 ring-slate-200">
+          {(["particulier", "professionnel"] as const).map((t) => (
+            <button key={t} type="button" role="radio" aria-checked={type === t} onClick={() => setType(t)} className={cx("min-h-9 rounded-md px-3", type === t ? "bg-brand-600 font-bold text-white" : "text-slate-600")}>
+              {t === "particulier" ? "Particulier" : "Professionnel"}
+            </button>
+          ))}
+        </div>
+      </div>
+      {errors._form && <FormError message={errors._form} />}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {type === "particulier" ? (
+          <>
+            {field("lastName", "Nom *", { autoFocus: true })}
+            {field("firstName", "Prénom")}
+          </>
+        ) : (
+          <div className="sm:col-span-2">{field("companyName", "Raison sociale *", { autoFocus: true })}</div>
+        )}
+        {field("phone", "Téléphone", { inputMode: "tel" })}
+        {field("email", "E-mail", { inputMode: "email" })}
+        <div className="sm:col-span-2">{field("addressLine1", "Adresse")}</div>
+        {field("postalCode", "Code postal", { inputMode: "numeric" })}
+        {field("city", "Ville")}
+      </div>
+      <p className="text-xs text-slate-500">L&apos;adresse devient aussi le lieu d&apos;intervention. Elle est obligatoire pour facturer, pas pour le devis.</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={submit} disabled={pending} className={buttonStyles.primary}>
+          <Icon name="check" /> {pending ? "Création…" : "Créer et choisir ce client"}
+        </button>
+        <button type="button" onClick={onCancel} className={buttonStyles.ghost}>
+          Annuler
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function ClientPicker({ value, onChange }: { value: ClientOption | null; onChange: (c: ClientOption | null) => void }) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<ClientOption[]>([]);
   const [pending, start] = useTransition();
+  const [creating, setCreating] = useState(false);
   const debounced = useDebounced(q, 250);
 
   useEffect(() => {
@@ -140,18 +212,36 @@ function ClientPicker({ value, onChange }: { value: ClientOption | null; onChang
       </div>
     );
   }
+  if (creating) {
+    return (
+      <QuickClientForm
+        initialName={q}
+        onCancel={() => setCreating(false)}
+        onCreated={(c) => {
+          setCreating(false);
+          onChange(c);
+        }}
+      />
+    );
+  }
   return (
     <div>
-      <div className="relative">
-        <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-slate-400" />
-        <input
-          className="input pl-11"
-          placeholder="Rechercher un client (nom, téléphone, ville)…"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          aria-label="Rechercher un client"
-          autoFocus
-        />
+      <div className="flex gap-2">
+        <div className="relative min-w-0 flex-1">
+          <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-slate-400" />
+          <input
+            className="input pl-11"
+            placeholder="Rechercher un client (nom, téléphone, ville)…"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            aria-label="Rechercher un client"
+            autoFocus
+          />
+        </div>
+        <button type="button" onClick={() => setCreating(true)} className={cx(buttonStyles.secondary, "shrink-0 px-3")}>
+          <Icon name="plus" /> <span className="hidden sm:inline">Nouveau client</span>
+          <span className="sm:hidden">Nouveau</span>
+        </button>
       </div>
       <ul className="mt-2 max-h-72 divide-y divide-slate-100 overflow-y-auto rounded-xl ring-1 ring-slate-200" aria-busy={pending}>
         {results.map((c) => (
@@ -168,9 +258,9 @@ function ClientPicker({ value, onChange }: { value: ClientOption | null; onChang
         {results.length === 0 && !pending && (
           <li className="px-3 py-3 text-sm text-slate-500">
             Aucun client trouvé.{" "}
-            <Link href="/clients/nouveau" className="font-bold text-brand-700 underline">
-              Créer un client
-            </Link>
+            <button type="button" onClick={() => setCreating(true)} className="font-bold text-brand-700 underline">
+              Créer {q.trim() ? `« ${q.trim()} »` : "un client"}
+            </button>
           </li>
         )}
       </ul>
@@ -260,6 +350,7 @@ export function DocumentEditor({
   showCost,
   labourHourCostCents = null,
   primeTypes = [],
+  catalog = null,
 }: {
   type: DocKind;
   mode: "create" | "update";
@@ -270,7 +361,10 @@ export function DocumentEditor({
   showCost: boolean;
   labourHourCostCents?: number | null;
   primeTypes?: PrimeOption[];
+  /** Droit d'ajouter au catalogue depuis une ligne libre (options du formulaire d'article). */
+  catalog?: { options: ItemFormOptions; showPurchase: boolean } | null;
 }) {
+  const [catalogLine, setCatalogLine] = useState<{ key: string; itemId: string } | null>(null);
   const router = useRouter();
   const defaultRate = taxRates.find((r) => r.isDefault) ?? taxRates[0] ?? null;
   const [client, setClient] = useState<ClientOption | null>(initial.client);
@@ -517,6 +611,36 @@ export function DocumentEditor({
 
   return (
     <div className="space-y-4 pb-44 md:pb-6">
+      {catalog && catalogLine && (() => {
+        const l = lines.find((x) => x.key === catalogLine.key);
+        if (!l) return null;
+        const kind = l.itemKind ?? (l.unit === "h" ? "main_oeuvre" : l.unit === "forfait" ? "prestation" : "produit");
+        return (
+          <Sheet title="Ajouter au catalogue" onClose={() => setCatalogLine(null)} wide>
+            <p className="mb-3 text-sm text-slate-600">Repris de la ligne du devis : complétez si besoin, puis enregistrez. La ligne sera reliée à l&apos;article.</p>
+            <ItemForm
+              mode="create"
+              options={catalog.options}
+              showPurchase={catalog.showPurchase}
+              initial={{
+                id: catalogLine.itemId,
+                kind,
+                name: l.designation,
+                description: l.description,
+                unit: l.unit,
+                salePrice: l.price,
+                purchasePrice: l.cost,
+                pricingMode: "fixe",
+                taxRateId: l.taxRateId ?? "",
+              }}
+              onSaved={(item) => {
+                update(l.key, { itemId: item.id, itemKind: item.kind as ItemKind });
+                setCatalogLine(null);
+              }}
+            />
+          </Sheet>
+        );
+      })()}
       {error && (
         <div role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800 ring-1 ring-red-200">
           <p className="font-bold">{error.error}</p>
@@ -687,6 +811,7 @@ export function DocumentEditor({
                   target={marginTarget}
                   beforeGlobalDiscount={totals.discountCents > 0}
                   onChange={(patch) => update(l.key, patch)}
+                  onAddToCatalog={catalog && l.kind === "article" && !l.itemId && l.designation.trim() ? () => setCatalogLine({ key: l.key, itemId: crypto.randomUUID() }) : undefined}
                 />
               )}
             </div>
@@ -852,6 +977,7 @@ function LineExtras({
   target,
   beforeGlobalDiscount,
   onChange,
+  onAddToCatalog,
 }: {
   line: EditorLine;
   index: number;
@@ -861,6 +987,7 @@ function LineExtras({
   target: number;
   beforeGlobalDiscount: boolean;
   onChange: (patch: Partial<EditorLine>) => void;
+  onAddToCatalog?: () => void;
 }) {
   const margin = costCents == null ? null : saleCents - costCents;
   const rateBp = margin == null || saleCents <= 0 ? null : Math.round((margin * 10000) / saleCents);
@@ -885,6 +1012,12 @@ function LineExtras({
             ))}
           </select>
         </label>
+      )}
+      {onAddToCatalog && (
+        <button type="button" onClick={onAddToCatalog} className="min-h-11 rounded-lg px-2 text-sm font-bold text-brand-700 hover:bg-brand-50" data-testid={`add-to-catalog-${index}`}>
+          <Icon name="tag" className="mr-1 inline size-4" />
+          Ajouter au catalogue
+        </button>
       )}
       {showCost && (
         <>

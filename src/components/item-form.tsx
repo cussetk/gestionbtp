@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { saveItemAction, type FormState } from "@/app/(app)/catalogue/actions";
 import {
   ITEM_KINDS,
@@ -65,14 +65,24 @@ export function ItemForm({
   initial,
   options,
   showPurchase,
+  onSaved,
 }: {
   mode: "create" | "update";
   initial: Values;
   options: ItemFormOptions;
   /** Droit « prix.achat » : prix d'achat, coefficient, marge et fournisseur. */
   showPurchase: boolean;
+  /** Création depuis une ligne de devis : pas de redirection, l'article est rendu à l'appelant. */
+  onSaved?: (item: { id: string; kind: string }) => void;
 }) {
   const [state, action] = useActionState<FormState, FormData>(saveItemAction, {});
+  const notified = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (onSaved && state.savedId && state.at !== notified.current) {
+      notified.current = state.at;
+      onSaved({ id: state.savedId, kind: state.savedKind ?? "produit" });
+    }
+  }, [state, onSaved]);
   const v: Values = state.values ?? initial;
   const e = state.errors ?? {};
   const val = (k: string) => v[k] ?? "";
@@ -99,6 +109,7 @@ export function ItemForm({
   return (
     <form action={action} className="space-y-4" noValidate>
       <input type="hidden" name="mode" value={mode} />
+      {onSaved && <input type="hidden" name="inline" value="1" />}
       <input type="hidden" name="id" value={val("id")} />
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="pricingMode" value={pricingMode} />
@@ -275,8 +286,8 @@ export function ItemForm({
         <TextArea name="notes" defaultValue={val("notes")} error={e.notes} />
       </Field>
 
-      <div className="sticky bottom-20 z-20 lg:bottom-4">
-        <SubmitButton className="w-full shadow-lg lg:w-auto">{mode === "create" ? "Créer l'article" : "Enregistrer"}</SubmitButton>
+      <div className={cx("z-20", onSaved ? "sticky bottom-0 bg-white pb-1 pt-2" : "sticky bottom-20 lg:bottom-4")}>
+        <SubmitButton className="w-full shadow-lg lg:w-auto">{mode === "create" ? (onSaved ? "Ajouter au catalogue" : "Créer l'article") : "Enregistrer"}</SubmitButton>
       </div>
     </form>
   );
