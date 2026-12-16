@@ -311,10 +311,20 @@ export const taxRateInput = z
 export type TaxRateInput = z.output<typeof taxRateInput>;
 
 export const seriesInput = z.object({
-  docType: z.enum(["devis", "facture", "avoir", "acompte", "commande"]),
+  docType: z.enum(["devis", "facture", "avoir", "acompte", "commande", "intervention"]),
   pattern: z.string().trim(),
   padding: z.coerce.number({ error: "Nombre invalide" }).int(),
   reset: z.enum(["annuel", "jamais"]),
+  /** Prochain numéro du compteur (vide : inchangé). */
+  startNumber: z.preprocess(
+    (v) => (v === "" || v === null ? undefined : v),
+    z.coerce
+      .number({ error: "Numéro invalide" })
+      .int({ error: "Nombre entier attendu" })
+      .min(1, { error: "Le numéro doit être au moins 1" })
+      .max(99_999_999, { error: "Numéro trop grand" })
+      .optional(),
+  ),
 });
 export type SeriesInput = z.output<typeof seriesInput>;
 

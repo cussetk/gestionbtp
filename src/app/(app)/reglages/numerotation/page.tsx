@@ -20,7 +20,7 @@ export default async function NumberingPage() {
           <li>Le numéro est attribué au moment de l&apos;émission, jamais au brouillon : un brouillon supprimé ne crée pas de trou.</li>
           <li>Une facture émise ne se modifie ni ne se supprime : on la corrige par un avoir.</li>
         </ul>
-        <p className="mt-1">Une fois le premier document numéroté, son format est verrouillé.</p>
+        <p className="mt-1">Factures, acomptes et avoirs : format et numéro de départ réglables jusqu&apos;au premier document émis, puis verrouillés. Devis, bons de commande et rapports : modifiables à tout moment.</p>
       </LegalNote>
       {bundle.series.map((s) => {
         const meta = DOC_TYPES.find((d) => d.key === s.docType)!;

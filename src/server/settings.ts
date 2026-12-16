@@ -5,16 +5,18 @@
 import { createHash } from "node:crypto";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { withTenant, type Tx } from "@/db";
-import { companyLogos, companySettings, numberSeries, organizations, taxRates } from "@/db/schema";
+import { companyLogos, companySettings, documents, interventions, numberSeries, organizations, purchaseOrders, taxRates } from "@/db/schema";
 import { assertCan } from "@/lib/permissions";
 import { defaultTaxRates } from "@/lib/tax";
 import {
   DEFAULT_SERIES,
   DOC_TYPES,
   formatDocNumber,
+  isLegalSeries,
   localYearMonth,
   nextCounter,
   validatePattern,
+  validateStart,
   type DocType,
 } from "@/lib/numbering";
 import type {
@@ -211,10 +213,19 @@ export async function resetTaxRates(ctx: Ctx): Promise<void> {
 
 // ─── Numérotation ─────────────────────────────────────────────────────────
 
+/**
+ * Format et prochain numéro d'une série.
+ * - Factures, acomptes, avoirs : modifiables tant que rien n'a été numéroté (reprise d'un autre
+ *   logiciel : on continue sa suite), puis figés — la loi impose une suite continue.
+ * - Devis, bons de commande, rapports : modifiables à tout moment (pas d'obligation légale) ;
+ *   un numéro déjà pris est sauté à l'émission, jamais de doublon.
+ */
 export async function updateSeries(ctx: Ctx, input: SeriesInput): Promise<void> {
   assertCan(ctx, "reglages.gerer");
   const error = validatePattern(input.pattern, input.padding, input.reset);
   if (error) throw new SettingsError(error, "pattern");
+  const startError = validateStart(input.startNumber, input.padding);
+  if (startError) throw new SettingsError(startError, "startNumber");
   await withTenant(ctx.orgId, async (tx) => {
     const [org] = await tx.select({ timezone: organizations.timezone }).from(organizations).where(eq(organizations.id, ctx.orgId));
     await ensureDefaults(tx, ctx.orgId, org.timezone);
@@ -222,15 +233,19 @@ export async function updateSeries(ctx: Ctx, input: SeriesInput): Promise<void> 
       .select()
       .from(numberSeries)
       .where(and(eq(numberSeries.orgId, ctx.orgId), eq(numberSeries.docType, input.docType)));
-    if (series.lockedAt) {
+    if (series.lockedAt && isLegalSeries(input.docType)) {
       throw new SettingsError(
-        "Des documents ont déjà été numérotés avec ce format : il ne peut plus être modifié, pour garantir une suite continue.",
+        "Des documents ont déjà été numérotés dans cette série : ni le format ni le numéro ne peuvent plus changer, pour garantir une suite continue. Une erreur se corrige par un avoir.",
         "pattern",
       );
     }
+    const counter =
+      input.startNumber === undefined
+        ? {}
+        : { lastNumber: input.startNumber - 1, lastYear: localYearMonth(new Date(), org.timezone).year };
     await tx
       .update(numberSeries)
-      .set({ pattern: input.pattern, padding: input.padding, reset: input.reset })
+      .set({ pattern: input.pattern, padding: input.padding, reset: input.reset, ...counter })
       .where(eq(numberSeries.id, series.id));
   });
 }
@@ -255,12 +270,28 @@ export async function allocateNumber(
   if (!id) throw new NotFoundError("Série de numérotation introuvable");
   const [series] = await tx.select().from(numberSeries).where(eq(numberSeries.id, id));
   const { year } = localYearMonth(issueDate, timezone);
-  const n = nextCounter(series, year);
+  let n = nextCounter(series, year);
+  // Séries libres (devis…) : après un changement de numéro, on saute ceux déjà pris.
+  if (!isLegalSeries(type)) {
+    for (let i = 0; i < 10_000 && (await numberTaken(tx, orgId, type, formatDocNumber(series.pattern, n, { padding: series.padding, date: issueDate, timeZone: timezone }))); i++) n++;
+  }
   await tx
     .update(numberSeries)
     .set({ lastNumber: n, lastYear: year, lockedAt: series.lockedAt ?? new Date() })
     .where(eq(numberSeries.id, id));
   return formatDocNumber(series.pattern, n, { padding: series.padding, date: issueDate, timeZone: timezone });
+}
+
+async function numberTaken(tx: Tx, orgId: string, type: DocType, number: string): Promise<boolean> {
+  const table = type === "commande" ? purchaseOrders : type === "intervention" ? interventions : null;
+  const rows = table
+    ? await tx.select({ id: table.id }).from(table).where(and(eq(table.orgId, orgId), eq(table.number, number))).limit(1)
+    : await tx
+        .select({ id: documents.id })
+        .from(documents)
+        .where(and(eq(documents.orgId, orgId), eq(documents.type, type as "devis"), eq(documents.number, number)))
+        .limit(1);
+  return rows.length > 0;
 }
 
 // ─── Paiement, CGV et mise en page ────────────────────────────────────────

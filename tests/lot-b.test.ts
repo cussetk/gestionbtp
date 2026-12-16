@@ -26,7 +26,10 @@ import { computeTotals, renderDocumentPdf } from "@/server/pdf/document";
 import { acceptInvitation, createInvitation } from "@/server/team";
 import { checkCompliance } from "@/lib/compliance";
 import { formatEuros, isValidIban, legalFormFromInsee, vatNumberFromSiren } from "@/lib/company";
-import { formatDocNumber, nextCounter, validatePattern } from "@/lib/numbering";
+import { formatDocNumber, nextCounter, validatePattern, validateStart } from "@/lib/numbering";
+import { createClient } from "@/server/clients";
+import { clientInput } from "@/lib/validation";
+import { documents } from "@/db/schema";
 import { formatRate, parseRate } from "@/lib/tax";
 import { identityLine, paymentMentions } from "@/lib/legal-mentions";
 import { ForbiddenError } from "@/lib/permissions";
@@ -149,7 +152,7 @@ describe("numérotation légale", () => {
     expect([...numbers].sort()).toEqual(Array.from({ length: 12 }, (_, i) => `FAC-2026-${String(i + 1).padStart(4, "0")}`));
 
     await expect(updateSeries(paris, { docType: "facture", pattern: "F-{AAAA}-{N}", padding: 4, reset: "annuel" })).rejects.toThrow(
-      /ne peut plus être modifié/,
+      /ne peuvent plus changer/,
     );
     // Les autres séries restent modifiables.
     await expect(updateSeries(paris, { docType: "devis", pattern: "D{AA}-{N}", padding: 3, reset: "annuel" })).resolves.toBeUndefined();
@@ -157,6 +160,41 @@ describe("numérotation légale", () => {
     // Nouvelle année : le compteur repart à 1.
     const next = await withTenant(paris.orgId, (tx) => allocateNumber(tx, paris.orgId, "facture", new Date("2027-01-02T10:00:00Z"), "Europe/Paris"));
     expect(next).toBe("FAC-2027-0001");
+  });
+});
+
+describe("numéro de départ", () => {
+  const year = () => Number(new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", year: "numeric" }).format(new Date()));
+  const allocate = (type: "avoir" | "devis") =>
+    withTenant(paris.orgId, (tx) => allocateNumber(tx, paris.orgId, type, new Date(), "Europe/Paris"));
+
+  it("vérifie que le numéro tient dans le compteur", () => {
+    expect(validateStart(154, 4)).toBeNull();
+    expect(validateStart(12345, 4)).toMatch(/9999/);
+    expect(validateStart(0, 4)).toMatch(/au moins 1/);
+  });
+
+  it("série légale : reprend la suite d'un autre logiciel, puis se verrouille", async () => {
+    await updateSeries(paris, { docType: "avoir", pattern: "AV-{AAAA}-{N}", padding: 4, reset: "annuel", startNumber: 154 });
+    expect(await allocate("avoir")).toBe(`AV-${year()}-0154`);
+    expect(await allocate("avoir")).toBe(`AV-${year()}-0155`);
+    await expect(
+      updateSeries(paris, { docType: "avoir", pattern: "AV-{AAAA}-{N}", padding: 4, reset: "annuel", startNumber: 1 }),
+    ).rejects.toThrow(/ne peuvent plus changer/);
+  });
+
+  it("devis : modifiable après usage, et un numéro déjà pris est sauté", async () => {
+    await updateSeries(paris, { docType: "devis", pattern: "DV-{AAAA}-{N}", padding: 3, reset: "annuel", startNumber: 1 });
+    const first = await allocate("devis");
+    expect(first).toBe(`DV-${year()}-001`);
+    const { id: clientId } = await createClient(paris, clientInput.parse({ type: "particulier", lastName: "Numéro" }));
+    await withTenant(paris.orgId, (tx) => tx.insert(documents).values({ orgId: paris.orgId, type: "devis", status: "finalise", clientId, number: first }));
+    // Erreur de numérotation corrigée : on revient à 1, le 001 déjà pris est sauté.
+    await updateSeries(paris, { docType: "devis", pattern: "DV-{AAAA}-{N}", padding: 3, reset: "annuel", startNumber: 1 });
+    expect(await allocate("devis")).toBe(`DV-${year()}-002`);
+    // Et on peut sauter loin en avant.
+    await updateSeries(paris, { docType: "devis", pattern: "DEV{AA}-{N}", padding: 4, reset: "annuel", startNumber: 300 });
+    expect(await allocate("devis")).toBe(`DEV${String(year()).slice(-2)}-0300`);
   });
 });
 

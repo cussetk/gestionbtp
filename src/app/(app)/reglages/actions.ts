@@ -117,7 +117,7 @@ export async function saveSeriesAction(_prev: SettingsState, form: FormData): Pr
   } catch (err) {
     return failed(err, values);
   }
-  return done("Format enregistré");
+  return done("Numérotation enregistrée");
 }
 
 export async function savePaymentAction(_prev: SettingsState, form: FormData): Promise<SettingsState> {

@@ -56,6 +56,19 @@ export function formatDocNumber(
   });
 }
 
+/** Le prochain numéro doit tenir dans le nombre de chiffres choisi. */
+export function validateStart(start: number | undefined, padding: number): string | null {
+  if (start === undefined) return null;
+  if (!Number.isInteger(start) || start < 1) return "Le numéro doit être un entier d'au moins 1";
+  if (String(start).length > padding) return `Avec ${padding} chiffres, le compteur va jusqu'à ${"9".repeat(padding)}`;
+  return null;
+}
+
+/** Factures, acomptes et avoirs : suite légale continue, figée dès le premier numéro. */
+export function isLegalSeries(type: DocType): boolean {
+  return DOC_TYPES.find((d) => d.key === type)?.legal ?? true;
+}
+
 /** Vérifie un format ; renvoie le message d'erreur ou null. */
 export function validatePattern(pattern: string, padding: number, reset: NumberReset): string | null {
   if (!pattern.trim()) return "Indiquez un format";
