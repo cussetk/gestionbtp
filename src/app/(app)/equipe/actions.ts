@@ -5,8 +5,18 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requirePermission, toCtx } from "@/lib/session";
 import { ForbiddenError } from "@/lib/permissions";
-import { fieldErrors, formList, formToObject, invitationInput, memberUpdateInput } from "@/lib/validation";
-import { createInvitation, memberResetLink, revokeInvitation, setMemberActive, TeamError, updateMember } from "@/server/team";
+import { fieldErrors, formList, formToObject, invitationInput, memberUpdateInput, subcontractorInput } from "@/lib/validation";
+import {
+  createInvitation,
+  createSubcontractor,
+  memberResetLink,
+  revokeInvitation,
+  setMemberActive,
+  setSubcontractorAccess,
+  TeamError,
+  updateMember,
+  updateSubcontractor,
+} from "@/server/team";
 import { requestOrigin } from "@/lib/origin";
 import { NotFoundError } from "@/server/clients";
 
@@ -89,6 +99,65 @@ export async function memberResetLinkAction(_prev: ResetLinkState, form: FormDat
     return { url: `${await requestOrigin()}/reinitialiser/${r.token}`, name: r.fullName, phone: r.phone, at: Date.now() };
   } catch (err) {
     if (err instanceof TeamError || err instanceof NotFoundError || err instanceof ForbiddenError) return { error: err.message };
+    throw err;
+  }
+}
+
+// ─── Sous-traitants ───────────────────────────────────────────────────────
+
+export type SubcontractorState = {
+  errors?: Record<string, string>;
+  values?: Record<string, string>;
+  permissions?: string[];
+  saved?: boolean;
+  /** Lien pour choisir son mot de passe (accès au logiciel). */
+  link?: string;
+  name?: string;
+  email?: string | null;
+  userId?: string;
+  at?: number;
+};
+
+export async function subcontractorAction(_prev: SubcontractorState, form: FormData): Promise<SubcontractorState> {
+  const ctx = toCtx(await requirePermission("equipe.gerer"));
+  const values = formToObject(form);
+  const permissions = formList(form, "permissions");
+  const userId = values.userId || null;
+  const parsed = subcontractorInput.safeParse({ ...values, permissions, access: userId ? "" : values.access });
+  if (!parsed.success) return { errors: fieldErrors(parsed.error), values, permissions };
+  try {
+    if (userId) {
+      await updateSubcontractor(ctx, userId, parsed.data);
+      revalidatePath(`/equipe/${userId}`);
+      revalidatePath("/equipe");
+      return { saved: true, at: Date.now() };
+    }
+    const r = await createSubcontractor(ctx, parsed.data);
+    revalidatePath("/equipe");
+    revalidatePath("/planning");
+    if (!r.token) redirect(`/equipe/${r.userId}`);
+    return { link: `${await requestOrigin()}/reinitialiser/${r.token}`, name: parsed.data.companyName, email: parsed.data.email, userId: r.userId, at: Date.now() };
+  } catch (err) {
+    if (err instanceof TeamError) return { errors: { [err.field ?? "_form"]: err.message }, values, permissions };
+    if (err instanceof NotFoundError || err instanceof ForbiddenError) return { errors: { _form: err.message }, values, permissions };
+    throw err;
+  }
+}
+
+export type AccessState = { error?: string; link?: string; at?: number };
+
+/** Donner (avec lien de mot de passe) ou retirer l'accès au logiciel à un sous-traitant. */
+export async function subcontractorAccessAction(_prev: AccessState, form: FormData): Promise<AccessState> {
+  const ctx = toCtx(await requirePermission("equipe.gerer"));
+  const userId = String(form.get("userId") ?? "");
+  const access = form.get("access") === "true";
+  try {
+    const r = await setSubcontractorAccess(ctx, userId, access, String(form.get("email") ?? "") || null);
+    revalidatePath(`/equipe/${userId}`);
+    revalidatePath("/equipe");
+    return { link: r.token ? `${await requestOrigin()}/reinitialiser/${r.token}` : undefined, at: Date.now() };
+  } catch (err) {
+    if (err instanceof TeamError || err instanceof NotFoundError || err instanceof ForbiddenError) return { error: err.message, at: Date.now() };
     throw err;
   }
 }

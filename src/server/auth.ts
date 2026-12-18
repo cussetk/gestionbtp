@@ -182,6 +182,9 @@ export async function signIn(email: string, password: string) {
   if (!membership) {
     throw new AuthError("Ce compte a été désactivé par votre entreprise. Contactez votre responsable.");
   }
+  if (!membership.canLogin) {
+    throw new AuthError("Ce compte n'a pas accès au logiciel. Contactez l'entreprise qui vous a ajouté.");
+  }
 
   return createSession(user.id, membership.orgId);
 }
@@ -218,7 +221,7 @@ export async function getSessionContext(token: string | undefined): Promise<Sess
     .innerJoin(organizations, eq(organizations.id, sessions.orgId))
     .innerJoin(
       memberships,
-      and(eq(memberships.userId, users.id), eq(memberships.orgId, organizations.id), eq(memberships.active, true)),
+      and(eq(memberships.userId, users.id), eq(memberships.orgId, organizations.id), eq(memberships.active, true), eq(memberships.canLogin, true)),
     )
     .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, now)));
 

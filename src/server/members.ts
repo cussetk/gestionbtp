@@ -22,11 +22,13 @@ export async function memberNames(orgId: string, ids: (string | null | undefined
 /** Équipe (pour affecter les interventions). */
 export async function teamOptions(orgId: string): Promise<{ id: string; name: string }[]> {
   const db = await getDb();
-  return db
-    .select({ id: users.id, name: users.fullName })
+  const rows = await db
+    .select({ id: users.id, name: users.fullName, kind: memberships.kind })
     .from(users)
     .innerJoin(memberships, and(eq(memberships.userId, users.id), eq(memberships.orgId, orgId), eq(memberships.active, true)))
-    .orderBy(asc(users.fullName));
+    .orderBy(asc(memberships.kind), asc(users.fullName));
+  // Les sous-traitants sont affectables comme les techniciens, repérés par leur mention.
+  return rows.map((r) => ({ id: r.id, name: r.kind === "sous_traitant" ? `${r.name} (sous-traitant)` : r.name }));
 }
 
 /** Noms de tous les membres, y compris désactivés (historique). */

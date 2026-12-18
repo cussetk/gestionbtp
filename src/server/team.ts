@@ -10,9 +10,9 @@
 import { randomBytes } from "node:crypto";
 import { and, asc, eq, gt, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
-import { invitations, memberships, organizations, users } from "@/db/schema";
+import { invitations, memberships, organizations, subcontractorProfiles, users } from "@/db/schema";
 import { assertCan, type Permission } from "@/lib/permissions";
-import type { AcceptInvitationInput, InvitationInput, MemberUpdateInput } from "@/lib/validation";
+import type { AcceptInvitationInput, InvitationInput, MemberUpdateInput, SubcontractorInput } from "@/lib/validation";
 import { AuthError, createSession, hashPassword, hashToken, revokeSessions, createPasswordReset } from "./auth";
 import { NotFoundError, type Ctx } from "./clients";
 
@@ -43,28 +43,45 @@ export type MemberRow = {
   active: boolean;
   lastLoginAt: Date | null;
   createdAt: Date;
+  kind: "salarie" | "sous_traitant";
+  canLogin: boolean;
+  profile: SubcontractorProfile | null;
+};
+
+export type SubcontractorProfile = typeof subcontractorProfiles.$inferSelect;
+
+/** Adresse technique d'un sous-traitant sans accès (jamais utilisée pour se connecter). */
+const NO_LOGIN_DOMAIN = "sans-acces.climterrain.invalid";
+export function isPlaceholderEmail(email: string) {
+  return email.endsWith(`@${NO_LOGIN_DOMAIN}`);
+}
+
+const memberColumns = {
+  userId: users.id,
+  fullName: users.fullName,
+  email: users.email,
+  phone: users.phone,
+  role: memberships.role,
+  title: memberships.title,
+  permissions: memberships.permissions,
+  active: memberships.active,
+  lastLoginAt: users.lastLoginAt,
+  createdAt: memberships.createdAt,
+  kind: memberships.kind,
+  canLogin: memberships.canLogin,
 };
 
 export async function listTeam(ctx: Ctx) {
   assertCan(ctx, "equipe.gerer");
   const db = await getDb();
-  const members: MemberRow[] = await db
-    .select({
-      userId: users.id,
-      fullName: users.fullName,
-      email: users.email,
-      phone: users.phone,
-      role: memberships.role,
-      title: memberships.title,
-      permissions: memberships.permissions,
-      active: memberships.active,
-      lastLoginAt: users.lastLoginAt,
-      createdAt: memberships.createdAt,
-    })
+  const rows = await db
+    .select({ ...memberColumns, profile: subcontractorProfiles })
     .from(memberships)
     .innerJoin(users, eq(users.id, memberships.userId))
+    .leftJoin(subcontractorProfiles, and(eq(subcontractorProfiles.userId, memberships.userId), eq(subcontractorProfiles.orgId, memberships.orgId)))
     .where(eq(memberships.orgId, ctx.orgId))
     .orderBy(asc(memberships.createdAt));
+  const members: MemberRow[] = rows.map((m) => ({ ...m, kind: m.kind as MemberRow["kind"] }));
 
   const pending = await db
     .select({
@@ -94,23 +111,13 @@ export async function getMember(ctx: Ctx, userId: string): Promise<MemberRow> {
   assertCan(ctx, "equipe.gerer");
   const db = await getDb();
   const [row] = await db
-    .select({
-      userId: users.id,
-      fullName: users.fullName,
-      email: users.email,
-      phone: users.phone,
-      role: memberships.role,
-      title: memberships.title,
-      permissions: memberships.permissions,
-      active: memberships.active,
-      lastLoginAt: users.lastLoginAt,
-      createdAt: memberships.createdAt,
-    })
+    .select({ ...memberColumns, profile: subcontractorProfiles })
     .from(memberships)
     .innerJoin(users, eq(users.id, memberships.userId))
+    .leftJoin(subcontractorProfiles, and(eq(subcontractorProfiles.userId, memberships.userId), eq(subcontractorProfiles.orgId, memberships.orgId)))
     .where(and(eq(memberships.orgId, ctx.orgId), eq(memberships.userId, userId)));
   if (!row) throw new NotFoundError("Membre introuvable");
-  return row;
+  return { ...row, kind: row.kind as MemberRow["kind"] };
 }
 
 /** Crée une invitation ; renvoie le jeton à mettre dans le lien (affiché une seule fois). */
@@ -263,6 +270,105 @@ export async function setMemberActive(ctx: Ctx, userId: string, active: boolean)
 export async function memberResetLink(ctx: Ctx, userId: string): Promise<{ token: string; expiresAt: Date; fullName: string; phone: string | null }> {
   assertCan(ctx, "equipe.gerer");
   const member = await editableMember(ctx, userId);
+  if (!member.canLogin) throw new TeamError("Ce sous-traitant n'a pas accès au logiciel : donnez-lui d'abord l'accès.");
   const { token, expiresAt } = await createPasswordReset(userId, ctx.userId);
   return { token, expiresAt, fullName: member.fullName, phone: member.phone };
+}
+
+// ─── Sous-traitants ───────────────────────────────────────────────────────
+
+function profileValues(input: SubcontractorInput) {
+  return {
+    companyName: input.companyName,
+    contactName: input.contactName,
+    siret: input.siret,
+    specialty: input.specialty,
+    vigilanceOn: input.vigilanceOn,
+    insurer: input.insurer,
+    insurancePolicy: input.insurancePolicy,
+    insuranceUntil: input.insuranceUntil,
+    notes: input.notes,
+  };
+}
+
+/**
+ * Ajoute un sous-traitant à l'équipe. Il apparaît tout de suite dans le planning (on peut lui
+ * affecter des interventions). Avec accès : un lien lui permet de choisir son mot de passe.
+ * Sans accès : aucun identifiant utilisable, il ne peut pas se connecter.
+ */
+export async function createSubcontractor(ctx: Ctx, input: SubcontractorInput): Promise<{ userId: string; token: string | null }> {
+  assertCan(ctx, "equipe.gerer");
+  const db = await getDb();
+  // Sans accès, son e-mail est gardé s'il est libre (il servira d'identifiant si on lui ouvre l'accès).
+  let loginEmail = input.email ?? `st-${crypto.randomUUID()}@${NO_LOGIN_DOMAIN}`;
+  if (input.email) {
+    const [taken] = await db.select({ id: users.id }).from(users).where(eq(users.email, input.email));
+    if (taken && input.access) throw new TeamError("Cet e-mail a déjà un compte. Utilisez une autre adresse.", "email");
+    if (taken) loginEmail = `st-${crypto.randomUUID()}@${NO_LOGIN_DOMAIN}`;
+  }
+  const userId = await db.transaction(async (tx) => {
+    const [user] = await tx
+      .insert(users)
+      // Mot de passe inutilisable : il ne se connecte qu'après avoir choisi le sien (lien).
+      .values({ email: loginEmail, passwordHash: `!${randomBytes(24).toString("base64url")}`, fullName: input.companyName, phone: input.phone })
+      .returning({ id: users.id });
+    await tx.insert(memberships).values({
+      orgId: ctx.orgId,
+      userId: user.id,
+      role: "membre",
+      kind: "sous_traitant",
+      canLogin: input.access,
+      title: input.specialty ?? "Sous-traitant",
+      permissions: input.access ? grantable(ctx, input.permissions) : [],
+    });
+    await tx.insert(subcontractorProfiles).values({ orgId: ctx.orgId, userId: user.id, ...profileValues(input) });
+    return user.id;
+  });
+  const token = input.access ? (await createPasswordReset(userId, ctx.userId)).token : null;
+  return { userId, token };
+}
+
+export async function updateSubcontractor(ctx: Ctx, userId: string, input: SubcontractorInput): Promise<void> {
+  assertCan(ctx, "equipe.gerer");
+  const member = await editableMember(ctx, userId);
+  if (member.kind !== "sous_traitant") throw new TeamError("Ce membre n'est pas un sous-traitant.");
+  const db = await getDb();
+  await db.transaction(async (tx) => {
+    await tx.update(users).set({ fullName: input.companyName, phone: input.phone }).where(eq(users.id, userId));
+    await tx
+      .insert(subcontractorProfiles)
+      .values({ orgId: ctx.orgId, userId, ...profileValues(input) })
+      .onConflictDoUpdate({ target: [subcontractorProfiles.orgId, subcontractorProfiles.userId], set: profileValues(input) });
+    await tx
+      .update(memberships)
+      .set({ title: input.specialty ?? "Sous-traitant" })
+      .where(and(eq(memberships.orgId, ctx.orgId), eq(memberships.userId, userId)));
+  });
+}
+
+/**
+ * Donne ou retire l'accès au logiciel à un sous-traitant. Donner l'accès demande une adresse
+ * e-mail réelle (son identifiant) et renvoie un lien pour choisir son mot de passe.
+ */
+export async function setSubcontractorAccess(ctx: Ctx, userId: string, access: boolean, email?: string | null): Promise<{ token: string | null }> {
+  assertCan(ctx, "equipe.gerer");
+  const member = await editableMember(ctx, userId);
+  if (member.kind !== "sous_traitant") throw new TeamError("Seul l'accès d'un sous-traitant se règle ici.");
+  const db = await getDb();
+  if (!access) {
+    await db.update(memberships).set({ canLogin: false }).where(and(eq(memberships.orgId, ctx.orgId), eq(memberships.userId, userId)));
+    await revokeSessions(userId, ctx.orgId);
+    return { token: null };
+  }
+  let loginEmail = member.email;
+  if (isPlaceholderEmail(loginEmail) || (email && email !== loginEmail)) {
+    const wanted = (email ?? "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(wanted)) throw new TeamError("Indiquez son adresse e-mail : ce sera son identifiant.", "email");
+    const [taken] = await db.select({ id: users.id }).from(users).where(eq(users.email, wanted));
+    if (taken && taken.id !== userId) throw new TeamError("Cet e-mail a déjà un compte. Utilisez une autre adresse.", "email");
+    loginEmail = wanted;
+    await db.update(users).set({ email: loginEmail }).where(eq(users.id, userId));
+  }
+  await db.update(memberships).set({ canLogin: true }).where(and(eq(memberships.orgId, ctx.orgId), eq(memberships.userId, userId)));
+  return { token: (await createPasswordReset(userId, ctx.userId)).token };
 }

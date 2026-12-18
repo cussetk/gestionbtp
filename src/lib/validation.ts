@@ -1124,3 +1124,31 @@ export const passwordResetInput = z
     confirm: z.string(),
   })
   .refine((v) => v.password === v.confirm, { error: "Les deux mots de passe ne sont pas identiques", path: ["confirm"] });
+
+/** Sous-traitant ajouté à l'équipe : avec ou sans accès au logiciel. */
+export const subcontractorInput = z
+  .object({
+    companyName: requiredText("Entreprise", 120),
+    contactName: optionalText(100),
+    phone: optionalPhone,
+    email: z
+      .string()
+      .optional()
+      .transform((v) => (v ?? "").trim().toLowerCase() || null)
+      .pipe(z.email({ error: "Adresse e-mail invalide" }).nullable()),
+    specialty: optionalText(80),
+    siret: z
+      .string()
+      .optional()
+      .transform((v) => (v ?? "").replace(/\s/g, "") || null)
+      .refine((v) => v === null || /^\d{14}$/.test(v), { error: "14 chiffres" }),
+    vigilanceOn: isoDate,
+    insurer: optionalText(100),
+    insurancePolicy: optionalText(60),
+    insuranceUntil: isoDate,
+    notes: optionalText(2000),
+    access: checkbox,
+    permissions: permissionList,
+  })
+  .refine((v) => !v.access || !!v.email, { error: "E-mail obligatoire pour donner accès au logiciel (ce sera son identifiant)", path: ["email"] });
+export type SubcontractorInput = z.output<typeof subcontractorInput>;

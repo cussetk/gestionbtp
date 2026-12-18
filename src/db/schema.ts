@@ -150,6 +150,42 @@ export const memberships = pgTable(
     active: boolean("active").notNull().default(true),
     /** Tableau de bord : tuiles affichées, dans l'ordre choisi (null = disposition par défaut). */
     dashboardTiles: text("dashboard_tiles").array(),
+    /** « salarie » ou « sous_traitant » (entreprise extérieure, avec sa fiche et ses attestations). */
+    kind: text("kind").notNull().default("salarie"),
+    /**
+     * Accès au logiciel. Un sous-traitant sans accès figure dans l'équipe et le planning
+     * (interventions affectées), mais ne peut pas se connecter.
+     */
+    canLogin: boolean("can_login").notNull().default(true),
+    ...timestamps,
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.userId] }), check("memberships_kind_ck", sql`${t.kind} in ('salarie', 'sous_traitant')`)],
+);
+
+/**
+ * Fiche d'un sous-traitant : identité de l'entreprise et pièces de l'obligation de vigilance
+ * (attestation URSSAF à la signature puis tous les 6 mois dès 5 000 € HT, assurance décennale).
+ */
+export const subcontractorProfiles = pgTable(
+  "subcontractor_profiles",
+  {
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    companyName: text("company_name").notNull(),
+    contactName: text("contact_name"),
+    siret: text("siret"),
+    specialty: text("specialty"),
+    /** Date de l'attestation de vigilance URSSAF fournie (valable 6 mois). */
+    vigilanceOn: date("vigilance_on", { mode: "string" }),
+    insurer: text("insurer"),
+    insurancePolicy: text("insurance_policy"),
+    /** Fin de validité de l'attestation d'assurance (décennale, RC pro). */
+    insuranceUntil: date("insurance_until", { mode: "string" }),
+    notes: text("notes"),
     ...timestamps,
   },
   (t) => [primaryKey({ columns: [t.orgId, t.userId] })],
