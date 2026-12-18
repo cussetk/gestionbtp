@@ -14,7 +14,7 @@ import { deflateSync } from "node:zlib";
 import { and, eq, inArray, like } from "drizzle-orm";
 import { getDb, withTenant } from "@/db";
 import { adminEvents, companySettings, documents, documentSignatures, interventions, memberships, organizations, sessions, users } from "@/db/schema";
-import { addDays, localDate, zonedToUtc } from "@/lib/dates";
+import { addDays, localDate, weekStart, zonedToUtc } from "@/lib/dates";
 import { addMonths } from "@/lib/fluids";
 import { effectivePermissions, PRESETS } from "@/lib/permissions";
 import {
@@ -30,6 +30,13 @@ import {
   jobCostInput,
   paymentRecordInput,
   purchaseInvoiceInput,
+  assetInput,
+  bookingInput,
+  complianceDocInput,
+  employeeProfileInput,
+  leaveInput,
+  memberRateInput,
+  subcontractorInput,
   purchaseOrderDraftInput,
   stockAdjustInput,
   supplierInput,
@@ -47,6 +54,9 @@ import { saveContract } from "./contracts";
 import { addSerials, adjustStock } from "./stock";
 import { savePurchaseInvoice, saveOrderDraft, sendOrder } from "./purchases";
 import { addJobCost, updateCostRates } from "./jobs";
+import { addMemberRate, createLeave, initEmployeeProfile, saveDoc, saveEmployeeProfile, setDocNotApplicable } from "./hr";
+import { returnBooking, saveAsset, saveBooking } from "./assets";
+import { createSubcontractor } from "./team";
 import { getSettings } from "./settings";
 import { saveCashItem, updateCashBalance } from "./treasury";
 import { updateFollowUp } from "./pipeline";
@@ -120,7 +130,7 @@ export async function resetDemoSpace(ctx: AdminCtx, orgId: string): Promise<{ or
     // Garde-fou : seul un espace de démonstration peut être effacé ici.
     if (old.plan !== "demo") throw new AdminForbiddenError();
     const members = await tx
-      .select({ userId: memberships.userId, role: memberships.role, title: memberships.title, permissions: memberships.permissions, email: users.email })
+      .select({ userId: memberships.userId, role: memberships.role, title: memberships.title, permissions: memberships.permissions, kind: memberships.kind, canLogin: memberships.canLogin, email: users.email })
       .from(memberships)
       .innerJoin(users, eq(users.id, memberships.userId))
       .where(eq(memberships.orgId, orgId));
@@ -131,7 +141,7 @@ export async function resetDemoSpace(ctx: AdminCtx, orgId: string): Promise<{ or
       .insert(organizations)
       .values({ ...DEMO_ORG, name: old.name, status: "active", plan: "demo", statusChangedAt: new Date() })
       .returning({ id: organizations.id });
-    await tx.insert(memberships).values(real.map((m) => ({ orgId: org.id, userId: m.userId, role: m.role, title: m.title, permissions: m.permissions })));
+    await tx.insert(memberships).values(real.map((m) => ({ orgId: org.id, userId: m.userId, role: m.role, title: m.title, permissions: m.permissions, kind: m.kind, canLogin: m.canLogin })));
     await tx.update(sessions).set({ orgId: org.id }).where(eq(sessions.orgId, orgId));
     await tx.update(adminEvents).set({ orgId: org.id }).where(eq(adminEvents.orgId, orgId));
     await tx.delete(organizations).where(eq(organizations.id, orgId));
@@ -562,4 +572,59 @@ export async function seedDemoData(orgId: string, ownerId: string): Promise<void
   await plan(crypto.randomUUID(), { clientId: hotel.id, siteId: hotel.siteId, type: "controle_etancheite", title: "Contrôle d'étanchéité annuel", start: wslot(1, "09:00"), durationMinutes: 180, technicianIds: [jordan], equipmentIds: hotelEq });
   await plan(crypto.randomUUID(), { clientId: bernier.id, siteId: bernier.siteId, documentId: dBernier, type: "installation", title: "Pose de 2 splits Atlantic", start: wslot(2, "07:30"), durationMinutes: 420, technicianIds: [ownerId, jordan] });
   await plan(crypto.randomUUID(), { clientId: boulangerie.id, siteId: boulangerie.siteId, type: "visite", title: "Visite technique du laboratoire", start: wslot(3, "10:00"), durationMinutes: 60, technicianIds: [ownerId] });
+
+  // RH : fiches, coûts horaires datés, pièces suivies, congés.
+  const sandra = memberIds[1];
+  await initEmployeeProfile(orgId, jordan, { contractType: "cdi", hiredOn: day(-900), position: "Technicien frigoriste" });
+  await initEmployeeProfile(orgId, sandra, { contractType: "cdi", hiredOn: day(-500), position: "Secrétaire" });
+  await saveEmployeeProfile(
+    ctx,
+    jordan,
+    employeeProfileInput.parse({ fullName: "Jordan Bélair", phone: "0639980011", position: "Technicien frigoriste", qualification: "Ouvrier N3 P1", contractType: "cdi", hiredOn: day(-900), weeklyHours: "35", drivesCompanyVehicle: "on", nationality: "Française", sex: "M" }),
+  );
+  await addMemberRate(ctx, jordan, memberRateInput.parse({ effectiveFrom: day(-900), gross: "13,50", chargesRate: "38", leaveFundRate: "18" }));
+  await addMemberRate(ctx, jordan, memberRateInput.parse({ effectiveFrom: day(-120), gross: "14,20", chargesRate: "38", leaveFundRate: "18" }));
+  await addMemberRate(ctx, sandra, memberRateInput.parse({ effectiveFrom: day(-500), hourlyCost: "21" }));
+  const doc = (v: Record<string, string>) => saveDoc(ctx, complianceDocInput.parse(v));
+  await doc({ scope: "entreprise", type: "adc", number: DEMO_ORG.fluidCapacityCertificate, issuer: "Organisme agréé (démo)", category: "I", issuedOn: day(-1500) });
+  await doc({ scope: "entreprise", type: "decennale", number: "DEC-DEMO-77", issuer: "Assureur (démo)", issuedOn: day(-340) });
+  await doc({ scope: "entreprise", type: "rc_pro", number: "RC-DEMO-12", issuer: "Assureur (démo)", issuedOn: day(-60) });
+  await doc({ scope: "membre", userId: jordan, type: "piece_identite", checkedOn: day(-900) });
+  await doc({ scope: "membre", userId: jordan, type: "visite_medicale", issuedOn: day(-400) });
+  await doc({ scope: "membre", userId: jordan, type: "aptitude_fluides", number: "AA-DEMO-3341", category: "I", issuer: "Organisme évaluateur (démo)", issuedOn: day(-1200) });
+  await doc({ scope: "membre", userId: jordan, type: "habilitation_electrique", category: "B1V BR", issuedOn: day(-1080) });
+  await doc({ scope: "membre", userId: jordan, type: "carte_btp", number: "BTP-DEMO-0042", expiresOn: day(800) });
+  await doc({ scope: "membre", userId: jordan, type: "permis", category: "B", checkedOn: day(-900) });
+  await doc({ scope: "membre", userId: sandra, type: "piece_identite", checkedOn: day(-500) });
+  const { userId: elecSt } = await createSubcontractor(ctx, subcontractorInput.parse({ companyName: "Élec Caraïbes", specialty: "Électricité", phone: "0690 00 00 01", siret: "732 829 320 00074" }));
+  // Adresse fictive de la démo : effacée avec le jeu de données à la remise à zéro.
+  await db.update(users).set({ email: `elec.caraibes.${tag}@${FAKE_DOMAIN}` }).where(eq(users.id, elecSt));
+  await doc({ scope: "membre", userId: elecSt, type: "urssaf_vigilance", issuedOn: day(-200) });
+  await doc({ scope: "membre", userId: elecSt, type: "kbis", issuedOn: day(-30) });
+  await doc({ scope: "membre", userId: elecSt, type: "decennale", issuer: "Assureur (démo)", issuedOn: day(-100) });
+  await setDocNotApplicable(ctx, { scope: "membre", userId: elecSt }, "adc", true);
+  const away = addDays(weekStart(addDays(T, 21)), 0);
+  await createLeave(ctx, leaveInput.parse({ userId: jordan, kind: "conges_payes", startOn: away, endOn: addDays(away, 5) }));
+  await createLeave({ ...ctx, userId: sandra, permissions: preset("secretariat") }, leaveInput.parse({ kind: "conges_payes", startOn: addDays(away, 14), endOn: addDays(away, 18), comment: "Mariage de ma sœur" }));
+
+  // Matériel : mis à disposition des chantiers, dépenses affectées.
+  const { id: groupe } = await saveAsset(ctx, assetInput.parse({ name: "Groupe électrogène 6 kVA", kind: "groupe_electrogene", brand: "Honda EU70is", acquiredOn: day(-700), purchase: "4200", dailyCost: "35" }));
+  const { id: kangoo } = await saveAsset(ctx, assetInput.parse({ name: "Kangoo blanc", kind: "vehicule", identifier: "FG-123-AB", brand: "Renault Kangoo", acquiredOn: day(-1100), purchase: "18500", dailyCost: "25" }));
+  await saveAsset(ctx, assetInput.parse({ name: "Station de récupération", kind: "mesure", brand: "Refco", acquiredOn: day(-800), purchase: "1150", dailyCost: "8" }));
+  const book = (v: Record<string, string>) => saveBooking(ctx, bookingInput.parse(v));
+  const b1 = await book({ assetId: groupe, documentId: dLacroix, startOn: day(-26), endOn: day(-24) });
+  await returnBooking(ctx, b1.id, day(-25));
+  await book({ assetId: groupe, documentId: dBernier, startOn: work[2], endOn: addDays(work[2], 3) });
+  await book({ assetId: kangoo, documentId: dLacroix, startOn: day(-26), endOn: day(-25) });
+  await book({ assetId: kangoo, documentId: dBernier, startOn: work[2], endOn: work[2] });
+  for (const [n, ht, kind] of [
+    [-75, "62,40", "carburant"],
+    [-48, "58,90", "carburant"],
+    [-21, "64,10", "carburant"],
+    [-90, "289,00", "entretien"],
+    [-15, "412,50", "reparation"],
+  ] as const) {
+    await savePurchaseInvoice(ctx, purchaseInvoiceInput.parse({ newSupplierName: kind === "carburant" ? "Station du Raizet" : "Garage des Abymes", receiptKind: "ticket", invoiceDate: day(n), totalHt: ht, category: "vehicule", assetId: kangoo, expenseKind: kind }));
+  }
+  await savePurchaseInvoice(ctx, purchaseInvoiceInput.parse({ newSupplierName: "Station du Raizet", receiptKind: "ticket", invoiceDate: day(-24), totalHt: "38,00", category: "outillage", assetId: groupe, expenseKind: "carburant" }));
 }

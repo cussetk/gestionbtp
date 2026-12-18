@@ -18,6 +18,7 @@ import {
   interventions,
   jobCosts,
   memberCosts,
+  memberRates,
   organizations,
   purchaseInvoices,
   purchaseOrderLines,
@@ -26,7 +27,9 @@ import {
   type DocumentRow,
 } from "@/db/schema";
 import { addDays, localDate } from "@/lib/dates";
-import { computeJob, interventionMinutes, jobCostKindLabel, type JobResult } from "@/lib/jobs";
+import { computeJob, hourlyFor, interventionMinutes, jobCostKindLabel, type JobRates, type JobResult } from "@/lib/jobs";
+import { equipmentCostsFor } from "./assets";
+import { recordRateChange } from "./hr";
 import { assertCan } from "@/lib/permissions";
 import type { CostRatesInput, JobCostInput } from "@/lib/validation";
 import { NotFoundError, type Ctx } from "./clients";
@@ -57,10 +60,13 @@ async function groups(tx: Tx, anchors: DocumentRow[]): Promise<Group[]> {
   });
 }
 
-async function rates(tx: Tx, orgId: string) {
+export async function rates(tx: Tx, orgId: string): Promise<JobRates> {
   const [s] = await tx.select({ d: companySettings.labourHourCostCents }).from(companySettings).where(eq(companySettings.orgId, orgId));
   const rows = await tx.select().from(memberCosts).where(isNull(memberCosts.deletedAt));
-  return { defaultCents: s?.d ?? null, byUser: new Map(rows.map((r) => [r.userId, r.hourlyCostCents])) };
+  const hist = await tx.select({ userId: memberRates.userId, effectiveFrom: memberRates.effectiveFrom, hourlyCostCents: memberRates.hourlyCostCents }).from(memberRates).where(isNull(memberRates.deletedAt));
+  const history = new Map<string, { effectiveFrom: string; hourlyCostCents: number }[]>();
+  for (const h of hist) history.set(h.userId, [...(history.get(h.userId) ?? []), h]);
+  return { defaultCents: s?.d ?? null, byUser: new Map(rows.map((r) => [r.userId, r.hourlyCostCents])), history };
 }
 
 /** Tout ce qui alimente le calcul, pour une liste de chantiers (quelques requêtes groupées). */
@@ -71,7 +77,7 @@ async function loadCosts(tx: Tx, gs: Group[]) {
     for (const i of g.invoices) scopeOf.set(i.id, g.anchor.id);
   }
   const docIds = [...scopeOf.keys()];
-  if (!docIds.length) return { scopeOf, purchases: [], stock: [], labour: [], manual: [] };
+  if (!docIds.length) return { scopeOf, purchases: [], stock: [], labour: [], manual: [], equipment: [] };
 
   const purchases = await tx
     .select({
@@ -126,12 +132,14 @@ async function loadCosts(tx: Tx, gs: Group[]) {
     .from(jobCosts)
     .where(and(inArray(jobCosts.documentId, gs.map((g) => g.anchor.id)), isNull(jobCosts.deletedAt)))
     .orderBy(desc(jobCosts.on), desc(jobCosts.createdAt));
+  const equipment = await equipmentCostsFor(tx, docIds);
 
   return {
     scopeOf,
+    equipment,
     purchases: purchases.map((p) => ({ ...p, stockedCents: p.purchaseOrderId ? Math.min(stockedBy.get(p.purchaseOrderId) ?? 0, p.totalHtCents) : 0 })),
     stock: stock.map((s) => ({ ...s, costCents: s.unitCostCents == null ? null : Math.round((-s.quantityX1000 * s.unitCostCents) / 1000) })),
-    labour: ints.map((i) => ({ ...i, minutes: interventionMinutes(i.startedAt, i.finishedAt), technicians: techs.filter((t) => t.interventionId === i.id).map((t) => ({ userId: t.userId })) })),
+    labour: ints.map((i) => ({ ...i, on: i.finishedAt ? i.finishedAt.toISOString().slice(0, 10) : null, minutes: interventionMinutes(i.startedAt, i.finishedAt), technicians: techs.filter((t) => t.interventionId === i.id).map((t) => ({ userId: t.userId })) })),
     manual,
   };
 }
@@ -153,8 +161,9 @@ function compute(g: Group, c: Loaded, r: Awaited<ReturnType<typeof rates>>): Job
     paidTtcCents: billed.reduce((s, d) => s + d.paidCents, 0),
     purchases: c.purchases.filter((p) => mine(p.documentId)),
     stockIssues: c.stock.filter((s) => mine(s.documentId)),
-    labour: c.labour.filter((l) => mine(l.documentId)).map((l) => ({ interventionId: l.id, minutes: l.minutes, technicians: l.technicians })),
+    labour: c.labour.filter((l) => mine(l.documentId)).map((l) => ({ interventionId: l.id, minutes: l.minutes, on: l.on, technicians: l.technicians })),
     manual: c.manual.filter((m) => m.documentId === g.anchor.id),
+    equipment: c.equipment.filter((e) => mine(e.documentId)),
     rates: r,
   });
 }
@@ -253,11 +262,12 @@ export async function getJob(ctx: Ctx, id: string) {
     labour: c.labour.map((l) => ({
       ...l,
       technicians: l.technicians.map((t) => {
-        const hourly = r.byUser.get(t.userId) ?? r.defaultCents;
+        const hourly = hourlyFor(r, t.userId, l.on);
         return { userId: t.userId, name: names.get(t.userId) ?? "?", hourlyCents: hourly, costCents: hourly == null ? null : Math.round((hourly * l.minutes) / 60) };
       }),
     })),
     manual: c.manual.map((m) => ({ ...m, userName: m.userId ? (names.get(m.userId) ?? null) : null })),
+    equipment: c.equipment,
     hasDefaultRate: r.defaultCents != null,
   };
 }
@@ -279,7 +289,7 @@ export async function addJobCost(ctx: Ctx, input: JobCostInput): Promise<void> {
     let unit = input.unitCost;
     if (input.kind === "main_oeuvre" && unit == null) {
       const r = await rates(tx, ctx.orgId);
-      unit = (input.userId ? r.byUser.get(input.userId) : undefined) ?? r.defaultCents;
+      unit = (input.userId ? hourlyFor(r, input.userId, input.on) : null) ?? r.defaultCents;
       if (unit == null) throw new JobError("Indiquez le coût horaire, ou réglez un coût horaire par défaut.");
     }
     const label =
@@ -330,8 +340,10 @@ export async function updateCostRates(ctx: Ctx, input: CostRatesInput): Promise<
     const [org] = await tx.select({ tz: organizations.timezone }).from(organizations).where(eq(organizations.id, ctx.orgId));
     await ensureDefaults(tx, ctx.orgId, org.tz);
     await tx.update(companySettings).set({ labourHourCostCents: input.labourHourCost }).where(eq(companySettings.orgId, ctx.orgId));
+    const today = localDate(org.tz);
     for (const m of input.members) {
       if (!team.has(m.userId)) continue;
+      await recordRateChange(tx, ctx.orgId, m.userId, m.cost, today, ctx.userId);
       if (m.cost == null) await tx.delete(memberCosts).where(eq(memberCosts.userId, m.userId));
       else
         await tx
@@ -355,4 +367,33 @@ export async function jobSummary(ctx: Ctx, documentId: string): Promise<{ id: st
 
 export function isJobError(err: unknown): err is JobError {
   return err instanceof JobError;
+}
+
+/**
+ * Chiffre d'affaires facturé (HT, avoirs déduits) des chantiers auxquels appartiennent ces
+ * documents : sert à répartir ce qu'un membre ou un matériel a « rapporté ».
+ */
+export async function anchorRevenue(tx: Tx, docIds: string[]) {
+  const ids = [...new Set(docIds)];
+  if (!ids.length) return { anchorOf: new Map<string, string>(), invoicedHt: new Map<string, number>(), anchors: new Map<string, DocumentRow>(), scope: new Map<string, string[]>() };
+  const docs = await tx.select().from(documents).where(and(inArray(documents.id, ids), isNull(documents.deletedAt)));
+  const sourceIds = docs.filter((d) => d.type !== "devis" && d.sourceId).map((d) => d.sourceId!) as string[];
+  const sources = sourceIds.length ? await tx.select().from(documents).where(and(inArray(documents.id, sourceIds), isNull(documents.deletedAt))) : [];
+  const anchorOf = new Map<string, string>();
+  const anchors = new Map<string, DocumentRow>();
+  for (const d of docs) {
+    const src = d.type !== "devis" && d.sourceId ? sources.find((s) => s.id === d.sourceId && s.type === "devis") : undefined;
+    const a = src ?? d;
+    anchorOf.set(d.id, a.id);
+    anchors.set(a.id, a);
+  }
+  const gs = await groups(tx, [...anchors.values()].filter((a) => a.status !== "brouillon"));
+  const invoicedHt = new Map<string, number>();
+  const scope = new Map<string, string[]>();
+  for (const g of gs) {
+    const billed = g.anchor.type === "devis" ? g.invoices : [g.anchor, ...g.invoices];
+    invoicedHt.set(g.anchor.id, billed.reduce((s, d) => s + d.totalHtCents, 0) - g.credits.reduce((s, d) => s + d.totalHtCents, 0));
+    scope.set(g.anchor.id, [g.anchor.id, ...g.invoices.map((i) => i.id)]);
+  }
+  return { anchorOf, invoicedHt, anchors, scope };
 }

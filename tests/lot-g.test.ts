@@ -57,7 +57,7 @@ describe("calcul de la rentabilité", () => {
       manual: [{ kind: "deplacement", totalCents: 2500 }],
       rates: { defaultCents: null, byUser: new Map([["u1", 4000], ["u2", 3000]]) },
     });
-    expect(r.costs).toEqual({ purchasesCents: 30000, stockCents: 15000, labourCents: 6000 + 4500, manualCents: 2500, totalCents: 58000 });
+    expect(r.costs).toEqual({ purchasesCents: 30000, stockCents: 15000, labourCents: 6000 + 4500, manualCents: 2500, equipmentCents: 0, totalCents: 58000 });
     expect([r.labourMinutes, r.unpricedMinutes, r.unpricedStock]).toEqual([240, 60, 1]);
     expect([r.marginCents, r.marginRateX1000, r.toInvoiceHtCents]).toEqual([42000, 420, 60000]);
     expect([r.plannedMarginCents, r.plannedMarginRateX1000]).toEqual([50000, 500]);
@@ -167,7 +167,7 @@ describe("rentabilité d'un chantier", () => {
     expect(() => jobCostInput.parse({ id: crypto.randomUUID(), documentId: quoteId, kind: "autre", on: "2026-11-25" })).toThrow();
 
     let j = await getJob(owner, quoteId);
-    expect(j.result.costs).toEqual({ purchasesCents: 30000, stockCents: 151250, labourCents: 12000, manualCents: 6000 + 2500, totalCents: 201750 });
+    expect(j.result.costs).toEqual({ purchasesCents: 30000, stockCents: 151250, labourCents: 12000, manualCents: 6000 + 2500, equipmentCents: 0, totalCents: 201750 });
     expect(j.result.marginCents).toBe(272000 - 201750);
     expect(j.result.marginRateX1000).toBe(258);
     expect(j.manual.find((m) => m.kind === "main_oeuvre")?.label).toBe("Main-d'œuvre (Jean Tech)");

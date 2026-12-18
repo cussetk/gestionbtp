@@ -8,6 +8,9 @@ import { listInterventions, type PlanningItem } from "@/server/interventions";
 import { teamOptions } from "@/server/members";
 import { EmptyState, Fab, Icon, PageHeader, cx } from "@/components/ui";
 import { InterventionStatusBadge } from "@/components/terrain/badges";
+import { ResourcesView, rangeDays } from "@/components/planning/resources-view";
+import { absencesBetween, teamMembers } from "@/server/hr";
+import { listAssets, listBookings } from "@/server/assets";
 
 export const metadata: Metadata = { title: "Planning" };
 
@@ -33,6 +36,78 @@ export default async function PlanningPage({ searchParams }: PageProps<"/plannin
   const today = localDate(tz);
   const monday = weekStart(/^\d{4}-\d{2}-\d{2}$/.test(one(sp.semaine)) ? one(sp.semaine) : today);
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+  const resources = office && one(sp.vue) === "ressources";
+  const viewSwitch = office && (
+    <nav aria-label="Vue" className="flex rounded-xl bg-slate-200/60 p-1">
+      {[
+        ["semaine", "Semaine", "calendar"],
+        ["ressources", "Ressources", "timeline"],
+      ].map(([k, l, icon]) => (
+        <Link
+          key={k}
+          href={`/planning?semaine=${monday}${k === "ressources" ? "&vue=ressources" : ""}`}
+          aria-current={(k === "ressources") === resources ? "page" : undefined}
+          className={cx("flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-bold", (k === "ressources") === resources ? "bg-white shadow-sm" : "text-slate-600")}
+        >
+          <Icon name={icon as "calendar"} className="size-4" /> {l}
+        </Link>
+      ))}
+    </nav>
+  );
+
+  if (resources) {
+    const span = rangeDays(monday, 14);
+    const from = span[0];
+    const to = span[span.length - 1];
+    const [members, items, leaves, assetList, bookings] = await Promise.all([
+      teamMembers(session.orgId),
+      listInterventions(ctx, { from: zonedToUtc(`${from}T00:00`, tz), to: zonedToUtc(`${addDays(to, 1)}T00:00`, tz) }),
+      absencesBetween(ctx, from, to),
+      listAssets(ctx),
+      listBookings(ctx, { from, to }),
+    ]);
+    const qs = (w: string) => `/planning?semaine=${w}&vue=ressources`;
+    return (
+      <>
+        <PageHeader title="Planning" subtitle="Qui et quel matériel est où, sur deux semaines" />
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          {viewSwitch}
+          <div className="flex items-center rounded-xl bg-white ring-1 ring-slate-200">
+            <Link href={qs(addDays(monday, -14))} aria-label="Deux semaines plus tôt" className="grid size-11 place-items-center text-brand-700">
+              <Icon name="back" />
+            </Link>
+            <span className="min-w-40 px-1 text-center text-sm font-bold">
+              {formatDayShort(from)} au {formatDayShort(to)}
+            </span>
+            <Link href={qs(addDays(monday, 14))} aria-label="Deux semaines plus tard" className="grid size-11 place-items-center text-brand-700">
+              <Icon name="chevron" />
+            </Link>
+          </div>
+          {monday !== weekStart(today) && (
+            <Link href={qs(today)} className="flex h-11 items-center rounded-xl px-3 text-sm font-bold text-brand-700 ring-1 ring-brand-200">
+              Aujourd&apos;hui
+            </Link>
+          )}
+          {can(session, "materiel.gerer") && (
+            <Link href="/materiel" className="ml-auto flex h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-brand-700 ring-1 ring-brand-200">
+              <Icon name="tool" className="size-4" /> Matériel
+            </Link>
+          )}
+        </div>
+        <ResourcesView
+          days={span}
+          today={today}
+          tz={tz}
+          members={members.filter((m) => m.active)}
+          interventions={items}
+          leaves={leaves}
+          assets={assetList.assets}
+          bookings={bookings}
+          canBook={can(session, "materiel.gerer")}
+        />
+      </>
+    );
+  }
   const team = office ? await teamOptions(session.orgId) : [];
   const techParam = one(sp.tech);
   const tech = office ? (team.some((t) => t.id === techParam) ? techParam : undefined) : session.userId;
@@ -56,6 +131,7 @@ export default async function PlanningPage({ searchParams }: PageProps<"/plannin
       <PageHeader title="Planning" subtitle={office ? "Interventions de l'équipe" : "Vos interventions"} primary={{ href: "/interventions/nouvelle", label: "Nouvelle intervention" }} />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
+        {viewSwitch}
         <div className="flex items-center rounded-xl bg-white ring-1 ring-slate-200">
           <Link href={q({ semaine: addDays(monday, -7) })} aria-label="Semaine précédente" className="grid size-11 place-items-center text-brand-700">
             <Icon name="back" />

@@ -10,6 +10,7 @@ import { OnboardingCard } from "@/components/onboarding/onboarding-card";
 import { PageHeader } from "@/components/ui";
 import { DashboardBoard } from "@/components/dashboard/board";
 import { Tile, TileSkeleton } from "@/components/dashboard/tiles";
+import { HrAlerts } from "@/components/dashboard/hr-alerts";
 
 export const metadata: Metadata = { title: "Tableau de bord" };
 
@@ -32,6 +33,9 @@ export default async function DashboardPage() {
     <>
       <PageHeader title={`Bonjour ${firstName}`} subtitle={`${formatIsoDate(localDate(session.orgTimezone))}, ${session.orgName}`} />
       {onboarding && !onboarding.hidden && !onboarding.progress.complete && <OnboardingCard progress={onboarding.progress} />}
+      <Suspense fallback={null}>
+        <HrAlerts ctx={ctx} />
+      </Suspense>
       <DashboardBoard available={available} visible={visible} nodes={nodes} />
     </>
   );

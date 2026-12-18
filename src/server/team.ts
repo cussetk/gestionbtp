@@ -12,7 +12,8 @@ import { and, asc, eq, gt, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { invitations, memberships, organizations, subcontractorProfiles, users } from "@/db/schema";
 import { assertCan, type Permission } from "@/lib/permissions";
-import type { AcceptInvitationInput, InvitationInput, MemberUpdateInput, SubcontractorInput } from "@/lib/validation";
+import type { AcceptInvitationInput, EmployeeCreateInput, InvitationInput, MemberUpdateInput, SubcontractorInput } from "@/lib/validation";
+import { initEmployeeProfile } from "./hr";
 import { AuthError, createSession, hashPassword, hashToken, revokeSessions, createPasswordReset } from "./auth";
 import { NotFoundError, type Ctx } from "./clients";
 
@@ -270,7 +271,7 @@ export async function setMemberActive(ctx: Ctx, userId: string, active: boolean)
 export async function memberResetLink(ctx: Ctx, userId: string): Promise<{ token: string; expiresAt: Date; fullName: string; phone: string | null }> {
   assertCan(ctx, "equipe.gerer");
   const member = await editableMember(ctx, userId);
-  if (!member.canLogin) throw new TeamError("Ce sous-traitant n'a pas accès au logiciel : donnez-lui d'abord l'accès.");
+  if (!member.canLogin) throw new TeamError("Ce membre n'a pas accès au logiciel : donnez-lui d'abord l'accès.");
   const { token, expiresAt } = await createPasswordReset(userId, ctx.userId);
   return { token, expiresAt, fullName: member.fullName, phone: member.phone };
 }
@@ -283,10 +284,6 @@ function profileValues(input: SubcontractorInput) {
     contactName: input.contactName,
     siret: input.siret,
     specialty: input.specialty,
-    vigilanceOn: input.vigilanceOn,
-    insurer: input.insurer,
-    insurancePolicy: input.insurancePolicy,
-    insuranceUntil: input.insuranceUntil,
     notes: input.notes,
   };
 }
@@ -347,13 +344,12 @@ export async function updateSubcontractor(ctx: Ctx, userId: string, input: Subco
 }
 
 /**
- * Donne ou retire l'accès au logiciel à un sous-traitant. Donner l'accès demande une adresse
+ * Donne ou retire l'accès au logiciel à un membre (salarié ou sous-traitant). Donner l'accès demande une adresse
  * e-mail réelle (son identifiant) et renvoie un lien pour choisir son mot de passe.
  */
-export async function setSubcontractorAccess(ctx: Ctx, userId: string, access: boolean, email?: string | null): Promise<{ token: string | null }> {
+export async function setMemberAccess(ctx: Ctx, userId: string, access: boolean, email?: string | null): Promise<{ token: string | null }> {
   assertCan(ctx, "equipe.gerer");
   const member = await editableMember(ctx, userId);
-  if (member.kind !== "sous_traitant") throw new TeamError("Seul l'accès d'un sous-traitant se règle ici.");
   const db = await getDb();
   if (!access) {
     await db.update(memberships).set({ canLogin: false }).where(and(eq(memberships.orgId, ctx.orgId), eq(memberships.userId, userId)));
@@ -371,4 +367,40 @@ export async function setSubcontractorAccess(ctx: Ctx, userId: string, access: b
   }
   await db.update(memberships).set({ canLogin: true }).where(and(eq(memberships.orgId, ctx.orgId), eq(memberships.userId, userId)));
   return { token: (await createPasswordReset(userId, ctx.userId)).token };
+}
+
+// ─── Salariés ajoutés par le bureau ───────────────────────────────────────
+
+/**
+ * Ajoute un salarié sans passer par une invitation : il figure dans l'équipe, le planning et le
+ * registre du personnel. Avec accès : un lien lui permet de choisir son mot de passe.
+ */
+export async function createEmployee(ctx: Ctx, input: EmployeeCreateInput): Promise<{ userId: string; token: string | null }> {
+  assertCan(ctx, "equipe.gerer");
+  const db = await getDb();
+  let loginEmail = input.email ?? `sal-${crypto.randomUUID()}@${NO_LOGIN_DOMAIN}`;
+  if (input.email) {
+    const [taken] = await db.select({ id: users.id }).from(users).where(eq(users.email, input.email));
+    if (taken && input.access) throw new TeamError("Cet e-mail a déjà un compte. Utilisez une autre adresse.", "email");
+    if (taken) loginEmail = `sal-${crypto.randomUUID()}@${NO_LOGIN_DOMAIN}`;
+  }
+  const userId = await db.transaction(async (tx) => {
+    const [user] = await tx
+      .insert(users)
+      .values({ email: loginEmail, passwordHash: `!${randomBytes(24).toString("base64url")}`, fullName: input.fullName, phone: input.phone })
+      .returning({ id: users.id });
+    await tx.insert(memberships).values({
+      orgId: ctx.orgId,
+      userId: user.id,
+      role: "membre",
+      kind: "salarie",
+      canLogin: input.access,
+      title: input.position,
+      permissions: input.access ? grantable(ctx, input.permissions) : [],
+    });
+    return user.id;
+  });
+  await initEmployeeProfile(ctx.orgId, userId, { contractType: input.contractType, hiredOn: input.hiredOn, position: input.position });
+  const token = input.access ? (await createPasswordReset(userId, ctx.userId)).token : null;
+  return { userId, token };
 }

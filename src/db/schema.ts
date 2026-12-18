@@ -163,8 +163,8 @@ export const memberships = pgTable(
 );
 
 /**
- * Fiche d'un sous-traitant : identité de l'entreprise et pièces de l'obligation de vigilance
- * (attestation URSSAF à la signature puis tous les 6 mois dès 5 000 € HT, assurance décennale).
+ * Fiche d'un sous-traitant : identité de son entreprise. Ses pièces (attestation URSSAF,
+ * Kbis, assurances, attestation de capacité…) sont dans `compliance_documents`.
  */
 export const subcontractorProfiles = pgTable(
   "subcontractor_profiles",
@@ -179,12 +179,6 @@ export const subcontractorProfiles = pgTable(
     contactName: text("contact_name"),
     siret: text("siret"),
     specialty: text("specialty"),
-    /** Date de l'attestation de vigilance URSSAF fournie (valable 6 mois). */
-    vigilanceOn: date("vigilance_on", { mode: "string" }),
-    insurer: text("insurer"),
-    insurancePolicy: text("insurance_policy"),
-    /** Fin de validité de l'attestation d'assurance (décennale, RC pro). */
-    insuranceUntil: date("insurance_until", { mode: "string" }),
     notes: text("notes"),
     ...timestamps,
   },
@@ -1070,6 +1064,44 @@ export const purchaseOrderLines = pgTable(
   ],
 );
 
+// ─── Matériel de l'entreprise (groupe électrogène, véhicules, nacelle…) ─────
+
+/**
+ * Matériel de l'entreprise, mis à disposition des chantiers. Son coût d'usage par jour est
+ * imputé aux chantiers ; ses dépenses (carburant, entretien, réparations) lui sont affectées.
+ */
+export const assets = pgTable(
+  "assets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** vehicule, groupe_electrogene, nacelle, echafaudage, outillage, mesure, autre */
+    kind: text("kind").notNull().default("outillage"),
+    /** Immatriculation ou n° de série. */
+    identifier: text("identifier"),
+    brand: text("brand"),
+    model: text("model"),
+    acquiredOn: date("acquired_on", { mode: "string" }),
+    purchaseCents: integer("purchase_cents"),
+    /** Coût d'usage d'une journée, imputé au chantier qui l'a (rentabilité). */
+    dailyCostCents: integer("daily_cost_cents"),
+    /** actif, en_panne, sorti (vendu, réformé) */
+    status: text("status").notNull().default("actif"),
+    notes: text("notes"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    ...syncColumns,
+  },
+  (t) => [
+    unique("assets_org_id_uq").on(t.orgId, t.id),
+    index("assets_org_idx").on(t.orgId, t.name),
+    check("assets_status_ck", sql`${t.status} in ('actif', 'en_panne', 'sorti')`),
+    check("assets_amounts_ck", sql`coalesce(${t.purchaseCents}, 0) >= 0 and coalesce(${t.dailyCostCents}, 0) >= 0`),
+  ],
+);
+
 export const purchaseCategory = pgEnum("purchase_category", ["materiel", "sous_traitance", "outillage", "vehicule", "frais_generaux", "autre"]);
 
 /** Facture reçue d'un fournisseur (pré-comptabilité, rentabilité des chantiers). */
@@ -1092,6 +1124,12 @@ export const purchaseInvoices = pgTable(
     purchaseOrderId: uuid("purchase_order_id"),
     /** Chantier concerné (devis ou facture client) : coût réel du chantier. */
     documentId: uuid("document_id"),
+    /** Matériel concerné (carburant d'un véhicule, réparation du groupe…). */
+    assetId: uuid("asset_id"),
+    /** Membre concerné (facture du sous-traitant, formation, équipement de protection…). */
+    memberId: uuid("member_id").references(() => users.id, { onDelete: "set null" }),
+    /** Nature de la dépense pour le matériel ou le membre : carburant, entretien, reparation… */
+    expenseKind: text("expense_kind"),
     paidOn: date("paid_on", { mode: "string" }),
     paymentMethod: paymentMethod("payment_method"),
     /** Pointé sur le relevé bancaire (rapprochement). */
@@ -1111,6 +1149,9 @@ export const purchaseInvoices = pgTable(
     foreignKey({ name: "purchase_invoices_supplier_fk", columns: [t.orgId, t.supplierId], foreignColumns: [suppliers.orgId, suppliers.id] }),
     foreignKey({ name: "purchase_invoices_order_fk", columns: [t.orgId, t.purchaseOrderId], foreignColumns: [purchaseOrders.orgId, purchaseOrders.id] }),
     foreignKey({ name: "purchase_invoices_document_fk", columns: [t.orgId, t.documentId], foreignColumns: [documents.orgId, documents.id] }),
+    foreignKey({ name: "purchase_invoices_asset_fk", columns: [t.orgId, t.assetId], foreignColumns: [assets.orgId, assets.id] }),
+    index("purchase_invoices_asset_idx").on(t.orgId, t.assetId),
+    index("purchase_invoices_member_idx").on(t.orgId, t.memberId),
     index("purchase_invoices_org_idx").on(t.orgId, t.invoiceDate),
     index("purchase_invoices_document_idx").on(t.orgId, t.documentId),
     check("purchase_invoices_amounts_ck", sql`${t.totalTtcCents} = ${t.totalHtCents} + ${t.totalTaxCents}`),
@@ -1756,3 +1797,209 @@ export const cashEntries = pgTable(
   ],
 );
 export type CashEntry = typeof cashEntries.$inferSelect;
+
+// ─── RH, documents et ressources ──────────────────────────────────────────
+
+/**
+ * Pièce suivie avec sa date de fin : attestation de capacité, attestation URSSAF d'un
+ * sous-traitant, habilitation électrique d'un salarié, contrôle technique d'un véhicule…
+ * « entreprise » : l'entreprise elle-même ; « membre » : un salarié ou un sous-traitant ;
+ * « materiel » : un matériel. Le plus récent d'un type fait foi, les anciens restent en historique.
+ */
+export const complianceDocuments = pgTable(
+  "compliance_documents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    scope: text("scope").notNull(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    assetId: uuid("asset_id"),
+    /** Clé du type (voir src/lib/hr.ts), « autre » avec un libellé libre. */
+    type: text("type").notNull(),
+    label: text("label"),
+    number: text("number"),
+    /** Organisme, assureur ou centre de formation. */
+    issuer: text("issuer"),
+    /** Catégorie, symboles (I, B1V, BR, permis B…). */
+    category: text("category"),
+    issuedOn: date("issued_on", { mode: "string" }),
+    expiresOn: date("expires_on", { mode: "string" }),
+    /** Original vu le … (pièce d'identité vérifiée sans en garder de copie). */
+    checkedOn: date("checked_on", { mode: "string" }),
+    /** Pièce non concernée pour cette personne (ex. pas de véhicule de l'entreprise). */
+    notApplicable: boolean("not_applicable").notNull().default(false),
+    notes: text("notes"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    ...syncColumns,
+  },
+  (t) => [
+    unique("compliance_documents_org_id_uq").on(t.orgId, t.id),
+    foreignKey({ name: "compliance_documents_asset_fk", columns: [t.orgId, t.assetId], foreignColumns: [assets.orgId, assets.id] }).onDelete("cascade"),
+    index("compliance_documents_owner_idx").on(t.orgId, t.scope, t.userId, t.assetId),
+    index("compliance_documents_expiry_idx").on(t.orgId, t.expiresOn),
+    check(
+      "compliance_documents_scope_ck",
+      sql`(${t.scope} = 'entreprise' and ${t.userId} is null and ${t.assetId} is null) or (${t.scope} = 'membre' and ${t.userId} is not null and ${t.assetId} is null) or (${t.scope} = 'materiel' and ${t.assetId} is not null and ${t.userId} is null)`,
+    ),
+  ],
+);
+
+/** Fichier d'une pièce (PDF ou photo), conservé tel que reçu avec son empreinte. */
+export const complianceDocumentFiles = pgTable(
+  "compliance_document_files",
+  {
+    documentId: uuid("document_id").primaryKey(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    fileName: text("file_name").notNull(),
+    mime: text("mime").notNull(),
+    data: bytea("data").notNull(),
+    sha256: text("sha256").notNull(),
+    uploadedAt: timestamp("uploaded_at", { withTimezone: true }).notNull().defaultNow(),
+    uploadedBy: uuid("uploaded_by").references(() => users.id, { onDelete: "set null" }),
+    ...syncColumns,
+  },
+  (t) => [
+    foreignKey({ name: "compliance_document_files_doc_fk", columns: [t.orgId, t.documentId], foreignColumns: [complianceDocuments.orgId, complianceDocuments.id] }).onDelete("cascade"),
+  ],
+);
+
+/** Dossier d'un salarié : contrat et mentions du registre unique du personnel. */
+export const employeeProfiles = pgTable(
+  "employee_profiles",
+  {
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** cdi, cdd, apprentissage, professionnalisation, interim, stage, dirigeant, autre */
+    contractType: text("contract_type"),
+    hiredOn: date("hired_on", { mode: "string" }),
+    leftOn: date("left_on", { mode: "string" }),
+    /** Emploi et qualification (registre unique du personnel). */
+    position: text("position"),
+    qualification: text("qualification"),
+    birthDate: date("birth_date", { mode: "string" }),
+    nationality: text("nationality"),
+    /** « F » ou « M » (mention du registre unique du personnel). */
+    sex: text("sex"),
+    /** Heures payées par semaine, en minutes (35 h = 2100). Sert au coût réel du salarié. */
+    weeklyMinutes: integer("weekly_minutes"),
+    /** Droit annuel à congés payés, en dixièmes de jour ouvrable (30 j = 300). */
+    annualLeaveX10: integer("annual_leave_x10").notNull().default(300),
+    /** Conduit un véhicule de l'entreprise (permis à vérifier). */
+    drivesCompanyVehicle: boolean("drives_company_vehicle").notNull().default(false),
+    /** Salarié hors Union européenne : titre de séjour valant autorisation de travail à garder en copie. */
+    needsWorkPermit: boolean("needs_work_permit").notNull().default(false),
+    emergencyName: text("emergency_name"),
+    emergencyPhone: text("emergency_phone"),
+    notes: text("notes"),
+    ...syncColumns,
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.userId] }),
+    check("employee_profiles_sex_ck", sql`${t.sex} is null or ${t.sex} in ('F', 'M')`),
+    check("employee_profiles_dates_ck", sql`${t.leftOn} is null or ${t.hiredOn} is null or ${t.leftOn} >= ${t.hiredOn}`),
+  ],
+);
+
+/**
+ * Historique du coût horaire chargé d'un membre : une augmentation ne change pas la
+ * rentabilité des chantiers déjà faits. Le coût en vigueur est recopié dans `member_costs`.
+ */
+export const memberRates = pgTable(
+  "member_rates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    effectiveFrom: date("effective_from", { mode: "string" }).notNull(),
+    /** Détail du calcul (facultatif) : brut horaire, charges patronales et caisse congés BTP (en ‱). */
+    grossHourlyCents: integer("gross_hourly_cents"),
+    chargesRateBp: integer("charges_rate_bp"),
+    leaveFundRateBp: integer("leave_fund_rate_bp"),
+    hourlyCostCents: integer("hourly_cost_cents").notNull(),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    ...syncColumns,
+  },
+  (t) => [
+    index("member_rates_user_idx").on(t.orgId, t.userId, t.effectiveFrom),
+    check("member_rates_positive_ck", sql`${t.hourlyCostCents} >= 0`),
+  ],
+);
+
+/** Congés et absences : demandés par le salarié (ou saisis par le bureau), validés par le bureau. */
+export const leaveRequests = pgTable(
+  "leave_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** conges_payes, rtt, sans_solde, formation, intemperies, arret, evenement_familial, autre */
+    kind: text("kind").notNull(),
+    startOn: date("start_on", { mode: "string" }).notNull(),
+    endOn: date("end_on", { mode: "string" }).notNull(),
+    /** Demi-journées : commence l'après-midi, finit à midi. */
+    startHalf: boolean("start_half").notNull().default(false),
+    endHalf: boolean("end_half").notNull().default(false),
+    /** Jours ouvrables décomptés, en dixièmes. */
+    daysX10: integer("days_x10").notNull(),
+    /** demande, acceptee, refusee, annulee */
+    status: text("status").notNull().default("demande"),
+    comment: text("comment"),
+    decisionNote: text("decision_note"),
+    requestedBy: uuid("requested_by").references(() => users.id, { onDelete: "set null" }),
+    decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    ...syncColumns,
+  },
+  (t) => [
+    index("leave_requests_user_idx").on(t.orgId, t.userId, t.startOn),
+    index("leave_requests_period_idx").on(t.orgId, t.startOn, t.endOn),
+    check("leave_requests_dates_ck", sql`${t.endOn} >= ${t.startOn}`),
+    check("leave_requests_status_ck", sql`${t.status} in ('demande', 'acceptee', 'refusee', 'annulee')`),
+  ],
+);
+
+/** Mise à disposition d'un matériel sur un chantier, du … au … (rentré au dépôt le …). */
+export const assetBookings = pgTable(
+  "asset_bookings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    assetId: uuid("asset_id").notNull(),
+    /** Chantier (devis ou facture). */
+    documentId: uuid("document_id"),
+    /** Libellé si pas de chantier (prêt, atelier, location à un client…). */
+    label: text("label"),
+    startOn: date("start_on", { mode: "string" }).notNull(),
+    endOn: date("end_on", { mode: "string" }).notNull(),
+    returnedOn: date("returned_on", { mode: "string" }),
+    notes: text("notes"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    ...syncColumns,
+  },
+  (t) => [
+    foreignKey({ name: "asset_bookings_asset_fk", columns: [t.orgId, t.assetId], foreignColumns: [assets.orgId, assets.id] }).onDelete("cascade"),
+    foreignKey({ name: "asset_bookings_document_fk", columns: [t.orgId, t.documentId], foreignColumns: [documents.orgId, documents.id] }),
+    index("asset_bookings_asset_idx").on(t.orgId, t.assetId, t.startOn),
+    index("asset_bookings_document_idx").on(t.orgId, t.documentId),
+    check("asset_bookings_dates_ck", sql`${t.endOn} >= ${t.startOn} and (${t.returnedOn} is null or ${t.returnedOn} >= ${t.startOn})`),
+    check("asset_bookings_target_ck", sql`${t.documentId} is not null or ${t.label} is not null`),
+  ],
+);

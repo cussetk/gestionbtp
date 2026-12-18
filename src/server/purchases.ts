@@ -14,6 +14,7 @@ import {
   documentLines,
   documents,
   purchaseInvoiceFiles,
+  assets,
   purchaseInvoices,
   purchaseOrderLines,
   purchaseOrders,
@@ -32,6 +33,7 @@ import { NotFoundError, type Ctx } from "./clients";
 import { allocateNumber, loadBundle } from "./settings";
 import { insertSerials, stockLevels, StockError, uniqueSerials } from "./stock";
 import { markCashItemDone } from "./treasury";
+import { memberNames, teamOptions } from "./members";
 import { renderDocumentPdf, type DocData } from "./pdf/document";
 import { stampIfDemo } from "./pdf/demo-stamp";
 
@@ -570,6 +572,7 @@ export async function savePurchaseInvoice(
   assertCan(ctx, "achats.gerer");
   if (file && file.data.length > MAX_INVOICE_FILE) throw new PurchaseError("Fichier trop lourd (4 Mo maximum).");
   if (file && !["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(file.mime)) throw new PurchaseError("Format accepté : PDF ou photo (JPEG, PNG).");
+  if (input.memberId && !(await memberNames(ctx.orgId, [input.memberId])).has(input.memberId)) throw new NotFoundError("Membre introuvable");
   const saved = await withTenant(ctx.orgId, async (tx) => {
     // Fournisseur saisi par son nom : on reprend celui qui existe déjà, sinon on le crée.
     let supplierId = input.supplierId;
@@ -593,6 +596,10 @@ export async function savePurchaseInvoice(
     if (input.documentId) {
       const [d] = await tx.select({ id: documents.id }).from(documents).where(and(eq(documents.id, input.documentId), isNull(documents.deletedAt)));
       if (!d) throw new NotFoundError("Chantier introuvable");
+    }
+    if (input.assetId) {
+      const [a] = await tx.select({ id: assets.id }).from(assets).where(and(eq(assets.id, input.assetId), isNull(assets.deletedAt)));
+      if (!a) throw new NotFoundError("Matériel introuvable");
     }
     const [dup] = await tx
       .select({ id: purchaseInvoices.id })
@@ -627,6 +634,9 @@ export async function savePurchaseInvoice(
       category: input.category,
       purchaseOrderId: input.purchaseOrderId,
       documentId: input.documentId,
+      assetId: input.assetId,
+      memberId: input.memberId,
+      expenseKind: input.assetId || input.memberId ? input.expenseKind : null,
       notes: input.notes,
       ...(input.paid && input.paidOn ? { paidOn: input.paidOn, paymentMethod: input.paymentMethod ?? "virement" } : {}),
     };
@@ -724,4 +734,14 @@ export async function costTargets(ctx: Ctx) {
 /** Erreurs métier présentables à l'utilisateur. */
 export function isPurchaseError(err: unknown): err is PurchaseError | StockError {
   return err instanceof PurchaseError || err instanceof StockError;
+}
+
+/** Matériel et membres auxquels une dépense peut être affectée. */
+export async function expenseAssignOptions(ctx: Ctx) {
+  assertCan(ctx, "achats.gerer");
+  const list = await withTenant(ctx.orgId, (tx) =>
+    tx.select({ id: assets.id, name: assets.name }).from(assets).where(and(isNull(assets.deletedAt), ne(assets.status, "sorti"))).orderBy(asc(assets.name)),
+  );
+  const team = await teamOptions(ctx.orgId);
+  return { assets: list, members: team };
 }

@@ -2,6 +2,7 @@
  * Trésorerie : encaissements (facture d'acompte automatique), entrées hors vente inaltérables,
  * dépenses avec justificatif (empreinte, TVA seulement sur facture, paiement annulé avec motif).
  */
+import { createHash } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { withTenant } from "@/db";
@@ -164,7 +165,7 @@ describe("dépenses avec justificatif", () => {
     expect(got.supplierName).toBe("Station Total");
     expect(got.invoice).toMatchObject({ receiptKind: "ticket", totalTaxCents: 0, totalTtcCents: 6240, paidOn: "2026-12-12", paymentMethod: "carte" });
     expect(got.invoice.supplierNumber).toMatch(/^TICKET-2026-12-12-/);
-    expect(got.file?.sha256).toBe(require("node:crypto").createHash("sha256").update(pdf).digest("hex"));
+    expect(got.file?.sha256).toBe(createHash("sha256").update(pdf).digest("hex"));
 
     // Même nom : même fournisseur, pas de doublon.
     const { id: second } = await savePurchaseInvoice(

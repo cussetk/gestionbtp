@@ -9,7 +9,8 @@
  *    stock (sinon le matériel compterait deux fois) ;
  *  - matériel sorti du stock pour le chantier, au prix d'achat du moment ;
  *  - main-d'œuvre des interventions terminées (durée réelle × techniciens × coût horaire) ;
- *  - coûts saisis à la main (heures, déplacement, location, sous-traitance…).
+ *  - coûts saisis à la main (heures, déplacement, location, sous-traitance…) ;
+ *  - matériel de l'entreprise mis à disposition (jours × coût d'usage par jour).
  */
 
 export const JOB_COST_KINDS = [
@@ -36,11 +37,31 @@ export type JobInput = {
   invoicedTtcCents: number;
   purchases: { id: string; totalHtCents: number; stockedCents: number }[];
   stockIssues: { costCents: number | null }[];
-  /** Interventions terminées : minutes × techniciens. */
-  labour: { interventionId: string; minutes: number; technicians: { userId: string }[] }[];
+  /** Interventions terminées : minutes × techniciens (date de fin pour le coût horaire du moment). */
+  labour: { interventionId: string; minutes: number; on?: string | null; technicians: { userId: string }[] }[];
   manual: { kind: string; totalCents: number }[];
-  rates: { defaultCents: number | null; byUser: Map<string, number> };
+  /** Matériel de l'entreprise mis à disposition (jours × coût par jour). */
+  equipment?: { costCents: number | null }[];
+  rates: JobRates;
 };
+
+export type JobRates = {
+  defaultCents: number | null;
+  byUser: Map<string, number>;
+  /** Historique des coûts horaires : une augmentation ne change pas les chantiers passés. */
+  history?: Map<string, { effectiveFrom: string; hourlyCostCents: number }[]>;
+};
+
+/** Coût horaire d'un membre à une date : historique, sinon coût actuel, sinon coût par défaut. */
+export function hourlyFor(r: JobRates, userId: string, on?: string | null): number | null {
+  const h = r.history?.get(userId);
+  if (h?.length && on) {
+    let best: { effectiveFrom: string; hourlyCostCents: number } | null = null;
+    for (const x of h) if (x.effectiveFrom <= on && (!best || x.effectiveFrom > best.effectiveFrom)) best = x;
+    if (best) return best.hourlyCostCents;
+  }
+  return r.byUser.get(userId) ?? r.defaultCents;
+}
 
 export type JobResult = {
   soldHtCents: number;
@@ -52,6 +73,7 @@ export type JobResult = {
     stockCents: number;
     labourCents: number;
     manualCents: number;
+    equipmentCents: number;
     totalCents: number;
   };
   labourMinutes: number;
@@ -78,20 +100,21 @@ export function computeJob(j: JobInput): JobResult {
     const techs = l.technicians.length ? l.technicians : [{ userId: "" }];
     for (const t of techs) {
       labourMinutes += l.minutes;
-      const hourly = j.rates.byUser.get(t.userId) ?? j.rates.defaultCents;
+      const hourly = hourlyFor(j.rates, t.userId, l.on);
       if (hourly == null) unpricedMinutes += l.minutes;
       else labourCents += Math.round((hourly * l.minutes) / 60);
     }
   }
   const manualCents = j.manual.reduce((s, m) => s + m.totalCents, 0);
-  const totalCents = purchasesCents + stockCents + labourCents + manualCents;
+  const equipmentCents = (j.equipment ?? []).reduce((s, e) => s + (e.costCents ?? 0), 0);
+  const totalCents = purchasesCents + stockCents + labourCents + manualCents + equipmentCents;
   const marginCents = j.soldHtCents - totalCents;
   return {
     soldHtCents: j.soldHtCents,
     invoicedHtCents: j.invoicedHtCents,
     toInvoiceHtCents: Math.max(0, j.soldHtCents - j.invoicedHtCents),
     paidTtcCents: j.paidTtcCents,
-    costs: { purchasesCents, stockCents, labourCents, manualCents, totalCents },
+    costs: { purchasesCents, stockCents, labourCents, manualCents, equipmentCents, totalCents },
     labourMinutes,
     unpricedMinutes,
     unpricedStock: j.stockIssues.filter((x) => x.costCents == null).length,

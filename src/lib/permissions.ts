@@ -23,6 +23,7 @@ export const PERMISSION_GROUPS = [
       { key: "planning.tous", label: "Voir et organiser le planning de toute l'équipe", ready: true },
       { key: "parc.modifier", label: "Créer et modifier le parc d'équipements", ready: true },
       { key: "fluides.registre", label: "Tenir le registre des fluides (bouteilles, bilan annuel)", ready: true },
+      { key: "materiel.gerer", label: "Gérer le matériel de l'entreprise et ses mises à disposition sur les chantiers", ready: true },
     ],
   },
   {
@@ -60,6 +61,7 @@ export const PERMISSION_GROUPS = [
       { key: "compta.acces", label: "Accéder à l'espace comptable (journaux, TVA, pointage, exports FEC)", ready: true },
       { key: "reglages.gerer", label: "Modifier les réglages (TVA, numérotation, mise en page…)", ready: true },
       { key: "equipe.gerer", label: "Inviter des membres et gérer leurs droits", ready: true },
+      { key: "rh.gerer", label: "Dossiers RH : documents et attestations, congés, coûts horaires, registre du personnel", ready: true },
     ],
   },
 ] as const;
@@ -103,6 +105,7 @@ export const PRESETS: { key: string; label: string; permissions: Permission[] }[
       "stock.gerer",
       "contrats.gerer",
       "relances.envoyer",
+      "materiel.gerer",
     ],
   },
   {

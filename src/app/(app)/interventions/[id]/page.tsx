@@ -3,12 +3,13 @@ import Link from "@/components/link";
 import { requireActiveSession, toCtx } from "@/lib/session";
 import { can } from "@/lib/permissions";
 import { loadOr404, mapsUrl, wazeUrl } from "@/lib/page-helpers";
-import { formatDateTime, formatTime } from "@/lib/dates";
+import { formatDateTime, formatTime, localDate } from "@/lib/dates";
 import { DOC_LABELS, type DocKind } from "@/lib/documents";
 import { defaultNatures, equipmentKindLabel, interventionTypeLabel } from "@/lib/fluids";
 import { formatPhone, whatsappLink } from "@/lib/text";
 import { getClient } from "@/server/clients";
 import { finishBlockers, getIntervention, MAX_PHOTOS } from "@/server/interventions";
+import { assignmentWarnings } from "@/server/hr";
 import { Card, Icon, PageHeader, buttonStyles, cx } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { InterventionStatusBadge } from "@/components/terrain/badges";
@@ -42,6 +43,10 @@ export default async function InterventionPage({ params }: PageProps<"/intervent
     detectorId: d.fluidReady.detectorId,
     equipmentsWithoutFluid: d.equipments.filter((e) => e.record && (!e.refrigerant || e.chargeGrams == null)).map((e) => [e.brand, e.model].filter(Boolean).join(" ") || equipmentKindLabel(e.kind)),
   });
+  const warnings =
+    !done && i.status !== "annulee" && can(session, "planning.tous")
+      ? await assignmentWarnings(ctx, { technicianIds: d.technicians.map((t) => t.id), type: i.type, on: i.scheduledStart ? localDate(tz, i.scheduledStart) : null })
+      : [];
   const phone = site?.contactPhone ?? client.phone;
   const wa = whatsappLink(phone);
   const when = i.scheduledStart
@@ -71,6 +76,17 @@ export default async function InterventionPage({ params }: PageProps<"/intervent
           </>
         }
       />
+
+      {warnings.length > 0 && (
+        <div className="mb-4 space-y-1.5 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-950 ring-1 ring-amber-200" data-testid="assignment-warnings">
+          {warnings.map((w) => (
+            <p key={w} className="flex gap-2">
+              <Icon name="alert" className="mt-0.5 size-4 shrink-0" />
+              {w}
+            </p>
+          ))}
+        </div>
+      )}
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-x-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <div className="space-y-4">

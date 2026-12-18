@@ -5,14 +5,15 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requirePermission, toCtx } from "@/lib/session";
 import { ForbiddenError } from "@/lib/permissions";
-import { fieldErrors, formList, formToObject, invitationInput, memberUpdateInput, subcontractorInput } from "@/lib/validation";
+import { employeeCreateInput, fieldErrors, formList, formToObject, invitationInput, memberUpdateInput, subcontractorInput } from "@/lib/validation";
 import {
   createInvitation,
   createSubcontractor,
   memberResetLink,
   revokeInvitation,
   setMemberActive,
-  setSubcontractorAccess,
+  setMemberAccess,
+  createEmployee,
   TeamError,
   updateMember,
   updateSubcontractor,
@@ -135,7 +136,7 @@ export async function subcontractorAction(_prev: SubcontractorState, form: FormD
     const r = await createSubcontractor(ctx, parsed.data);
     revalidatePath("/equipe");
     revalidatePath("/planning");
-    if (!r.token) redirect(`/equipe/${r.userId}`);
+    if (!r.token) redirect(`/equipe/${r.userId}?onglet=documents`);
     return { link: `${await requestOrigin()}/reinitialiser/${r.token}`, name: parsed.data.companyName, email: parsed.data.email, userId: r.userId, at: Date.now() };
   } catch (err) {
     if (err instanceof TeamError) return { errors: { [err.field ?? "_form"]: err.message }, values, permissions };
@@ -146,13 +147,13 @@ export async function subcontractorAction(_prev: SubcontractorState, form: FormD
 
 export type AccessState = { error?: string; link?: string; at?: number };
 
-/** Donner (avec lien de mot de passe) ou retirer l'accès au logiciel à un sous-traitant. */
-export async function subcontractorAccessAction(_prev: AccessState, form: FormData): Promise<AccessState> {
+/** Donner (avec lien de mot de passe) ou retirer l'accès au logiciel à un membre. */
+export async function memberAccessAction(_prev: AccessState, form: FormData): Promise<AccessState> {
   const ctx = toCtx(await requirePermission("equipe.gerer"));
   const userId = String(form.get("userId") ?? "");
   const access = form.get("access") === "true";
   try {
-    const r = await setSubcontractorAccess(ctx, userId, access, String(form.get("email") ?? "") || null);
+    const r = await setMemberAccess(ctx, userId, access, String(form.get("email") ?? "") || null);
     revalidatePath(`/equipe/${userId}`);
     revalidatePath("/equipe");
     return { link: r.token ? `${await requestOrigin()}/reinitialiser/${r.token}` : undefined, at: Date.now() };
@@ -160,4 +161,26 @@ export async function subcontractorAccessAction(_prev: AccessState, form: FormDa
     if (err instanceof TeamError || err instanceof NotFoundError || err instanceof ForbiddenError) return { error: err.message, at: Date.now() };
     throw err;
   }
+}
+
+// ─── Salariés ajoutés par le bureau ───────────────────────────────────────
+
+export async function employeeAction(_prev: SubcontractorState, form: FormData): Promise<SubcontractorState> {
+  const ctx = toCtx(await requirePermission("equipe.gerer"));
+  const values = formToObject(form);
+  const permissions = formList(form, "permissions");
+  const parsed = employeeCreateInput.safeParse({ ...values, permissions });
+  if (!parsed.success) return { errors: fieldErrors(parsed.error), values, permissions };
+  let r: { userId: string; token: string | null };
+  try {
+    r = await createEmployee(ctx, parsed.data);
+  } catch (err) {
+    if (err instanceof TeamError) return { errors: { [err.field ?? "_form"]: err.message }, values, permissions };
+    if (err instanceof NotFoundError || err instanceof ForbiddenError) return { errors: { _form: err.message }, values, permissions };
+    throw err;
+  }
+  revalidatePath("/equipe");
+  revalidatePath("/planning");
+  if (!r.token) redirect(`/equipe/${r.userId}?onglet=fiche`);
+  return { link: `${await requestOrigin()}/reinitialiser/${r.token}`, name: parsed.data.fullName, email: parsed.data.email, userId: r.userId, at: Date.now() };
 }

@@ -22,6 +22,8 @@ import {
   type InterventionType,
 } from "./fluids";
 
+import { ASSET_KINDS, CONTRACT_TYPES, DOC_TYPES, EXPENSE_KINDS, LEAVE_KINDS } from "./hr";
+
 z.config(z.locales.fr());
 
 /** Champ texte facultatif : "" → null. */
@@ -694,6 +696,12 @@ export const purchaseInvoiceInput = z
     category: z.enum(Object.keys(PURCHASE_CATEGORIES) as [keyof typeof PURCHASE_CATEGORIES, ...(keyof typeof PURCHASE_CATEGORIES)[]]),
     purchaseOrderId: optionalUuid,
     documentId: optionalUuid,
+    assetId: optionalUuid,
+    memberId: optionalUuid,
+    expenseKind: z
+      .string()
+      .nullish()
+      .transform((v) => (v && v in EXPENSE_KINDS ? v : null)),
     notes: optionalText(2000),
     /** Payée tout de suite (dépense saisie depuis la trésorerie). */
     paid: checkbox,
@@ -1142,13 +1150,186 @@ export const subcontractorInput = z
       .optional()
       .transform((v) => (v ?? "").replace(/\s/g, "") || null)
       .refine((v) => v === null || /^\d{14}$/.test(v), { error: "14 chiffres" }),
-    vigilanceOn: isoDate,
-    insurer: optionalText(100),
-    insurancePolicy: optionalText(60),
-    insuranceUntil: isoDate,
     notes: optionalText(2000),
     access: checkbox,
     permissions: permissionList,
   })
   .refine((v) => !v.access || !!v.email, { error: "E-mail obligatoire pour donner accès au logiciel (ce sera son identifiant)", path: ["email"] });
 export type SubcontractorInput = z.output<typeof subcontractorInput>;
+
+// ─── RH, documents et matériel ────────────────────────────────────────────
+
+const percentBp = (label: string) =>
+  z
+    .string()
+    .trim()
+    .nullish()
+    .transform((v, ctx) => {
+      if (!v) return null;
+      const n = Number(v.replace(/\s|%/g, "").replace(",", "."));
+      if (!Number.isFinite(n) || n < 0 || n > 200) {
+        ctx.addIssue({ code: "custom", message: `${label} invalide (ex. 42 ou 42,5)` });
+        return z.NEVER;
+      }
+      return Math.round(n * 100);
+    });
+
+/** Pièce suivie (attestation, habilitation, contrôle technique…). */
+export const complianceDocInput = z
+  .object({
+    id: uuidField.optional().or(z.literal("").transform(() => undefined)),
+    scope: z.enum(["entreprise", "membre", "materiel"]),
+    userId: optionalUuid,
+    assetId: optionalUuid,
+    type: z.string().refine((v) => DOC_TYPES.some((t) => t.key === v), { error: "Type de document inconnu" }),
+    label: optionalText(120),
+    number: optionalText(80),
+    issuer: optionalText(120),
+    category: optionalText(80),
+    issuedOn: isoDate,
+    expiresOn: isoDate,
+    checkedOn: isoDate,
+    notes: optionalText(1000),
+  })
+  .superRefine((v, ctx) => {
+    if (v.scope === "membre" && !v.userId) ctx.addIssue({ code: "custom", path: ["userId"], message: "Membre manquant" });
+    if (v.scope === "materiel" && !v.assetId) ctx.addIssue({ code: "custom", path: ["assetId"], message: "Matériel manquant" });
+    if (v.type === "autre" && !v.label) ctx.addIssue({ code: "custom", path: ["label"], message: "Indiquez de quel document il s'agit" });
+    if (v.issuedOn && v.expiresOn && v.expiresOn < v.issuedOn) ctx.addIssue({ code: "custom", path: ["expiresOn"], message: "La fin de validité est avant la date de délivrance" });
+  });
+export type ComplianceDocInput = z.output<typeof complianceDocInput>;
+
+const optionalHours = z
+  .string()
+  .trim()
+  .nullish()
+  .transform((v, ctx) => {
+    if (!v) return null;
+    const n = Number(v.replace(",", ".").replace(/\s|h/gi, ""));
+    if (!Number.isFinite(n) || n <= 0 || n > 60) {
+      ctx.addIssue({ code: "custom", message: "Heures par semaine invalides (ex. 35 ou 39)" });
+      return z.NEVER;
+    }
+    return Math.round(n * 60);
+  });
+
+/** Fiche RH d'un salarié (contrat, mentions du registre unique du personnel). */
+export const employeeProfileInput = z
+  .object({
+    fullName: requiredText("Nom et prénom", 120),
+    phone: optionalPhone,
+    position: optionalText(80),
+    qualification: optionalText(80),
+    contractType: z
+      .string()
+      .nullish()
+      .transform((v) => (v && v in CONTRACT_TYPES ? v : null)),
+    hiredOn: isoDate,
+    leftOn: isoDate,
+    birthDate: isoDate,
+    nationality: optionalText(60),
+    sex: z
+      .string()
+      .nullish()
+      .transform((v) => (v === "F" || v === "M" ? v : null)),
+    weeklyHours: optionalHours,
+    annualLeave: z
+      .string()
+      .trim()
+      .nullish()
+      .transform((v, ctx) => {
+        if (!v) return 300;
+        const n = Number(v.replace(",", "."));
+        if (!Number.isFinite(n) || n < 0 || n > 60) {
+          ctx.addIssue({ code: "custom", message: "Entre 0 et 60 jours" });
+          return z.NEVER;
+        }
+        return Math.round(n * 10);
+      }),
+    drivesCompanyVehicle: checkbox,
+    needsWorkPermit: checkbox,
+    emergencyName: optionalText(100),
+    emergencyPhone: optionalPhone,
+    notes: optionalText(2000),
+  })
+  .refine((v) => !v.hiredOn || !v.leftOn || v.leftOn >= v.hiredOn, { error: "La date de sortie est avant la date d'entrée", path: ["leftOn"] });
+export type EmployeeProfileInput = z.output<typeof employeeProfileInput>;
+
+/** Salarié ajouté par le bureau, avec ou sans accès au logiciel. */
+export const employeeCreateInput = z
+  .object({
+    fullName: requiredText("Nom et prénom", 120),
+    phone: optionalPhone,
+    email: z
+      .string()
+      .optional()
+      .transform((v) => (v ?? "").trim().toLowerCase() || null)
+      .pipe(z.email({ error: "Adresse e-mail invalide" }).nullable()),
+    position: optionalText(80),
+    contractType: z
+      .string()
+      .nullish()
+      .transform((v) => (v && v in CONTRACT_TYPES ? v : null)),
+    hiredOn: isoDate,
+    access: checkbox,
+    permissions: permissionList,
+  })
+  .refine((v) => !v.access || !!v.email, { error: "E-mail obligatoire pour donner accès au logiciel (ce sera son identifiant)", path: ["email"] });
+export type EmployeeCreateInput = z.output<typeof employeeCreateInput>;
+
+/** Nouveau coût horaire (avec le détail du calcul s'il est saisi). */
+export const memberRateInput = z
+  .object({
+    effectiveFrom: z.string({ error: "Date obligatoire" }).regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Date obligatoire" }),
+    gross: euroField("Salaire brut horaire"),
+    chargesRate: percentBp("Taux de charges"),
+    leaveFundRate: percentBp("Cotisation caisse congés"),
+    hourlyCost: euroField("Coût horaire chargé"),
+  })
+  .refine((v) => v.hourlyCost !== null || v.gross !== null, { error: "Indiquez le salaire brut horaire ou directement le coût chargé", path: ["hourlyCost"] });
+export type MemberRateInput = z.output<typeof memberRateInput>;
+
+/** Demande de congé ou absence saisie par le bureau. */
+export const leaveInput = z
+  .object({
+    userId: optionalUuid,
+    kind: z.string().refine((v) => v in LEAVE_KINDS, { error: "Type d'absence invalide" }),
+    startOn: z.string({ error: "Date de début obligatoire" }).regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Date de début obligatoire" }),
+    endOn: z.string({ error: "Date de fin obligatoire" }).regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Date de fin obligatoire" }),
+    startHalf: checkbox,
+    endHalf: checkbox,
+    comment: optionalText(500),
+  })
+  .refine((v) => v.endOn >= v.startOn, { error: "La fin est avant le début", path: ["endOn"] });
+export type LeaveInput = z.output<typeof leaveInput>;
+
+export const assetInput = z.object({
+  id: uuidField.optional().or(z.literal("").transform(() => undefined)),
+  name: requiredText("Nom", 100),
+  kind: z.string().refine((v) => v in ASSET_KINDS, { error: "Type de matériel invalide" }),
+  identifier: optionalText(60),
+  brand: optionalText(60),
+  model: optionalText(60),
+  acquiredOn: isoDate,
+  purchase: euroField("Prix d'achat"),
+  dailyCost: euroField("Coût par jour"),
+  status: z.enum(["actif", "en_panne", "sorti"]).default("actif"),
+  notes: optionalText(2000),
+});
+export type AssetInput = z.output<typeof assetInput>;
+
+export const bookingInput = z
+  .object({
+    id: uuidField.optional().or(z.literal("").transform(() => undefined)),
+    assetId: uuidField,
+    documentId: optionalUuid,
+    label: optionalText(120),
+    startOn: z.string({ error: "Date de début obligatoire" }).regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Date de début obligatoire" }),
+    endOn: z.string({ error: "Date de fin obligatoire" }).regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Date de fin obligatoire" }),
+    notes: optionalText(500),
+    /** Prolonger malgré le chantier suivant (il sera signalé en conflit). */
+    acceptConflict: checkbox,
+  })
+  .refine((v) => v.endOn >= v.startOn, { error: "La fin est avant le début", path: ["endOn"] })
+  .refine((v) => !!v.documentId || !!v.label, { error: "Choisissez le chantier ou indiquez où il part", path: ["documentId"] });
+export type BookingInput = z.output<typeof bookingInput>;

@@ -5,7 +5,7 @@ import { loadOr404 } from "@/lib/page-helpers";
 import { centsToInput, euros } from "@/lib/catalog";
 import { formatDateTime, formatIsoDate, localDate } from "@/lib/dates";
 import { PAYMENT_METHOD_LABELS, PURCHASE_CATEGORIES } from "@/lib/validation";
-import { costTargets, getPurchaseInvoice, listOrders } from "@/server/purchases";
+import { costTargets, expenseAssignOptions, getPurchaseInvoice, listOrders } from "@/server/purchases";
 import { supplierOptions } from "@/server/suppliers";
 import { Card, Icon, PageHeader, SectionTitle } from "@/components/ui";
 import { PurchaseInvoiceForm } from "@/components/purchases/purchase-invoice-form";
@@ -19,7 +19,7 @@ export default async function PurchaseInvoicePage({ params }: PageProps<"/factur
   const ctx = toCtx(session);
   const { id } = await params;
   const { invoice: i, supplierName, orderNumber, documentNumber, file } = await loadOr404(id, () => getPurchaseInvoice(ctx, id));
-  const [suppliers, orders, targets] = await Promise.all([supplierOptions(ctx), listOrders(ctx), costTargets(ctx)]);
+  const [suppliers, orders, targets, assign] = await Promise.all([supplierOptions(ctx), listOrders(ctx), costTargets(ctx), expenseAssignOptions(ctx)]);
   const today = localDate(session.orgTimezone);
 
   return (
@@ -102,6 +102,8 @@ export default async function PurchaseInvoicePage({ params }: PageProps<"/factur
             suppliers={suppliers}
             orders={orders.filter((o) => o.status !== "brouillon").map((o) => ({ id: o.id, supplierId: o.supplierId, label: `${o.number} (${o.supplierName})` }))}
             targets={targets}
+            assets={assign.assets}
+            members={assign.members}
             hasFile={!!file}
             fileLocked={!!file && !!i.paidOn}
             initial={{
@@ -116,6 +118,9 @@ export default async function PurchaseInvoicePage({ params }: PageProps<"/factur
               category: i.category,
               purchaseOrderId: i.purchaseOrderId ?? "",
               documentId: i.documentId ?? "",
+              assetId: i.assetId ?? "",
+              memberId: i.memberId ?? "",
+              expenseKind: i.expenseKind ?? "",
               notes: i.notes,
             }}
           />

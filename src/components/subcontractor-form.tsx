@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import Link from "@/components/link";
-import { subcontractorAccessAction, subcontractorAction, type AccessState, type SubcontractorState } from "@/app/(app)/equipe/actions";
+import { memberAccessAction, subcontractorAction, type AccessState, type SubcontractorState } from "@/app/(app)/equipe/actions";
 import { Field, FormError, Icon, TextArea, TextInput, buttonStyles, cx } from "./ui";
 import { SubmitButton } from "./submit-button";
 import { PermissionPicker } from "./permission-picker";
@@ -14,8 +14,8 @@ const DEFAULT_PERMISSIONS = ["interventions.realiser"];
 type Values = Record<string, string | null | undefined>;
 
 /**
- * Fiche d'un sous-traitant : son entreprise, ses attestations (vigilance URSSAF, assurance)
- * et, à la création, le choix de lui donner ou non accès au logiciel.
+ * Fiche d'un sous-traitant : son entreprise et, à la création, le choix de lui donner ou non
+ * accès au logiciel. Ses attestations sont suivies dans l'onglet Documents.
  */
 export function SubcontractorForm({ initial, grantable, orgName, userId }: { initial?: Values; grantable: string[]; orgName: string; userId?: string }) {
   const [state, action] = useActionState<SubcontractorState, FormData>(subcontractorAction, {});
@@ -75,31 +75,15 @@ export function SubcontractorForm({ initial, grantable, orgName, userId }: { ini
             <TextInput name="siret" inputMode="numeric" defaultValue={v.siret ?? ""} error={e.siret} />
           </Field>
         </div>
-      </section>
-
-      <section className="space-y-3 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
-        <h2 className="font-bold">Attestations</h2>
-        <p className="text-sm text-slate-600">
-          Dès 5 000 € HT de travaux confiés, demandez l&apos;attestation de vigilance URSSAF à la signature puis tous les 6 mois : sans elle, vous pouvez être tenu
-          solidairement de ses cotisations. L&apos;application vous préviendra avant l&apos;échéance.
-        </p>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Date de l'attestation de vigilance URSSAF" name="vigilanceOn" error={e.vigilanceOn}>
-            <input id="vigilanceOn" name="vigilanceOn" type="date" className="input" defaultValue={v.vigilanceOn ?? ""} />
-          </Field>
-          <Field label="Assurance valable jusqu'au" name="insuranceUntil" error={e.insuranceUntil}>
-            <input id="insuranceUntil" name="insuranceUntil" type="date" className="input" defaultValue={v.insuranceUntil ?? ""} />
-          </Field>
-          <Field label="Assureur (décennale, RC pro)" name="insurer" error={e.insurer}>
-            <TextInput name="insurer" defaultValue={v.insurer ?? ""} error={e.insurer} />
-          </Field>
-          <Field label="N° de police" name="insurancePolicy" error={e.insurancePolicy}>
-            <TextInput name="insurancePolicy" defaultValue={v.insurancePolicy ?? ""} error={e.insurancePolicy} />
-          </Field>
-        </div>
         <Field label="Notes" name="notes" error={e.notes}>
           <TextArea name="notes" defaultValue={v.notes ?? ""} error={e.notes} />
         </Field>
+        {!userId && (
+          <p className="flex gap-2 rounded-xl bg-sky-50 px-3 py-2.5 text-sm text-sky-900 ring-1 ring-sky-200">
+            <Icon name="shield" className="size-5 shrink-0" />
+            Ses pièces (attestation URSSAF, Kbis, assurances, attestation de capacité…) se suivent dans son onglet Documents, juste après l&apos;ajout.
+          </p>
+        )}
       </section>
 
       {!userId && (
@@ -137,9 +121,9 @@ export function SubcontractorForm({ initial, grantable, orgName, userId }: { ini
   );
 }
 
-/** Donner ou retirer l'accès au logiciel à un sous-traitant déjà dans l'équipe. */
-export function SubcontractorAccess({ userId, canLogin, email, name, orgName }: { userId: string; canLogin: boolean; email: string | null; name: string; orgName: string }) {
-  const [state, action] = useActionState<AccessState, FormData>(subcontractorAccessAction, {});
+/** Donner ou retirer l'accès au logiciel à un membre déjà dans l'équipe (salarié ou sous-traitant). */
+export function MemberAccess({ userId, canLogin, email, name, orgName }: { userId: string; canLogin: boolean; email: string | null; name: string; orgName: string }) {
+  const [state, action] = useActionState<AccessState, FormData>(memberAccessAction, {});
   if (state.link) {
     return (
       <div className="space-y-3">
@@ -150,7 +134,7 @@ export function SubcontractorAccess({ userId, canLogin, email, name, orgName }: 
           link={state.link}
           email={email ?? undefined}
           subject={`Votre accès au logiciel de ${orgName}`}
-          message={`Bonjour, ${orgName} vous donne accès à ses interventions sur ClimTerrain. Choisissez votre mot de passe ici :`}
+          message={`Bonjour, ${orgName} vous donne accès au logiciel ClimTerrain. Choisissez votre mot de passe ici :`}
         />
       </div>
     );

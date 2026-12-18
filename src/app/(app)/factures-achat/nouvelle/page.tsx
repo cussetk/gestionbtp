@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { requirePermission, toCtx } from "@/lib/session";
 import { supplierOptions } from "@/server/suppliers";
-import { costTargets, getOrder, listOrders } from "@/server/purchases";
+import { costTargets, expenseAssignOptions, getOrder, listOrders } from "@/server/purchases";
 import { centsToInput } from "@/lib/catalog";
 import { localDate } from "@/lib/dates";
 import { PageHeader } from "@/components/ui";
@@ -16,7 +16,9 @@ export default async function NewPurchaseInvoicePage({ searchParams }: PageProps
   const ctx = toCtx(session);
   const sp = await searchParams;
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
-  const [suppliers, orders, targets] = await Promise.all([supplierOptions(ctx), listOrders(ctx), costTargets(ctx)]);
+  const [suppliers, orders, targets, assign] = await Promise.all([supplierOptions(ctx), listOrders(ctx), costTargets(ctx), expenseAssignOptions(ctx)]);
+  const assetId = assign.assets.some((a) => a.id === one(sp.materiel)) ? one(sp.materiel) : "";
+  const memberId = assign.members.some((m) => m.id === one(sp.membre)) ? one(sp.membre) : "";
   const orderId = one(sp.commande);
   const order = /^[0-9a-f-]{36}$/i.test(orderId) ? await getOrder(ctx, orderId).catch(() => null) : null;
   const fromTreasury = one(sp.depuis) === "tresorerie" || !!one(sp.prevu);
@@ -36,6 +38,8 @@ export default async function NewPurchaseInvoicePage({ searchParams }: PageProps
         suppliers={suppliers}
         orders={orders.filter((o) => o.status !== "brouillon").map((o) => ({ id: o.id, supplierId: o.supplierId, label: `${o.number} (${o.supplierName})` }))}
         targets={targets}
+        assets={assign.assets}
+        members={assign.members}
         hasFile={false}
         initial={{
           id: crypto.randomUUID(),
@@ -44,10 +48,13 @@ export default async function NewPurchaseInvoicePage({ searchParams }: PageProps
           totalHt: order ? centsToInput(order.order.totalHtCents) : planned ? centsToInput(planned.amountCents) : "",
           purchaseOrderId: order?.order.id ?? "",
           documentId: order?.order.sourceDocumentId ?? one(sp.chantier),
-          category: planned ? "frais_generaux" : "materiel",
+          category: planned ? "frais_generaux" : assetId ? "vehicule" : memberId ? "sous_traitance" : "materiel",
           receiptKind: planned ? "aucun" : "facture",
           notes: planned?.label ?? "",
           cashItemId: planned?.id ?? "",
+          assetId,
+          memberId,
+          expenseKind: assetId ? "carburant" : memberId ? "sous_traitance" : "",
           paymentMethod: planned ? "prelevement" : "",
         }}
       />

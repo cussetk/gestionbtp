@@ -27,6 +27,7 @@ const BAR = [
   { key: "stockCents", label: "Stock", cls: "bg-violet-500" },
   { key: "labourCents", label: "Main-d'œuvre", cls: "bg-amber-500" },
   { key: "manualCents", label: "Autres coûts", cls: "bg-slate-500" },
+  { key: "equipmentCents", label: "Matériel de l'entreprise", cls: "bg-teal-600" },
 ] as const;
 
 export default async function JobPage({ params }: PageProps<"/chantiers/[id]">) {
@@ -177,6 +178,25 @@ export default async function JobPage({ params }: PageProps<"/chantiers/[id]">) 
                       <span className="sr-only">Supprimer {m.label}</span>
                     </SubmitButton>
                   </form>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <SectionTitle action={<Link href="/materiel" className="text-sm font-bold text-brand-700">Matériel</Link>}>Matériel de l&apos;entreprise sur place</SectionTitle>
+          {j.equipment.length === 0 ? (
+            <Card className="text-sm text-slate-500">Groupe électrogène, nacelle, véhicule… mis à disposition de ce chantier : leur coût par jour s&apos;ajoute ici.</Card>
+          ) : (
+            <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200" data-testid="job-equipment">
+              {j.equipment.map((x) => (
+                <li key={x.id} className="flex items-center gap-3 px-4 py-3">
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">{x.assetName}</span>
+                    <span className="block text-sm text-slate-500">
+                      {formatIsoDate(x.startOn, "medium")} → {formatIsoDate(x.returnedOn ?? x.endOn, "medium")}, {x.days} j{x.dailyCostCents != null ? ` × ${euros(x.dailyCostCents)}` : " (coût par jour non réglé)"}
+                    </span>
+                  </span>
+                  <span className="shrink-0 font-bold tabular-nums">{x.costCents == null ? "—" : euros(x.costCents)}</span>
                 </li>
               ))}
             </ul>

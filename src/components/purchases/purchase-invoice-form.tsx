@@ -5,6 +5,7 @@ import { readReceiptAction, savePurchaseInvoiceAction, type InvoiceFormState } f
 import { centsToInput, euros, parseEuros } from "@/lib/catalog";
 import { PURCHASE_CATEGORIES } from "@/lib/constants";
 import { RECEIPT_KINDS } from "@/lib/validation";
+import { EXPENSE_KINDS } from "@/lib/hr";
 import { Field, FormError, Icon, TextArea, TextInput, buttonStyles, cx } from "../ui";
 import { SubmitButton } from "../submit-button";
 import { resizeImage } from "../import/files";
@@ -20,6 +21,8 @@ export function PurchaseInvoiceForm({
   suppliers,
   orders,
   targets,
+  assets = [],
+  members = [],
   hasFile,
   fileLocked = false,
   aiEnabled = false,
@@ -30,6 +33,9 @@ export function PurchaseInvoiceForm({
   suppliers: { id: string; name: string }[];
   orders: { id: string; label: string; supplierId: string }[];
   targets: { id: string; label: string }[];
+  /** Matériel et membres auxquels affecter la dépense (carburant d'un véhicule, facture d'un sous-traitant…). */
+  assets?: { id: string; name: string }[];
+  members?: { id: string; name: string }[];
   hasFile: boolean;
   /** Justificatif d'une dépense payée : il fait foi, il ne se remplace pas. */
   fileLocked?: boolean;
@@ -247,6 +253,7 @@ export function PurchaseInvoiceForm({
             </select>
           </Field>
         </div>
+        {(assets.length > 0 || members.length > 0) && <AssignTo assets={assets} members={members} initial={{ assetId: val("assetId"), memberId: val("memberId"), expenseKind: val("expenseKind") }} errors={e} />}
         {askPaid && (
           <div className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
             <label className="flex min-h-10 cursor-pointer items-center gap-3 font-medium">
@@ -277,5 +284,62 @@ export function PurchaseInvoiceForm({
       </section>
       <SubmitButton className="w-full lg:w-auto">{askPaid ? "Enregistrer la dépense" : "Enregistrer la facture"}</SubmitButton>
     </form>
+  );
+}
+
+/** Affecter la dépense à un matériel ou à un membre, avec sa nature (pour leur rentabilité). */
+function AssignTo({
+  assets,
+  members,
+  initial,
+  errors,
+}: {
+  assets: { id: string; name: string }[];
+  members: { id: string; name: string }[];
+  initial: { assetId: string; memberId: string; expenseKind: string };
+  errors: Record<string, string>;
+}) {
+  const [target, setTarget] = useState(initial.assetId ? `a:${initial.assetId}` : initial.memberId ? `m:${initial.memberId}` : "");
+  const assetId = target.startsWith("a:") ? target.slice(2) : "";
+  const memberId = target.startsWith("m:") ? target.slice(2) : "";
+  return (
+    <div className="grid gap-4 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200 sm:grid-cols-2" data-testid="assign-to">
+      <input type="hidden" name="assetId" value={assetId} />
+      <input type="hidden" name="memberId" value={memberId} />
+      <Field label="Affecter à" name="assignTo" error={errors.assetId ?? errors.memberId} hint="Véhicule, groupe, outillage, ou une personne de l'équipe.">
+        <select id="assignTo" className="input" value={target} onChange={(ev) => setTarget(ev.target.value)}>
+          <option value="">Rien en particulier</option>
+          {assets.length > 0 && (
+            <optgroup label="Matériel">
+              {assets.map((a) => (
+                <option key={a.id} value={`a:${a.id}`}>
+                  {a.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {members.length > 0 && (
+            <optgroup label="Équipe">
+              {members.map((m) => (
+                <option key={m.id} value={`m:${m.id}`}>
+                  {m.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+        </select>
+      </Field>
+      {target && (
+        <Field label="Nature de la dépense" name="expenseKind" error={errors.expenseKind}>
+          <select id="expenseKind" name="expenseKind" className="input" defaultValue={initial.expenseKind || (assetId ? "carburant" : "sous_traitance")}>
+            {Object.entries(EXPENSE_KINDS).map(([k, l]) => (
+              <option key={k} value={k}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+    </div>
   );
 }
