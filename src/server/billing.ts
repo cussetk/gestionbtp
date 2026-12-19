@@ -11,12 +11,13 @@
  * parcours « Je veux continuer » et le gestionnaire le rappelle.
  */
 import "server-only";
+import { notifyAdmins, safely } from "./notifications";
 import Stripe from "stripe";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { adminEvents, billingEvents, memberships, organizations, subscriptionHistory, subscriptions, users } from "@/db/schema";
 import { addDays, localDate } from "@/lib/dates";
-import { isLive, mrrOf, subscriptionAmountCents } from "@/lib/billing";
+import { eurosShort, isLive, mrrOf, subscriptionAmountCents } from "@/lib/billing";
 import { planByKey, type BillingCycle } from "@/lib/offer";
 
 export class BillingError extends Error {}
@@ -271,7 +272,26 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<"ok" | "de
     .values({ provider: "stripe", eventId: event.id, type: event.type, orgId, amountCents: amount, detail, url, occurredAt: new Date((event.created ?? Date.now() / 1000) * 1000) })
     .onConflictDoNothing()
     .returning({ id: billingEvents.id });
+  if (rec && orgId) await notifyBilling(event, orgId, amount);
   return rec ? "ok" : "deja_traite";
+}
+
+/** Gestionnaire : paiement reçu, paiement refusé, nouvel abonnement, résiliation. */
+async function notifyBilling(event: Stripe.Event, orgId: string, amount: number | null): Promise<void> {
+  const what: Record<string, (name: string) => { title: string; body?: string } | null> = {
+    "invoice.paid": (n) => (amount ? { title: `Paiement reçu : ${eurosShort(amount)}`, body: n } : null),
+    "invoice.payment_failed": (n) => ({ title: `Paiement refusé : ${n}`, body: amount ? `${eurosShort(amount)} non prélevés. Stripe va réessayer ; appelez le client.` : undefined }),
+    "checkout.session.completed": (n) => ({ title: `Nouvel abonné : ${n}`, body: "Abonnement payé en ligne." }),
+    "customer.subscription.deleted": (n) => ({ title: `Résiliation : ${n}`, body: "L'abonnement est terminé." }),
+  };
+  const make = what[event.type];
+  if (!make) return;
+  await safely(async () => {
+    const db = await getDb();
+    const [o] = await db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, orgId));
+    const m = make(o?.name ?? "client");
+    if (m) await notifyAdmins({ type: "admin_paiement", title: m.title, body: m.body ?? null, url: `/admin/${orgId}`, dedupeKey: `stripe:${event.id}` });
+  });
 }
 
 // ─── Abonnement manuel (gestionnaire) ─────────────────────────────────────

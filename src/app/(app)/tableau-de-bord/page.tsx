@@ -7,7 +7,8 @@ import { formatIsoDate, localDate } from "@/lib/dates";
 import { getLayout } from "@/server/dashboard";
 import { getOnboarding } from "@/server/onboarding";
 import { OnboardingCard } from "@/components/onboarding/onboarding-card";
-import { PageHeader } from "@/components/ui";
+import { Icon, PageHeader } from "@/components/ui";
+import Link from "@/components/link";
 import { DashboardBoard } from "@/components/dashboard/board";
 import { Tile, TileSkeleton } from "@/components/dashboard/tiles";
 import { HrAlerts } from "@/components/dashboard/hr-alerts";
@@ -31,7 +32,17 @@ export default async function DashboardPage() {
   const firstName = session.fullName.split(" ")[0];
   return (
     <>
-      <PageHeader title={`Bonjour ${firstName}`} subtitle={`${formatIsoDate(localDate(session.orgTimezone))}, ${session.orgName}`} />
+      <PageHeader
+        title={`Bonjour ${firstName}`}
+        subtitle={`${formatIsoDate(localDate(session.orgTimezone))}, ${session.orgName}`}
+        action={
+          session.role === "proprietaire" ? (
+            <Link href="/trophees" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-amber-800 hover:bg-amber-50" data-testid="trophies-link">
+              <Icon name="trophy" className="size-5" /> Mes trophées
+            </Link>
+          ) : undefined
+        }
+      />
       {onboarding && !onboarding.hidden && !onboarding.progress.complete && <OnboardingCard progress={onboarding.progress} />}
       <Suspense fallback={null}>
         <HrAlerts ctx={ctx} />

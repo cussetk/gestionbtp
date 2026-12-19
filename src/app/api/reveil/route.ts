@@ -1,5 +1,7 @@
 import { getSessionContext } from "@/server/auth";
+import { after } from "next/server";
 import { readSessionToken } from "@/lib/session";
+import { runDueAnnouncements } from "@/server/announcements";
 
 /**
  * Réveil : appelé par le navigateur quand l'application revient au premier plan.
@@ -9,6 +11,8 @@ import { readSessionToken } from "@/lib/session";
  */
 export async function GET() {
   const token = await readSessionToken();
-  if (token) await getSessionContext(token).catch(() => null);
+  const session = token ? await getSessionContext(token).catch(() => null) : null;
+  // Annonces programmées : parties dès la première visite après l'heure prévue.
+  if (session) after(() => runDueAnnouncements(new Date(), { throttle: true }).then(() => undefined).catch(() => undefined));
   return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "@/components/link";
+import { NotificationBell } from "./notifications/bell";
 import Form from "next/form";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
@@ -24,6 +25,8 @@ export type ShellUser = {
   canCreateIntervention: boolean;
   canEditParc: boolean;
   canManageContracts: boolean;
+  /** Notifications non lues (pastille de la cloche). */
+  unread: number;
 };
 
 function initials(name: string) {
@@ -193,7 +196,8 @@ export function TopBar({ user }: { user: ShellUser }) {
           className="h-10 w-full rounded-lg border border-slate-200 bg-surface pl-11 pr-3 text-[15px] focus:border-brand-500 focus:bg-white focus:outline-none"
         />
       </Form>
-      <div className="ml-auto">
+      <div className="ml-auto flex items-center gap-2">
+        <NotificationBell initial={user.unread} tone="light" />
         <CreateMenu user={user} />
       </div>
     </div>
@@ -214,6 +218,7 @@ export function MobileHeader({ user }: { user: ShellUser }) {
             {user.fullName}, {user.roleLabel.toLowerCase()}
           </p>
         </div>
+        <NotificationBell initial={user.unread} />
         {user.isPlatformAdmin && (
           <Link href="/admin" aria-label="Espace gestionnaire" className="grid size-11 place-items-center rounded-full text-white/90 active:bg-white/15">
             <Icon name="shield" />

@@ -5,8 +5,9 @@
  *  - Les enregistrements (POST) ne passent jamais par le cache.
  * Le cache est vidé à la déconnexion (données clients sur le téléphone).
  */
+// v4 : notifications sur le téléphone (push, clic).
 // v3 : le manifeste n'est plus mis en cache (sinon l'ancien restait servi et l'installation échouait).
-const VERSION = "v3";
+const VERSION = "v4";
 /** Fichiers gardés au plus (les anciennes versions de l'application s'accumulent sinon). */
 const STATIC_MAX = 300;
 const STATIC_CACHE = `static-${VERSION}`;
@@ -81,4 +82,41 @@ self.addEventListener("fetch", (event) => {
         .catch(async () => (await caches.match(req)) || (await caches.match(OFFLINE_URL))),
     );
   }
+});
+
+// ─── Notifications sur le téléphone ─────────────────────────────────────────
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { title: "ClimTerrain", body: event.data ? event.data.text() : "" };
+  }
+  const title = data.title || "ClimTerrain";
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(title, {
+        body: data.body || "",
+        icon: "/icon-192.png",
+        badge: "/icon-192.png",
+        tag: data.tag || undefined,
+        renotify: !!data.tag,
+        data: { url: data.url || "/notifications" },
+      }),
+      // Les écrans ouverts mettent à jour la pastille de la cloche.
+      self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => list.forEach((c) => c.postMessage({ type: "notification" }))),
+    ]),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || "/notifications", self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      const open = list.find((c) => new URL(c.url).origin === self.location.origin);
+      if (open) return open.focus().then((c) => (c || open).navigate(url)).catch(() => self.clients.openWindow(url));
+      return self.clients.openWindow(url);
+    }),
+  );
 });

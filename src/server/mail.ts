@@ -57,7 +57,7 @@ export function esc(v: string | null | undefined): string {
 }
 
 /** Petit gabarit lisible dans toutes les messageries : titre, lignes « libellé : valeur », bouton. */
-export function simpleMail(opts: { title: string; intro?: string; rows: [string, string | null | undefined][]; button?: { label: string; href: string } }): string {
+export function simpleMail(opts: { title: string; intro?: string; rows: [string, string | null | undefined][]; button?: { label: string; href: string }; footer?: { text: string; link?: { label: string; href: string } } }): string {
   const rows = opts.rows
     .filter(([, v]) => v)
     .map(([k, v]) => `<tr><td style="padding:4px 12px 4px 0;color:#5b6b78;vertical-align:top">${esc(k)}</td><td style="padding:4px 0;color:#13202b"><b>${esc(v)}</b></td></tr>`)
@@ -69,5 +69,6 @@ export function simpleMail(opts: { title: string; intro?: string; rows: [string,
 <h1 style="font-size:19px;margin:0 0 8px;color:#0c2433">${esc(opts.title)}</h1>
 ${opts.intro ? `<p style="margin:0 0 12px;color:#13202b">${esc(opts.intro)}</p>` : ""}
 <table style="border-collapse:collapse">${rows}</table>${button}
+${opts.footer ? `<p style="margin:24px 0 0;font-size:12px;color:#5b6b78">${esc(opts.footer.text)}${opts.footer.link ? ` <a href="${esc(opts.footer.link.href)}" style="color:#5b6b78">${esc(opts.footer.link.label)}</a>` : ""}</p>` : ""}
 </div>`;
 }

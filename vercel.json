@@ -10,6 +10,18 @@
     {
       "path": "/api/accompagnement",
       "schedule": "0 13 * * *"
+    },
+    {
+      "path": "/api/notifications?creneau=ocean-indien",
+      "schedule": "0 14 * * *"
+    },
+    {
+      "path": "/api/notifications?creneau=metropole",
+      "schedule": "0 17 * * *"
+    },
+    {
+      "path": "/api/notifications?creneau=antilles-guyane",
+      "schedule": "0 22 * * *"
     }
   ]
 }

@@ -47,6 +47,7 @@ import { normalizeSearch } from "@/lib/text";
 import { buildFacturX, type FxCategory } from "@/lib/facturx";
 import type { DocumentDraftInput, PaymentRecordInput } from "@/lib/validation";
 import { NotFoundError, type Ctx } from "./clients";
+import { notifyOrg, safely } from "./notifications";
 import { allocateNumber, loadBundle, type SettingsBundle } from "./settings";
 import { buildDocData, fromSnapshot, snapshotHash, toSnapshot, type DocSnapshot } from "./pdf/build";
 import { renderDocumentPdf, type DocSignature } from "./pdf/document";
@@ -765,10 +766,29 @@ async function recordAcceptance(tx: Tx, orgId: string, doc: DocumentRow, p: Sign
 
 export async function acceptQuote(ctx: Ctx, id: string, p: SignaturePayload): Promise<void> {
   assertCan(ctx, "devis.envoyer");
-  await withTenant(ctx.orgId, async (tx) => {
+  const doc = await withTenant(ctx.orgId, async (tx) => {
     const [doc] = await tx.select().from(documents).where(and(eq(documents.id, id), isNull(documents.deletedAt))).for("update");
     if (!doc) throw new NotFoundError("Devis introuvable");
     await recordAcceptance(tx, ctx.orgId, doc, p);
+    return doc;
+  });
+  await notifyQuoteSigned(ctx.orgId, doc, p.signerName, ctx.userId);
+}
+
+/** Prévient le bureau qu'un devis vient d'être signé. */
+async function notifyQuoteSigned(orgId: string, doc: DocumentRow, signer: string, actor: string | null): Promise<void> {
+  await safely(async () => {
+    const db = await getDb();
+    const [c] = doc.clientId ? await db.select({ name: clients.displayName }).from(clients).where(eq(clients.id, doc.clientId)) : [];
+    const amount = (doc.totalTtcCents / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+    await notifyOrg(orgId, {
+      type: "devis_signe",
+      exclude: actor,
+      title: `Devis signé : ${c?.name ?? signer}`,
+      body: `${doc.number ?? "Devis"} · ${amount} TTC, signé par ${signer}${doc.subject ? ` (${doc.subject})` : ""}.`,
+      url: `/documents/${doc.id}`,
+      dedupeKey: `devis_signe:${doc.id}`,
+    });
   });
 }
 
@@ -1004,7 +1024,8 @@ export async function signShared(token: string, p: Omit<SignaturePayload, "via">
     const today = await orgToday(tx, ref.orgId);
     if (doc.validUntil && doc.validUntil < today) throw new DocumentError("Ce devis a expiré : demandez une nouvelle version à l'entreprise.");
     await recordAcceptance(tx, ref.orgId, doc, { ...p, via: "lien" });
-  });
+    return doc;
+  }).then((doc) => notifyQuoteSigned(ref.orgId, doc, p.signerName, null));
 }
 
 export async function sharedPdf(token: string): Promise<{ pdf: Buffer; filename: string } | null> {

@@ -9,6 +9,7 @@ export type AdminNavItem = { href: string; label: string; icon: IconName; badge?
 function active(path: string, href: string) {
   if (href === "/admin") return path === "/admin";
   if (href === "/admin/entreprises") return path === href || /^\/admin\/[0-9a-f-]{36}/.test(path);
+  if (href === "/admin/annonces") return path.startsWith("/admin/annonces") || path.startsWith("/admin/segments");
   return path === href || path.startsWith(`${href}/`);
 }
 

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import Link from "@/components/link";
 import { HEALTH_LABEL, type HealthLevel } from "@/lib/health";
 import { statusLabel } from "@/lib/billing";
 import { cx } from "../ui";
@@ -59,5 +60,41 @@ export function Panel({ title, action, children, className }: { title: ReactNode
       </div>
       {children}
     </section>
+  );
+}
+
+/**
+ * Répartition en barres horizontales (une seule couleur, longueur = part du total).
+ * Chaque ligne peut ouvrir un segment déjà réglé sur cette valeur.
+ */
+export function BarList({ rows, total, empty = "Pas encore de données.", testId }: { rows: { label: string; n: number; href?: string; hint?: string }[]; total: number; empty?: string; testId?: string }) {
+  if (rows.length === 0) return <p className="text-sm text-slate-500">{empty}</p>;
+  const max = Math.max(1, ...rows.map((r) => r.n));
+  return (
+    <ul className="space-y-1" data-testid={testId}>
+      {rows.map((r) => {
+        const inner = (
+          <>
+            <span className="relative z-10 min-w-0 flex-1 truncate">{r.label}</span>
+            <span className="relative z-10 w-20 shrink-0 text-right tabular-nums text-slate-500">
+              {total ? `${Math.round((r.n / total) * 100)} %` : ""}
+            </span>
+            <span className="relative z-10 w-10 shrink-0 text-right font-bold tabular-nums">{r.n}</span>
+            <span className="absolute inset-y-1 left-0 rounded-md bg-sky-100" style={{ width: `${Math.max(r.n ? 2 : 0, (r.n / max) * 100)}%` }} aria-hidden />
+          </>
+        );
+        return (
+          <li key={r.label} title={r.hint}>
+            {r.href ? (
+              <Link href={r.href} className="relative flex min-h-9 items-center gap-2 rounded-md px-2 text-sm hover:bg-slate-50">
+                {inner}
+              </Link>
+            ) : (
+              <span className="relative flex min-h-9 items-center gap-2 px-2 text-sm">{inner}</span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }

@@ -7,6 +7,8 @@ import { adminStats } from "@/server/admin";
 import { Icon } from "@/components/ui";
 import { SignOutButton } from "@/components/sign-out-button";
 import { AdminNav, type AdminNavItem } from "@/components/admin/admin-nav";
+import { NotificationBell } from "@/components/notifications/bell";
+import { unreadCount } from "@/server/notifications";
 
 export const metadata: Metadata = { title: { default: "Espace gestionnaire", template: "%s · Gestionnaire" }, robots: { index: false } };
 
@@ -24,9 +26,11 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
     const stats = await adminStats({ userId: session.userId, isPlatformAdmin: true });
     const all: (AdminNavItem & { cap?: AdminCap })[] = [
       { href: "/admin", label: "Tableau de bord", icon: "chart", cap: "entreprises" },
+      { href: "/admin/data", label: "Data", icon: "funnel", cap: "data" },
       { href: "/admin/entreprises", label: "Entreprises", icon: "building", cap: "entreprises", badge: stats.enAttente },
       { href: "/admin/abonnements", label: "Abonnements", icon: "wallet", cap: "abonnements" },
-      { href: "/admin/prospection", label: "Prospection", icon: "funnel", cap: "prospection" },
+      { href: "/admin/annonces", label: "Annonces", icon: "bell", cap: "annonces" },
+      { href: "/admin/prospection", label: "Prospection", icon: "users", cap: "prospection" },
       { href: "/admin/journal", label: "Journal", icon: "timeline", cap: "entreprises" },
       { href: "/admin/gestionnaires", label: "Gestionnaires", icon: "users", cap: "gestionnaires" },
       { href: "/admin/securite", label: "Sécurité", icon: "key" },
@@ -46,6 +50,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
               {session.fullName} · {ADMIN_ROLES[role].label}
             </p>
           </div>
+          {!gated && <NotificationBell initial={await unreadCount(session.userId, session.orgId)} href="/admin/notifications" />}
           <Link href="/" className="rounded-full px-3 py-2 text-sm font-bold text-white/90 active:bg-white/15">
             Mon espace
           </Link>

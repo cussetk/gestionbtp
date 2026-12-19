@@ -13,7 +13,7 @@
 import { deflateSync } from "node:zlib";
 import { and, eq, inArray, like } from "drizzle-orm";
 import { getDb, withTenant } from "@/db";
-import { adminEvents, companySettings, documents, documentSignatures, interventions, memberships, organizations, sessions, users } from "@/db/schema";
+import { adminEvents, companySettings, documents, documentSignatures, interventions, memberships, notifications, organizations, sessions, users } from "@/db/schema";
 import { addDays, localDate, weekStart, zonedToUtc } from "@/lib/dates";
 import { addMonths } from "@/lib/fluids";
 import { effectivePermissions, PRESETS } from "@/lib/permissions";
@@ -57,6 +57,7 @@ import { addJobCost, updateCostRates } from "./jobs";
 import { addMemberRate, createLeave, initEmployeeProfile, saveDoc, saveEmployeeProfile, setDocNotApplicable } from "./hr";
 import { returnBooking, saveAsset, saveBooking } from "./assets";
 import { createSubcontractor } from "./team";
+import { memberNames } from "./members";
 import { getSettings } from "./settings";
 import { saveCashItem, updateCashBalance } from "./treasury";
 import { updateFollowUp } from "./pipeline";
@@ -627,4 +628,15 @@ export async function seedDemoData(orgId: string, ownerId: string): Promise<void
     await savePurchaseInvoice(ctx, purchaseInvoiceInput.parse({ newSupplierName: kind === "carburant" ? "Station du Raizet" : "Garage des Abymes", receiptKind: "ticket", invoiceDate: day(n), totalHt: ht, category: "vehicule", assetId: kangoo, expenseKind: kind }));
   }
   await savePurchaseInvoice(ctx, purchaseInvoiceInput.parse({ newSupplierName: "Station du Raizet", receiptKind: "ticket", invoiceDate: day(-24), totalHt: "38,00", category: "outillage", assetId: groupe, expenseKind: "carburant" }));
+
+  // Notifications : celles produites en remplissant la démo n'ont pas de sens (« nouvelle
+  // intervention » d'il y a six mois) ; on garde quelques alertes réalistes pour la présentation.
+  await db.delete(notifications).where(eq(notifications.orgId, orgId));
+  const names = await memberNames(orgId, [sandra]);
+  const ago = (min: number) => new Date(Date.now() - min * 60_000);
+  await db.insert(notifications).values([
+    { userId: ownerId, orgId, type: "conge_demande", title: `Demande de congé : ${names.get(sandra) ?? "Sandra"}`, body: "Congés payés, mariage de sa sœur.", url: `/equipe/${sandra}?onglet=conges`, createdAt: ago(35) },
+    { userId: ownerId, orgId, type: "devis_signe", title: "Devis signé : Nadège Bernier", body: "Climatisation de 2 chambres, signé sur papier.", url: `/documents/${dBernier}`, createdAt: ago(60 * 26) },
+    { userId: jordan, orgId, type: "demain", title: "Demain : 1 intervention", body: "Contrôle d'étanchéité annuel à 9:00. Ouvrez l'appli en wifi ce soir pour préparer votre journée.", url: "/planning", createdAt: ago(60 * 14) },
+  ]);
 }

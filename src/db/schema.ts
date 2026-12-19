@@ -10,6 +10,8 @@
  *    un site au client d'une autre entreprise, même par erreur de code.
  */
 import { sql } from "drizzle-orm";
+import type { NotificationPrefs } from "@/lib/notifications";
+import type { SegmentCriteria } from "@/lib/segments";
 import {
   bigint,
   boolean,
@@ -114,6 +116,8 @@ export const users = pgTable(
     totpEnabledAt: timestamp("totp_enabled_at", { withTimezone: true }),
     /** Empreintes des codes de secours à usage unique. */
     recoveryCodes: jsonb("recovery_codes").$type<string[]>().notNull().default([]),
+    /** Notifications : canaux choisis par type ({ type: { push, email } }) et heures calmes. */
+    notificationPrefs: jsonb("notification_prefs").$type<NotificationPrefs>().notNull().default({}),
     ...timestamps,
   },
   (t) => [uniqueIndex("users_email_uq").on(t.email)],
@@ -2152,3 +2156,118 @@ export const platformSettings = pgTable("platform_settings", {
   value: jsonb("value").$type<unknown>().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Notifications reçues par une personne (cloche, téléphone, e-mail). Table de la plateforme,
+ * lue par destinataire (pas d'accès des espaces clients) ; org_id vide = espace gestionnaire.
+ */
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    orgId: uuid("org_id").references(() => organizations.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    title: text("title").notNull(),
+    body: text("body"),
+    url: text("url"),
+    /** Clé anti-doublon : une seule notification par destinataire et par clé. */
+    dedupeKey: text("dedupe_key"),
+    /** Annonce du gestionnaire à l'origine de la notification (suivi lu / cliqué). */
+    announcementId: uuid("announcement_id").references(() => announcements.id, { onDelete: "cascade" }),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    /** Ouverte (clic sur la notification, sur le téléphone ou dans l'e-mail). */
+    clickedAt: timestamp("clicked_at", { withTimezone: true }),
+    pushedAt: timestamp("pushed_at", { withTimezone: true }),
+    emailedAt: timestamp("emailed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("notifications_user_idx").on(t.userId, t.createdAt),
+    index("notifications_announcement_idx").on(t.announcementId),
+    uniqueIndex("notifications_dedupe_uq").on(t.userId, t.dedupeKey),
+  ],
+);
+
+/** Téléphones et navigateurs abonnés aux notifications (Web Push). */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    /** « iPhone », « Android », « Ordinateur »… pour la liste des appareils. */
+    device: text("device"),
+    failures: integer("failures").notNull().default(0),
+    lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("push_subscriptions_endpoint_uq").on(t.endpoint), index("push_subscriptions_user_idx").on(t.userId)],
+);
+
+/** Segments de comptes enregistrés par le gestionnaire (critères recalculés à chaque usage). */
+export const segments = pgTable("segments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  criteria: jsonb("criteria").$type<SegmentCriteria>().notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Annonces ponctuelles du gestionnaire (maintenance, nouveauté, partenaire, information). */
+export const announcements = pgTable(
+  "announcements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    url: text("url"),
+    linkLabel: text("link_label"),
+    criteria: jsonb("criteria").$type<SegmentCriteria>().notNull(),
+    segmentId: uuid("segment_id").references(() => segments.id, { onDelete: "set null" }),
+    push: boolean("push").notNull().default(true),
+    email: boolean("email").notNull().default(false),
+    /** Service urgent : envoyé aussi pendant les heures calmes. */
+    urgent: boolean("urgent").notNull().default(false),
+    status: text("status").notNull().default("brouillon"),
+    scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    recipients: integer("recipients").notNull().default(0),
+    /** Bandeau en haut de l'appli pendant cette période (maintenance). */
+    bannerFrom: timestamp("banner_from", { withTimezone: true }),
+    bannerTo: timestamp("banner_to", { withTimezone: true }),
+    retractedAt: timestamp("retracted_at", { withTimezone: true }),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("announcements_kind_ck", sql`${t.kind} in ('service', 'nouveaute', 'partenaire', 'information')`),
+    check("announcements_status_ck", sql`${t.status} in ('brouillon', 'programmee', 'envoi', 'envoyee', 'retiree')`),
+    index("announcements_due_idx").on(t.status, t.scheduledAt),
+  ],
+);
+
+/** Trophées obtenus par une entreprise (paliers de chiffre d'affaires par année, qualité). */
+export const trophies = pgTable(
+  "trophies",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    /** Année civile pour les paliers de chiffre d'affaires ; 0 pour les trophées uniques. */
+    year: integer("year").notNull().default(0),
+    achievedAt: timestamp("achieved_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("trophies_uq").on(t.orgId, t.key, t.year)],
+);

@@ -12,6 +12,8 @@ export function SubmitButton({
   className,
   confirm,
   formAction,
+  name,
+  value,
 }: {
   children: React.ReactNode;
   pendingLabel?: string;
@@ -21,6 +23,9 @@ export function SubmitButton({
   confirm?: string;
   /** Action propre à ce bouton (formulaire à plusieurs boutons). */
   formAction?: (formData: FormData) => void | Promise<void>;
+  /** Bouton qui transmet son intention (plusieurs boutons pour un même formulaire). */
+  name?: string;
+  value?: string;
 }) {
   const { pending } = useFormStatus();
   const offline = useOffline();
@@ -29,6 +34,8 @@ export function SubmitButton({
       type="submit"
       disabled={pending}
       formAction={formAction}
+      name={name}
+      value={value}
       className={cx(buttonStyles[variant], className)}
       onClick={(e) => {
         if (confirm && !window.confirm(confirm)) e.preventDefault();

@@ -9,6 +9,7 @@ import { adminEvents, organizations } from "@/db/schema";
 import { formatIsoDate } from "@/lib/dates";
 import { euros, planByKey, yearlyCents, type BillingCycle } from "@/lib/offer";
 import { adminRecipients, sendMail, simpleMail } from "./mail";
+import { notifyAdmins, safely } from "./notifications";
 
 const TZ_LABELS: Record<string, string> = {
   "Europe/Paris": "Métropole",
@@ -22,13 +23,13 @@ const TZ_LABELS: Record<string, string> = {
 async function orgOwner(orgId: string) {
   const db = await getDb();
   const rows = (await db.execute(sql`
-    select o.name, o.timezone, o.trial_ends_on, u.full_name, u.email, u.phone
+    select o.name, o.timezone, o.trial_ends_on, u.id as user_id, u.full_name, u.email, u.phone
     from organizations o
     join memberships m on m.org_id = o.id and m.role = 'proprietaire'
     join users u on u.id = m.user_id
     where o.id = ${orgId}
     order by m.created_at limit 1`)) as unknown as {
-    rows: { name: string; timezone: string; trial_ends_on: string | null; full_name: string; email: string; phone: string | null }[];
+    rows: { name: string; timezone: string; trial_ends_on: string | null; user_id: string; full_name: string; email: string; phone: string | null }[];
   };
   return rows.rows[0] ?? null;
 }
@@ -55,6 +56,16 @@ export async function notifyNewSignup(orgId: string, origin: string) {
     button: { label: "Voir et valider la demande", href: `${origin}/admin/${orgId}` },
   });
   await toAdmins(`Nouvelle demande d'essai : ${o.name}`, html, { email: o.email, name: o.full_name });
+  await safely(() =>
+    notifyAdmins({
+      type: "admin_inscription",
+      exclude: o.user_id,
+      title: `Nouvelle demande d'essai : ${o.name}`,
+      body: [o.full_name, o.phone, TZ_LABELS[o.timezone] ?? o.timezone].filter(Boolean).join(" · "),
+      url: `/admin/${orgId}`,
+      dedupeKey: `inscription:${orgId}`,
+    }),
+  );
 }
 
 /** « Je veux continuer » : enregistré une fois (date), journalisé à chaque clic. */
@@ -96,4 +107,13 @@ export async function notifySubscriptionRequest(orgId: string, userName: string,
     button: { label: "Ouvrir la fiche", href: `${origin}/admin/${orgId}` },
   });
   await toAdmins(`Demande d'abonnement : ${o.name}`, html, { email: o.email, name: o.full_name });
+  await safely(() =>
+    notifyAdmins({
+      type: "admin_demande_abonnement",
+      title: `${o.name} veut s'abonner`,
+      body: [userName, choice ? describeChoice(choice) : null, o.phone].filter(Boolean).join(" · "),
+      url: `/admin/${orgId}`,
+      dedupeKey: `demande_abonnement:${orgId}:${new Date().toISOString().slice(0, 10)}`,
+    }),
+  );
 }

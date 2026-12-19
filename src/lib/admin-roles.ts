@@ -14,6 +14,9 @@ export type AdminCap =
   /** Chiffre d'affaires, abonnements, paiements reçus. */
   | "abonnements"
   | "prospection"
+  /** Annonces aux clients, segments, espace Data. */
+  | "annonces"
+  | "data"
   /** Ajouter ou retirer des gestionnaires, exiger la double authentification. */
   | "gestionnaires"
   | "demo";
@@ -22,10 +25,10 @@ export const ADMIN_ROLES: Record<AdminRole, { label: string; hint: string; caps:
   proprietaire: {
     label: "Propriétaire",
     hint: "Tout, y compris les gestionnaires",
-    caps: ["entreprises", "entreprises.decider", "support", "abonnements", "prospection", "gestionnaires", "demo"],
+    caps: ["entreprises", "entreprises.decider", "support", "abonnements", "prospection", "annonces", "data", "gestionnaires", "demo"],
   },
-  support: { label: "Support", hint: "Entreprises, aide aux clients, prospection", caps: ["entreprises", "support", "prospection", "demo"] },
-  finances: { label: "Finances", hint: "Chiffre d'affaires, abonnements, paiements", caps: ["entreprises", "abonnements"] },
+  support: { label: "Support", hint: "Entreprises, aide aux clients, prospection, annonces", caps: ["entreprises", "support", "prospection", "annonces", "data", "demo"] },
+  finances: { label: "Finances", hint: "Chiffre d'affaires, abonnements, paiements, données", caps: ["entreprises", "abonnements", "data"] },
 };
 
 export function adminCan(role: AdminRole | null | undefined, cap: AdminCap): boolean {

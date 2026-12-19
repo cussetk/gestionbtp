@@ -235,6 +235,10 @@ export const ADMIN_ACTION_LABEL: Record<string, string> = {
   gestionnaire_role: "Rôle modifié",
   gestionnaire_retire: "Gestionnaire retiré",
   prospect_converti: "Prospect relié à un espace",
+  annonce_envoyee: "Annonce envoyée",
+  annonce_programmee: "Annonce programmée",
+  annonce_retiree: "Annonce retirée",
+  segment_enregistre: "Segment enregistré",
 };
 
 export function actionLabel(a: string): string {

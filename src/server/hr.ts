@@ -10,9 +10,11 @@ import { createHash } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, ne } from "drizzle-orm";
 import { getDb, withTenant, type Tx } from "@/db";
 import { assets, complianceDocumentFiles, complianceDocuments, employeeProfiles, leaveRequests, memberCosts, memberRates, memberships, organizations, users } from "@/db/schema";
-import { localDate } from "@/lib/dates";
+import { formatIsoDate, localDate } from "@/lib/dates";
 import {
   defaultExpiry,
+  LEAVE_KINDS,
+  type LeaveKind,
   docChecklist,
   docStatus,
   docType,
@@ -26,6 +28,8 @@ import {
 import { assertCan, can, ForbiddenError } from "@/lib/permissions";
 import type { ComplianceDocInput, EmployeeProfileInput, LeaveInput, MemberRateInput } from "@/lib/validation";
 import { NotFoundError, type Ctx } from "./clients";
+import { memberNames } from "./members";
+import { notify, notifyOrg, safely } from "./notifications";
 
 export class HrError extends Error {
   constructor(
@@ -562,7 +566,7 @@ export async function createLeave(ctx: Ctx, input: LeaveInput): Promise<{ id: st
   if (userId !== ctx.userId && !office) throw new ForbiddenError("rh.gerer");
   const m = await memberOf(ctx.orgId, userId);
   if (m.kind === "sous_traitant") throw new HrError("Les congés ne concernent que les salariés.");
-  return withTenant(ctx.orgId, async (tx) => {
+  const row = await withTenant(ctx.orgId, async (tx) => {
     const [o] = await tx.select({ tz: organizations.timezone }).from(organizations).where(eq(organizations.id, ctx.orgId));
     const days = leaveDaysX10(input.startOn, input.endOn, { startHalf: input.startHalf, endHalf: input.endHalf, timeZone: o?.tz });
     if (days === 0 && input.kind === "conges_payes") throw new HrError("Aucun jour ouvrable dans cette période (dimanche ou jour férié).", "endOn");
@@ -599,11 +603,25 @@ export async function createLeave(ctx: Ctx, input: LeaveInput): Promise<{ id: st
       .returning({ id: leaveRequests.id, status: leaveRequests.status });
     return row;
   });
+  if (row.status === "demande") {
+    await safely(async () => {
+      const name = (await memberNames(ctx.orgId, [userId])).get(userId) ?? "Un membre";
+      await notifyOrg(ctx.orgId, {
+        type: "conge_demande",
+        exclude: ctx.userId,
+        title: `Demande de congé : ${name}`,
+        body: `${LEAVE_KINDS[input.kind as LeaveKind] ?? "Absence"} du ${formatIsoDate(input.startOn, "medium")} au ${formatIsoDate(input.endOn, "medium")}.`,
+        url: `/equipe/${userId}?onglet=conges`,
+        dedupeKey: `conge:${row.id}`,
+      });
+    });
+  }
+  return row;
 }
 
 export async function decideLeave(ctx: Ctx, id: string, accept: boolean, note?: string | null): Promise<{ userId: string }> {
   assertCan(ctx, "rh.gerer");
-  return withTenant(ctx.orgId, async (tx) => {
+  const r = await withTenant(ctx.orgId, async (tx) => {
     const [l] = await tx.select().from(leaveRequests).where(and(eq(leaveRequests.id, id), isNull(leaveRequests.deletedAt))).for("update");
     if (!l) throw new NotFoundError("Demande introuvable");
     if (l.status !== "demande" && !(l.status === "acceptee" && !accept)) throw new HrError("Cette demande a déjà été traitée.");
@@ -611,8 +629,21 @@ export async function decideLeave(ctx: Ctx, id: string, accept: boolean, note?: 
       .update(leaveRequests)
       .set({ status: accept ? "acceptee" : "refusee", decisionNote: note?.trim().slice(0, 300) || null, decidedBy: ctx.userId, decidedAt: new Date() })
       .where(eq(leaveRequests.id, id));
-    return { userId: l.userId };
+    return { userId: l.userId, startOn: l.startOn, endOn: l.endOn, was: l.status };
   });
+  await safely(() =>
+    notify({
+      type: "conge_decision",
+      orgId: ctx.orgId,
+      to: [r.userId],
+      exclude: ctx.userId,
+      title: accept ? "Congé accepté" : r.was === "acceptee" ? "Congé annulé par l'entreprise" : "Congé refusé",
+      body: `Du ${formatIsoDate(r.startOn, "medium")} au ${formatIsoDate(r.endOn, "medium")}${note?.trim() ? ` · ${note.trim().slice(0, 200)}` : ""}.`,
+      url: "/mon-espace",
+      dedupeKey: `conge_decision:${id}:${accept ? "oui" : "non"}`,
+    }),
+  );
+  return { userId: r.userId };
 }
 
 /** Annulation par le salarié (demande en attente ou congé pas encore commencé) ou par le bureau. */

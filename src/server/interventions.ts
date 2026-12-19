@@ -32,6 +32,7 @@ import {
 } from "@/db/schema";
 import { companyAddress, identityLine, type MentionsInput } from "@/lib/legal-mentions";
 import { formatDate, formatDateTime, localDate, zonedToUtc } from "@/lib/dates";
+import { notify, safely } from "./notifications";
 import {
   FLUID_NATURES,
   equipmentKindLabel,
@@ -184,6 +185,54 @@ export async function listInterventions(
 // ─── Création / planification ─────────────────────────────────────────────
 
 export async function saveIntervention(ctx: Ctx, input: InterventionInput): Promise<{ id: string }> {
+  const change = await saveInterventionTx(ctx, input);
+  await safely(() => notifyInterventionChange(ctx, change));
+  return { id: change.id };
+}
+
+type InterventionChange = {
+  id: string;
+  tz: string;
+  client: string;
+  title: string | null;
+  isNew: boolean;
+  before: { start: Date | null; techs: string[] };
+  after: { start: Date | null; techs: string[] };
+};
+
+function whenLabel(start: Date | null, tz: string): string {
+  if (!start) return "Date à fixer";
+  return new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: tz }).format(start).replace(/^./, (c) => c.toUpperCase());
+}
+
+/** Prévient les techniciens : nouvelle affectation, déplacement, retrait. */
+async function notifyInterventionChange(ctx: Ctx, c: InterventionChange): Promise<void> {
+  const before = new Set(c.before.techs);
+  const after = new Set(c.after.techs);
+  const added = c.after.techs.filter((t) => !before.has(t));
+  const removed = c.isNew ? [] : c.before.techs.filter((t) => !after.has(t));
+  const moved = c.isNew ? [] : c.after.techs.filter((t) => before.has(t) && (c.before.start?.getTime() ?? null) !== (c.after.start?.getTime() ?? null));
+  const what = [c.title, c.client].filter(Boolean).join(" · ");
+  const url = `/interventions/${c.id}`;
+  const stamp = c.after.start?.toISOString() ?? "sans-date";
+  if (added.length)
+    await notify({ type: "intervention_assignee", orgId: ctx.orgId, to: added, exclude: ctx.userId, title: `Nouvelle intervention : ${c.client}`, body: `${whenLabel(c.after.start, c.tz)}${c.title ? ` · ${c.title}` : ""}`, url, dedupeKey: `affecte:${c.id}:${stamp}` });
+  if (moved.length)
+    await notify({
+      type: "intervention_modifiee",
+      orgId: ctx.orgId,
+      to: moved,
+      exclude: ctx.userId,
+      title: `Intervention déplacée : ${c.client}`,
+      body: `${c.after.start ? `Nouvelle date : ${whenLabel(c.after.start, c.tz)}` : "Date retirée, à refixer"}${c.before.start ? ` (au lieu de ${whenLabel(c.before.start, c.tz).toLowerCase()})` : ""}.`,
+      url,
+      dedupeKey: `deplace:${c.id}:${stamp}`,
+    });
+  if (removed.length)
+    await notify({ type: "intervention_modifiee", orgId: ctx.orgId, to: removed, exclude: ctx.userId, title: `Intervention retirée de votre planning`, body: what, url: "/planning", dedupeKey: `retire:${c.id}:${Date.now()}` });
+}
+
+async function saveInterventionTx(ctx: Ctx, input: InterventionInput): Promise<InterventionChange> {
   const office = seesAll(ctx);
   if (!office) {
     assertCan(ctx, "interventions.realiser");
@@ -195,7 +244,7 @@ export async function saveIntervention(ctx: Ctx, input: InterventionInput): Prom
   if (input.technicianIds.some((t) => !team.has(t))) throw new InterventionError("Technicien inconnu.");
   return withTenant(ctx.orgId, async (tx) => {
     const tz = await orgTz(tx, ctx.orgId);
-    const [c] = await tx.select({ id: clients.id }).from(clients).where(and(eq(clients.id, input.clientId), isNull(clients.deletedAt)));
+    const [c] = await tx.select({ id: clients.id, name: clients.displayName }).from(clients).where(and(eq(clients.id, input.clientId), isNull(clients.deletedAt)));
     if (!c) throw new NotFoundError("Client introuvable");
     if (input.siteId) {
       const [s] = await tx.select({ clientId: sites.clientId }).from(sites).where(and(eq(sites.id, input.siteId), isNull(sites.deletedAt)));
@@ -222,6 +271,7 @@ export async function saveIntervention(ctx: Ctx, input: InterventionInput): Prom
     const end = start ? new Date(start.getTime() + input.durationMinutes * 60_000) : null;
 
     const [existing] = await tx.select().from(interventions).where(eq(interventions.id, input.id)).for("update");
+    let beforeTechs: string[] = [];
     const values = {
       clientId: input.clientId,
       siteId: input.siteId,
@@ -236,6 +286,7 @@ export async function saveIntervention(ctx: Ctx, input: InterventionInput): Prom
     if (existing) {
       if (existing.deletedAt) throw new NotFoundError("Intervention introuvable");
       const techs = await technicianIds(tx, existing.id);
+      beforeTechs = techs;
       if (!office && !techs.includes(ctx.userId)) throw new NotFoundError("Intervention introuvable");
       assertOpen(existing);
       await tx.update(interventions).set(values).where(eq(interventions.id, existing.id));
@@ -272,17 +323,39 @@ export async function saveIntervention(ctx: Ctx, input: InterventionInput): Prom
     if (toAdd.length) {
       await tx.insert(interventionEquipments).values(toAdd.map((equipmentId) => ({ interventionId: input.id, equipmentId, orgId: ctx.orgId }))).onConflictDoNothing();
     }
-    return { id: input.id };
+    return {
+      id: input.id,
+      tz,
+      client: c.name,
+      title: input.title,
+      isNew: !existing,
+      before: { start: existing?.scheduledStart ?? null, techs: beforeTechs },
+      after: { start, techs: await technicianIds(tx, input.id) },
+    };
   });
 }
 
 export async function cancelIntervention(ctx: Ctx, id: string): Promise<void> {
   assertCan(ctx, "planning.tous");
-  await withTenant(ctx.orgId, async (tx) => {
-    const { row } = await loadAccessible(tx, ctx, id, { forUpdate: true });
+  const info = await withTenant(ctx.orgId, async (tx) => {
+    const { row, techs } = await loadAccessible(tx, ctx, id, { forUpdate: true });
     assertOpen(row);
     await tx.update(interventions).set({ status: "annulee" }).where(eq(interventions.id, id));
+    const [c] = await tx.select({ name: clients.displayName }).from(clients).where(eq(clients.id, row.clientId));
+    return { techs, start: row.scheduledStart, client: c?.name ?? "client", tz: await orgTz(tx, ctx.orgId) };
   });
+  await safely(() =>
+    notify({
+      type: "intervention_modifiee",
+      orgId: ctx.orgId,
+      to: info.techs,
+      exclude: ctx.userId,
+      title: `Intervention annulée : ${info.client}`,
+      body: info.start ? `Elle était prévue ${whenLabel(info.start, info.tz).toLowerCase()}.` : null,
+      url: `/interventions/${id}`,
+      dedupeKey: `annule:${id}`,
+    }),
+  );
 }
 
 /** Ajoute un appareil (par ex. créé sur place) à l'intervention. */

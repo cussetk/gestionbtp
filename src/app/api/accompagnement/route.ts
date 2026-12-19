@@ -1,3 +1,4 @@
+import { runDueAnnouncements } from "@/server/announcements";
 import { runOnboardingMails } from "@/server/onboarding";
 
 /**
@@ -12,7 +13,7 @@ export async function GET(request: Request) {
   const prod = process.env.VERCEL_PROJECT_PRODUCTION_URL;
   const appUrl = process.env.APP_URL || (prod ? `https://${prod}` : new URL(request.url).origin);
   try {
-    const result = await runOnboardingMails({ appUrl });
+    const result = { ...(await runOnboardingMails({ appUrl })), annonces: await runDueAnnouncements() };
     console.log("[accompagnement]", JSON.stringify(result));
     return Response.json({ ok: true, ...result });
   } catch (e) {
