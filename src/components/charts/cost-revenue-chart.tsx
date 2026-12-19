@@ -28,27 +28,33 @@ function niceMax(v: number): number {
 }
 
 export function CostRevenueChart({
-  points,
+  points: raw,
   label,
   costLabel = "Coût",
   revenueLabel = "Rapporté",
   height = 180,
+  hideRevenue = false,
 }: {
   points: CostRevenuePoint[];
   label: string;
   costLabel?: string;
   revenueLabel?: string;
   height?: number;
+  /** Seulement le coût (sous-traitant sans intervention : rien à lui attribuer). */
+  hideRevenue?: boolean;
 }) {
+  const points = hideRevenue ? raw.map((p) => ({ ...p, revenueCents: 0 })) : raw;
   const max = niceMax(Math.max(0, ...points.flatMap((p) => [p.costCents, p.revenueCents])));
   const ticks = [max, max / 2, 0];
   return (
     <figure className="mt-2" data-testid="cost-revenue-chart">
       <figcaption className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
-        <span className="flex items-center gap-1.5">
-          <span className="size-3 rounded-[3px]" style={{ background: REVENUE }} aria-hidden />
-          {revenueLabel}
-        </span>
+        {!hideRevenue && (
+          <span className="flex items-center gap-1.5">
+            <span className="size-3 rounded-[3px]" style={{ background: REVENUE }} aria-hidden />
+            {revenueLabel}
+          </span>
+        )}
         <span className="flex items-center gap-1.5">
           <span className="size-3 rounded-[3px]" style={{ background: COST }} aria-hidden />
           {costLabel}
@@ -74,22 +80,26 @@ export function CostRevenueChart({
               const anchor = i < 2 ? "left-0" : i > points.length - 3 ? "right-0" : "left-1/2 -translate-x-1/2";
               return (
                 <div key={p.month} tabIndex={0} className="group relative flex h-full flex-1 items-end justify-center gap-[2px] rounded-md outline-none hover:bg-slate-100/70 focus-visible:bg-slate-100/70">
-                  <div className="w-full max-w-4 rounded-t-[4px]" style={{ height: p.revenueCents ? Math.max(2, (p.revenueCents / max) * height) : 0, background: REVENUE }} />
+                  {!hideRevenue && <div className="w-full max-w-4 rounded-t-[4px]" style={{ height: p.revenueCents ? Math.max(2, (p.revenueCents / max) * height) : 0, background: REVENUE }} />}
                   <div className="w-full max-w-4 rounded-t-[4px]" style={{ height: p.costCents ? Math.max(2, (p.costCents / max) * height) : 0, background: COST }} />
                   <div className={`pointer-events-none absolute bottom-full z-10 mb-1 hidden w-max rounded-lg ${anchor} bg-glacier-950 px-3 py-2 text-xs text-white shadow-lg group-hover:block group-focus-visible:block`}>
                     <span className="block font-bold capitalize">{monthLong(p.month)}</span>
-                    <span className="mt-1 flex justify-between gap-4">
-                      <span className="text-white/70">{revenueLabel}</span>
-                      <span className="tabular-nums">{euros(p.revenueCents)}</span>
-                    </span>
+                    {!hideRevenue && (
+                      <span className="mt-1 flex justify-between gap-4">
+                        <span className="text-white/70">{revenueLabel}</span>
+                        <span className="tabular-nums">{euros(p.revenueCents)}</span>
+                      </span>
+                    )}
                     <span className="flex justify-between gap-4">
                       <span className="text-white/70">{costLabel}</span>
                       <span className="tabular-nums">{euros(p.costCents)}</span>
                     </span>
-                    <span className="mt-1 flex justify-between gap-4 border-t border-white/20 pt-1 font-bold">
-                      <span>Écart</span>
-                      <span className="tabular-nums">{gap >= 0 ? "+" : "−"} {euros(Math.abs(gap))}</span>
-                    </span>
+                    {!hideRevenue && (
+                      <span className="mt-1 flex justify-between gap-4 border-t border-white/20 pt-1 font-bold">
+                        <span>Écart</span>
+                        <span className="tabular-nums">{gap >= 0 ? "+" : "−"} {euros(Math.abs(gap))}</span>
+                      </span>
+                    )}
                     {p.note && <span className="mt-1 block text-white/70">{p.note}</span>}
                   </div>
                 </div>
@@ -110,7 +120,7 @@ export function CostRevenueChart({
         <thead>
           <tr>
             <th scope="col">Mois</th>
-            <th scope="col">{revenueLabel}</th>
+            {!hideRevenue && <th scope="col">{revenueLabel}</th>}
             <th scope="col">{costLabel}</th>
           </tr>
         </thead>
@@ -118,7 +128,7 @@ export function CostRevenueChart({
           {points.map((p) => (
             <tr key={p.month}>
               <th scope="row">{monthLong(p.month)}</th>
-              <td>{euros(p.revenueCents)}</td>
+              {!hideRevenue && <td>{euros(p.revenueCents)}</td>}
               <td>{euros(p.costCents)}</td>
             </tr>
           ))}

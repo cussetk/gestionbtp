@@ -938,7 +938,7 @@ export const jobCostInput = z
     userId: optionalUuid,
   })
   .refine((v) => v.kind === "main_oeuvre" || v.unitCost !== null, { error: "Indiquez le montant", path: ["unitCost"] })
-  .refine((v) => v.kind === "main_oeuvre" || !!v.label, { error: "Indiquez un libellé", path: ["label"] });
+  .refine((v) => v.kind === "main_oeuvre" || !!v.label || (v.kind === "sous_traitance" && !!v.userId), { error: "Indiquez un libellé", path: ["label"] });
 export type JobCostInput = z.output<typeof jobCostInput>;
 
 export const costRatesInput = z.object({

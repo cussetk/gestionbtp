@@ -223,6 +223,7 @@ export default async function JobPage({ params }: PageProps<"/chantiers/[id]">) 
                       </span>
                       <span className="block text-sm text-slate-500">
                         {formatIsoDate(p.invoiceDate, "medium")}
+                        {p.memberName ? `, ${p.memberName}` : ""}
                         {p.stockedCents > 0 ? `, dont ${euros(p.stockedCents)} passés par le stock (comptés à la sortie)` : ""}
                       </span>
                     </span>

@@ -20,7 +20,7 @@ export async function memberNames(orgId: string, ids: (string | null | undefined
 }
 
 /** Équipe (pour affecter les interventions). */
-export async function teamOptions(orgId: string): Promise<{ id: string; name: string }[]> {
+export async function teamOptions(orgId: string): Promise<{ id: string; name: string; kind: "salarie" | "sous_traitant" }[]> {
   const db = await getDb();
   const rows = await db
     .select({ id: users.id, name: users.fullName, kind: memberships.kind })
@@ -28,7 +28,7 @@ export async function teamOptions(orgId: string): Promise<{ id: string; name: st
     .innerJoin(memberships, and(eq(memberships.userId, users.id), eq(memberships.orgId, orgId), eq(memberships.active, true)))
     .orderBy(asc(memberships.kind), asc(users.fullName));
   // Les sous-traitants sont affectables comme les techniciens, repérés par leur mention.
-  return rows.map((r) => ({ id: r.id, name: r.kind === "sous_traitant" ? `${r.name} (sous-traitant)` : r.name }));
+  return rows.map((r) => ({ id: r.id, name: r.kind === "sous_traitant" ? `${r.name} (sous-traitant)` : r.name, kind: r.kind as "salarie" | "sous_traitant" }));
 }
 
 /** Noms de tous les membres, y compris désactivés (historique). */

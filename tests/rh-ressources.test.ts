@@ -23,7 +23,7 @@ import {
 import { BookingConflictError, listAssets, returnBooking, saveAsset, saveBooking } from "@/server/assets";
 import { assetInsights, memberInsights } from "@/server/insights";
 import { savePurchaseInvoice } from "@/server/purchases";
-import { getJob } from "@/server/jobs";
+import { addJobCost, getJob } from "@/server/jobs";
 import { createInvoiceFromQuote, finalizeDocument, saveDraft } from "@/server/documents";
 import { getSettings, updateIdentity } from "@/server/settings";
 import { finishIntervention, saveIntervention, saveReport, signIntervention, startIntervention } from "@/server/interventions";
@@ -40,6 +40,7 @@ import {
   employeeCreateInput,
   identityInput,
   interventionInput,
+  jobCostInput,
   employeeProfileInput,
   leaveInput,
   memberRateInput,
@@ -234,5 +235,22 @@ describe("coût et rapport d'un membre", () => {
     expect(ins.basis).toBe("contrat");
     expect(ins.totals.siteMinutes).toBe(180);
     expect(ins.contributions[0]).toMatchObject({ revenueCents: 75000, minutes: 180 });
+  });
+});
+
+describe("sous-traitance sur un chantier", () => {
+  it("relie un coût de sous-traitance à un sous-traitant, visible sur le chantier et sur sa fiche", async () => {
+    const st = await createSubcontractor(owner, subcontractorInput.parse({ companyName: "Carottage Antilles" }));
+    await addJobCost(owner, jobCostInput.parse({ id: crypto.randomUUID(), documentId: quoteId, kind: "sous_traitance", on: localDate(tz), quantity: "2", unitCost: "150", userId: st.userId }));
+    const job = await getJob(owner, quoteId);
+    const line = job.manual.find((m) => m.userId === st.userId)!;
+    expect(line.label).toBe("Sous-traitance (Carottage Antilles)");
+    expect(line.totalCents).toBe(30000);
+    const ins = await memberInsights(owner, st.userId, "sous_traitant");
+    expect(ins.totals.costCents).toBe(30000);
+    expect(ins.subcontracted[0]).toMatchObject({ documentId: quoteId, costCents: 30000, soldHtCents: 100000 });
+    // Un salarié ne peut pas être désigné comme sous-traitant
+    const { userId: emp } = await createEmployee(owner, employeeCreateInput.parse({ fullName: "Pas Sous-traitant" }));
+    await expect(addJobCost(owner, jobCostInput.parse({ id: crypto.randomUUID(), documentId: quoteId, kind: "sous_traitance", on: localDate(tz), unitCost: "10", userId: emp }))).rejects.toThrow(/sous-traitant/);
   });
 });

@@ -280,22 +280,35 @@ async function Overview({
   const ins = money ? await memberInsights(toCtx(session), userId, kind) : null;
   const gap = ins ? ins.totals.revenueCents - ins.totals.costCents : 0;
   const ratio = ins && ins.totals.costCents > 0 ? ins.totals.revenueCents / ins.totals.costCents : null;
+  // Sous-traitant sans intervention dans l'app : on montre ce qui lui est confié, pas un « rapporté » à zéro.
+  const subOnly = !!ins && kind === "sous_traitant" && ins.totals.siteMinutes === 0;
+  const subSold = ins?.subcontracted.reduce((s, c) => s + c.soldHtCents, 0) ?? 0;
+  const subShare = ins && subSold > 0 ? Math.round((ins.totals.costCents / subSold) * 100) : null;
   const occupancy = ins && ins.basis === "contrat" && ins.totals.paidMinutes > 0 ? Math.round((ins.totals.siteMinutes / ins.totals.paidMinutes) * 100) : null;
   return (
     <div className="space-y-5" data-testid="member-overview">
       {ins && (
         <>
+          {subOnly ? (
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <KpiTile label="Sous-traité sur 12 mois" value={euros(ins.totals.costCents)} sub="Coûts saisis et factures affectées" />
+              <KpiTile label="Chantiers" value={String(ins.subcontracted.length)} sub="où il est intervenu" />
+              <KpiTile label="Prix de vente de ces chantiers" value={euros(subSold)} sub="HT, devis signés" />
+              <KpiTile label="Part de son coût" value={subShare == null ? "—" : `${subShare} %`} sub="dans le prix de vente de ces chantiers" />
+            </div>
+          ) : (
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <KpiTile label="Rapporté sur 12 mois" value={euros(ins.totals.revenueCents)} sub="Part des chantiers facturés, au prorata de ses heures" />
-            <KpiTile label="Coût sur 12 mois" value={euros(ins.totals.costCents)} sub={ins.basis === "contrat" ? "Heures payées × coût horaire chargé" : "Heures d'intervention et factures affectées"} />
-            <KpiTile label="Écart" value={`${gap >= 0 ? "+" : "−"} ${euros(Math.abs(gap))}`} tone={gap >= 0 ? "pos" : "neg"} sub="Rapporté moins coût" />
-            <KpiTile
-              label="Pour 1 € de coût"
-              value={ratio == null ? "—" : `${ratio.toLocaleString("fr-FR", { maximumFractionDigits: 2, minimumFractionDigits: 2 })} €`}
-              sub="rapportés en chiffre d'affaires"
-              tone={ratio == null ? undefined : ratio >= 1 ? "pos" : "neg"}
-            />
-          </div>
+              <KpiTile label="Rapporté sur 12 mois" value={euros(ins.totals.revenueCents)} sub="Part des chantiers facturés, au prorata de ses heures" />
+              <KpiTile label="Coût sur 12 mois" value={euros(ins.totals.costCents)} sub={ins.basis === "contrat" ? "Heures payées × coût horaire chargé" : "Heures d'intervention et factures affectées"} />
+              <KpiTile label="Écart" value={`${gap >= 0 ? "+" : "−"} ${euros(Math.abs(gap))}`} tone={gap >= 0 ? "pos" : "neg"} sub="Rapporté moins coût" />
+              <KpiTile
+                label="Pour 1 € de coût"
+                value={ratio == null ? "—" : `${ratio.toLocaleString("fr-FR", { maximumFractionDigits: 2, minimumFractionDigits: 2 })} €`}
+                sub="rapportés en chiffre d'affaires"
+                tone={ratio == null ? undefined : ratio >= 1 ? "pos" : "neg"}
+              />
+            </div>
+          )}
           {ins.missingRate && (
             <p className="flex items-start gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
               <Icon name="alert" className="mt-0.5 size-4 shrink-0" />
@@ -308,10 +321,10 @@ async function Overview({
             </p>
           )}
           <Card>
-            <h2 className="font-bold">Ce qu&apos;il coûte et ce qu&apos;il rapporte, mois par mois</h2>
-            <CostRevenueChart points={ins.months} label="Coût et rapport sur 12 mois" />
+            <h2 className="font-bold">{subOnly ? "Ce qui lui a été confié, mois par mois" : "Ce qu'il coûte et ce qu'il rapporte, mois par mois"}</h2>
+            <CostRevenueChart points={ins.months} label="Coût et rapport sur 12 mois" hideRevenue={subOnly} costLabel={subOnly ? "Sous-traité" : "Coût"} />
           </Card>
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className={cx("grid gap-5 lg:grid-cols-2", subOnly && "hidden")}>
             <Card>
               <h2 className="mb-3 font-bold">Temps</h2>
               <dl className="grid grid-cols-2 gap-3">
@@ -380,6 +393,34 @@ async function Overview({
               )}
             </Card>
           </div>
+          {ins.subcontracted.length > 0 && (
+            <Card>
+              <h2 className="mb-3 font-bold">Chantiers sous-traités (12 mois)</h2>
+              <ul className="divide-y divide-slate-100">
+                {ins.subcontracted.map((c) => (
+                  <li key={`${c.documentId}-${c.number}`}>
+                    <Link href={`/chantiers/${c.documentId}`} className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-slate-50">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{c.client}</span>
+                        <span className="block truncate text-xs text-slate-500">
+                          {c.number}
+                          {c.subject ? ` · ${c.subject}` : ""}
+                        </span>
+                      </span>
+                      <span className="text-right" data-testid="member-subcontracted">
+                        <span className="block font-bold tabular-nums">{euros(c.costCents)} HT</span>
+                        {c.soldHtCents > 0 && (
+                          <span className="block text-xs tabular-nums text-slate-500">
+                            {Math.round((c.costCents / c.soldHtCents) * 100)} % des {euros(c.soldHtCents)} vendus
+                          </span>
+                        )}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
           {ins.expenses.length > 0 && (
             <Card>
               <h2 className="mb-3 font-bold">Dépenses qui lui sont affectées</h2>

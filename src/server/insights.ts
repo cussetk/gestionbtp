@@ -164,6 +164,45 @@ export async function memberInsights(ctx: Ctx, userId: string, kind: "salarie" |
       .from(documents)
       .where(and(isNull(documents.deletedAt), eq(documents.type, "devis"), eq(documents.status, "accepte"), eq(documents.createdBy, userId), gte(documents.issueDate, from)));
 
+    // Chantiers où il est intervenu en sous-traitance : coûts saisis et factures affectées
+    const subCosts = await tx
+      .select({ documentId: jobCosts.documentId, totalCents: jobCosts.totalCents, on: jobCosts.on })
+      .from(jobCosts)
+      .where(and(isNull(jobCosts.deletedAt), eq(jobCosts.userId, userId), eq(jobCosts.kind, "sous_traitance"), gte(jobCosts.on, from)));
+    const subInvoices = await tx
+      .select({ documentId: purchaseInvoices.documentId, totalCents: purchaseInvoices.totalHtCents })
+      .from(purchaseInvoices)
+      .where(and(isNull(purchaseInvoices.deletedAt), eq(purchaseInvoices.memberId, userId), gte(purchaseInvoices.invoiceDate, from)));
+    const subBy = new Map<string, number>();
+    for (const x of [...subCosts, ...subInvoices]) if (x.documentId) subBy.set(x.documentId, (subBy.get(x.documentId) ?? 0) + x.totalCents);
+    const subDocs = subBy.size
+      ? await tx
+          .select({ id: documents.id, number: documents.number, type: documents.type, subject: documents.subject, sourceId: documents.sourceId, client: clients.displayName })
+          .from(documents)
+          .innerJoin(clients, eq(clients.id, documents.clientId))
+          .where(inArray(documents.id, [...subBy.keys()]))
+      : [];
+    // Regroupé par chantier (devis d'origine), avec son prix de vente HT
+    const anchorOf = (d: (typeof subDocs)[number]) => (d.type === "devis" || !d.sourceId ? d.id : d.sourceId);
+    const subAnchorIds = [...new Set(subDocs.map(anchorOf))];
+    const anchorsRows = subAnchorIds.length
+      ? await tx
+          .select({ id: documents.id, number: documents.number, subject: documents.subject, totalHtCents: documents.totalHtCents, client: clients.displayName })
+          .from(documents)
+          .innerJoin(clients, eq(clients.id, documents.clientId))
+          .where(inArray(documents.id, subAnchorIds))
+      : [];
+    const subcontracted = anchorsRows
+      .map((a) => ({
+        documentId: a.id,
+        number: a.number,
+        client: a.client,
+        subject: a.subject,
+        soldHtCents: a.totalHtCents,
+        costCents: subDocs.filter((d) => anchorOf(d) === a.id).reduce((sum, d) => sum + (subBy.get(d.id) ?? 0), 0),
+      }))
+      .sort((a, b) => b.costCents - a.costCents);
+
     const anchorIds = [...contributions.keys()];
     const names = anchorIds.length
       ? await tx.select({ id: documents.id, number: documents.number, type: documents.type, subject: documents.subject, client: clients.displayName }).from(documents).innerJoin(clients, eq(clients.id, documents.clientId)).where(inArray(documents.id, anchorIds))
@@ -184,6 +223,7 @@ export async function memberInsights(ctx: Ctx, userId: string, kind: "salarie" |
         .sort((a, b) => b.revenueCents - a.revenueCents)
         .slice(0, 8),
       expenses: expenses.sort((a, b) => b.invoiceDate.localeCompare(a.invoiceDate)),
+      subcontracted,
     };
   });
 }

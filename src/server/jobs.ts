@@ -83,6 +83,7 @@ async function loadCosts(tx: Tx, gs: Group[]) {
     .select({
       id: purchaseInvoices.id,
       documentId: purchaseInvoices.documentId,
+      memberId: purchaseInvoices.memberId,
       supplierName: suppliers.name,
       supplierNumber: purchaseInvoices.supplierNumber,
       invoiceDate: purchaseInvoices.invoiceDate,
@@ -257,7 +258,7 @@ export async function getJob(ctx: Ctx, id: string) {
     invoices: g.invoices,
     credits: g.credits,
     result: compute(g, c, r),
-    purchases: c.purchases,
+    purchases: c.purchases.map((p) => ({ ...p, memberName: p.memberId ? (names.get(p.memberId) ?? null) : null })),
     stock: c.stock,
     labour: c.labour.map((l) => ({
       ...l,
@@ -284,6 +285,10 @@ export async function addJobCost(ctx: Ctx, input: JobCostInput): Promise<void> {
   assertCan(ctx, "chantiers.rentabilite");
   const names = input.userId ? await allMemberNames(ctx.orgId) : new Map<string, string>();
   if (input.userId && !names.has(input.userId)) throw new JobError("Membre inconnu.");
+  if (input.kind === "sous_traitance" && input.userId) {
+    const st = (await teamOptions(ctx.orgId)).find((m) => m.id === input.userId);
+    if (st?.kind !== "sous_traitant") throw new JobError("Choisissez un sous-traitant de l'équipe.");
+  }
   await withTenant(ctx.orgId, async (tx) => {
     await assertAnchor(tx, input.documentId);
     let unit = input.unitCost;
@@ -293,7 +298,12 @@ export async function addJobCost(ctx: Ctx, input: JobCostInput): Promise<void> {
       if (unit == null) throw new JobError("Indiquez le coût horaire, ou réglez un coût horaire par défaut.");
     }
     const label =
-      input.label ?? (input.kind === "main_oeuvre" ? `Main-d'œuvre${input.userId ? ` (${names.get(input.userId)})` : ""}` : jobCostKindLabel(input.kind));
+      input.label ??
+      (input.kind === "main_oeuvre"
+        ? `Main-d'œuvre${input.userId ? ` (${names.get(input.userId)})` : ""}`
+        : input.kind === "sous_traitance" && input.userId
+          ? `Sous-traitance (${names.get(input.userId)})`
+          : jobCostKindLabel(input.kind));
     await tx
       .insert(jobCosts)
       .values({

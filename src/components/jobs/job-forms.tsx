@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import Link from "@/components/link";
 import { addJobCostAction, updateCostRatesAction, type JobFormState } from "@/app/(app)/chantiers/actions";
 import { JOB_COST_KINDS } from "@/lib/jobs";
 import { Field, FormError, TextInput, buttonStyles, cx } from "../ui";
@@ -8,7 +9,7 @@ import { SubmitButton } from "../submit-button";
 import { SavedNotice } from "../settings-ui";
 import { Sheet } from "../sheet";
 
-export function AddJobCostButton({ documentId, team, today }: { documentId: string; team: { id: string; name: string }[]; today: string }) {
+export function AddJobCostButton({ documentId, team, today }: { documentId: string; team: { id: string; name: string; kind?: "salarie" | "sous_traitant" }[]; today: string }) {
   const [open, setOpen] = useState(false);
   const [n, setN] = useState(0);
   return (
@@ -25,7 +26,7 @@ export function AddJobCostButton({ documentId, team, today }: { documentId: stri
   );
 }
 
-function AddJobCostForm({ documentId, team, today, onAnother }: { documentId: string; team: { id: string; name: string }[]; today: string; onAnother: () => void }) {
+function AddJobCostForm({ documentId, team, today, onAnother }: { documentId: string; team: { id: string; name: string; kind?: "salarie" | "sous_traitant" }[]; today: string; onAnother: () => void }) {
   const [state, action] = useActionState<JobFormState, FormData>(addJobCostAction, {});
   const e = state.errors ?? {};
   const [kind, setKind] = useState("main_oeuvre");
@@ -53,6 +54,33 @@ function AddJobCostForm({ documentId, team, today, onAnother }: { documentId: st
           ))}
         </select>
       </Field>
+      {kind === "sous_traitance" && (
+        <div className="space-y-2">
+          <Field label="Sous-traitant" name="userId" error={e.userId}>
+            <select id="userId" name="userId" className="input" defaultValue="">
+              <option value="">Non précisé</option>
+              {team
+                .filter((t) => t.kind === "sous_traitant")
+                .map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name.replace(/ \(sous-traitant\)$/, "")}
+                  </option>
+                ))}
+            </select>
+          </Field>
+          {!team.some((t) => t.kind === "sous_traitant") && (
+            <p className="text-sm text-slate-600">
+              Aucun sous-traitant dans l&apos;équipe.{" "}
+              <Link href="/equipe/sous-traitant" className="font-bold text-brand-700">
+                Ajouter un sous-traitant
+              </Link>
+            </p>
+          )}
+          <p className="rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-900 ring-1 ring-sky-200">
+            Vous avez sa facture ? Saisissez-la plutôt dans Factures d&apos;achat, avec ce chantier et « Affecter à » ce sous-traitant : elle ne sera comptée qu&apos;une fois.
+          </p>
+        </div>
+      )}
       {labour && (
         <Field label="Qui ?" name="userId" error={e.userId}>
           <select id="userId" name="userId" className="input" defaultValue="">
@@ -65,11 +93,11 @@ function AddJobCostForm({ documentId, team, today, onAnother }: { documentId: st
           </select>
         </Field>
       )}
-      <Field label={labour ? "Libellé (facultatif)" : "Libellé *"} name="label" error={e.label}>
-        <TextInput name="label" error={e.label} placeholder={labour ? "Préparation, finitions…" : "Gasoil, nacelle, électricien…"} />
+      <Field label={labour || kind === "sous_traitance" ? "Libellé (facultatif)" : "Libellé *"} name="label" error={e.label}>
+        <TextInput name="label" error={e.label} placeholder={labour ? "Préparation, finitions…" : kind === "sous_traitance" ? "Raccordement électrique, carottage…" : "Gasoil, nacelle, location…"} />
       </Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label={labour ? "Heures" : "Quantité"} name="quantity" error={e.quantity}>
+        <Field label={labour ? "Heures" : kind === "sous_traitance" ? "Quantité (jours, forfaits…)" : "Quantité"} name="quantity" error={e.quantity}>
           <TextInput name="quantity" inputMode="decimal" defaultValue="1" error={e.quantity} />
         </Field>
         <Field label={labour ? "Coût horaire (€)" : "Coût unitaire HT (€)"} name="unitCost" error={e.unitCost} hint={labour ? "Vide : coût horaire réglé pour la personne." : undefined}>
