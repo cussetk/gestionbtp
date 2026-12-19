@@ -5,6 +5,7 @@
  *  - Sessions : jeton aléatoire dans un cookie httpOnly ; seule son empreinte SHA-256 est en base.
  *  - Inscription = création de l'espace de l'entreprise + du compte gérant.
  */
+import type { AdminRole } from "@/lib/admin-roles";
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { and, asc, eq, gt, isNull, lt } from "drizzle-orm";
@@ -69,6 +70,8 @@ export type SessionContext = {
   /** Essai gratuit de 14 jours (formule « essai »). */
   trial: TrialState;
   subscribeRequestedAt: Date | null;
+  /** Gestionnaire de la plateforme : rôle et double authentification de cette session. */
+  admin: { role: AdminRole; twoFactor: boolean; verified: boolean; tokenHash: string } | null;
 };
 
 export class AuthError extends Error {
@@ -215,6 +218,9 @@ export async function getSessionContext(token: string | undefined): Promise<Sess
       trialEndsOn: organizations.trialEndsOn,
       subscribeRequestedAt: organizations.subscribeRequestedAt,
       expiresAt: sessions.expiresAt,
+      adminVerifiedAt: sessions.adminVerifiedAt,
+      adminRole: users.adminRole,
+      totpEnabledAt: users.totpEnabledAt,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
@@ -253,6 +259,9 @@ export async function getSessionContext(token: string | undefined): Promise<Sess
     orgPlan: row.orgPlan,
     trial: trialState(row.orgPlan, row.trialEndsOn, localDate(row.orgTimezone)),
     subscribeRequestedAt: row.subscribeRequestedAt,
+    admin: row.isPlatformAdmin
+      ? { role: (row.adminRole ?? "proprietaire") as AdminRole, twoFactor: !!row.totpEnabledAt, verified: !!row.adminVerifiedAt, tokenHash }
+      : null,
   };
 }
 

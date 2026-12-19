@@ -5,6 +5,8 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { adminCan, type AdminCap } from "@/lib/admin-roles";
+import { twoFactorRequired } from "@/server/admin-security";
 import { getSessionContext, SESSION_DAYS, type SessionContext } from "@/server/auth";
 import { can, type Permission } from "@/lib/permissions";
 import type { Ctx } from "@/server/clients";
@@ -61,6 +63,20 @@ export async function requirePlatformAdmin(): Promise<SessionContext> {
   const session = await requireSession();
   if (!session.isPlatformAdmin) redirect("/acces-refuse");
   return session;
+}
+
+/**
+ * Gestionnaire de la plateforme, avec sa double authentification vérifiée pour cette session
+ * (si elle est active ou exigée) et, en option, le droit demandé par son rôle.
+ */
+export async function requireAdmin(cap?: AdminCap): Promise<SessionContext & { admin: NonNullable<SessionContext["admin"]> }> {
+  const session = await requirePlatformAdmin();
+  const admin = session.admin;
+  if (!admin) redirect("/acces-refuse");
+  if (admin.twoFactor && !admin.verified) redirect("/admin/verification");
+  if (!admin.twoFactor && (await twoFactorRequired())) redirect("/admin/verification");
+  if (cap && !adminCan(admin.role, cap)) redirect("/admin?refuse=1");
+  return { ...session, admin };
 }
 
 /** Contexte d'appel des services métier. */

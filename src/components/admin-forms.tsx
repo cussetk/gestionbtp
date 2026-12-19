@@ -73,7 +73,7 @@ export function PlanForm({ orgId, plan }: { orgId: string; plan: string }) {
     <form action={action} className="space-y-2">
       <input type="hidden" name="orgId" value={orgId} />
       <div className="flex gap-2">
-        <select name="plan" defaultValue={plan} className="input flex-1" aria-label="Formule">
+        <select key={plan} name="plan" defaultValue={plan} className="input flex-1" aria-label="Formule">
           {CUSTOMER_PLANS.map((p) => (
             <option key={p} value={p}>
               {p}

@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { requestOrigin } from "@/lib/origin";
+import { BillingError, startCheckout } from "@/server/billing";
 import { notifyNewSignup, notifySubscriptionRequest, requestSubscription } from "@/server/notify";
 import { planByKey, type BillingCycle } from "@/lib/offer";
 import { AuthError, consumePasswordReset, signIn, signOut, signUp } from "@/server/auth";
@@ -93,4 +94,21 @@ export async function requestSubscriptionAction(form: FormData): Promise<void> {
     after(() => notifySubscriptionRequest(session.orgId, session.fullName, origin, choice).catch((e) => console.error("[mail] alerte abonnement", e)));
   }
   redirect("/abonnement");
+}
+
+/** Paiement en ligne : ouvre la page de paiement Stripe pour la formule choisie. */
+export async function checkoutAction(form: FormData): Promise<void> {
+  const session = await requireSession();
+  if (session.orgStatus !== "active") redirect("/");
+  const plan = planByKey(String(form.get("plan") ?? "")) ?? planByKey("pro")!;
+  const billing: BillingCycle = form.get("billing") === "annuel" ? "annuel" : "mensuel";
+  const users = Math.min(50, Math.max(1, Math.round(Number(form.get("users")) || 1)));
+  let url: string;
+  try {
+    url = await startCheckout({ orgId: session.orgId, userId: session.userId }, { planKey: plan.key, cycle: billing, users }, await requestOrigin());
+  } catch (e) {
+    if (e instanceof BillingError) redirect(`/abonnement?erreur=${encodeURIComponent(e.message)}`);
+    throw e;
+  }
+  redirect(url);
 }

@@ -107,6 +107,13 @@ export const users = pgTable(
     /** Connexions ratées d'affilée ; au-delà du seuil, le compte est bloqué un moment. */
     failedLogins: integer("failed_logins").notNull().default(0),
     lockedUntil: timestamp("locked_until", { withTimezone: true }),
+    /** Rôle dans l'espace gestionnaire : proprietaire (tout), support, finances. Vide = proprietaire. */
+    adminRole: text("admin_role"),
+    /** Double authentification (application d'authentification) : secret chiffré, activée le … */
+    totpSecret: text("totp_secret"),
+    totpEnabledAt: timestamp("totp_enabled_at", { withTimezone: true }),
+    /** Empreintes des codes de secours à usage unique. */
+    recoveryCodes: jsonb("recovery_codes").$type<string[]>().notNull().default([]),
     ...timestamps,
   },
   (t) => [uniqueIndex("users_email_uq").on(t.email)],
@@ -234,6 +241,8 @@ export const sessions = pgTable(
       .references(() => organizations.id, { onDelete: "cascade" }),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Code de double authentification du gestionnaire validé pour cette session. */
+    adminVerifiedAt: timestamp("admin_verified_at", { withTimezone: true }),
   },
   (t) => [index("sessions_user_idx").on(t.userId)],
 );
@@ -2003,3 +2012,143 @@ export const assetBookings = pgTable(
     check("asset_bookings_target_ck", sql`${t.documentId} is not null or ${t.label} is not null`),
   ],
 );
+
+// ─── Plateforme : abonnements, prospection ─────────────────────────────────
+// Tables du gestionnaire : aucune donnée métier des clients, pas d'accès pour app_tenant.
+
+/**
+ * Abonnement d'une entreprise : payé en ligne (Stripe) ou réglé autrement (virement, tarif
+ * négocié), saisi par le gestionnaire. Le revenu mensuel récurrent (MRR) en découle.
+ */
+export const subscriptions = pgTable(
+  "subscriptions",
+  {
+    orgId: uuid("org_id")
+      .primaryKey()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    /** stripe ou manuel */
+    provider: text("provider").notNull(),
+    /** active, trialing, past_due, unpaid, canceled, incomplete */
+    status: text("status").notNull(),
+    planKey: text("plan_key").notNull(),
+    /** mensuel ou annuel */
+    cycle: text("cycle").notNull().default("mensuel"),
+    users: integer("users").notNull().default(1),
+    /** Montant HT par échéance (mois ou année). */
+    amountCents: integer("amount_cents").notNull(),
+    /** Ramené au mois (annuel ÷ 12). */
+    mrrCents: integer("mrr_cents").notNull(),
+    stripeCustomerId: text("stripe_customer_id"),
+    stripeSubscriptionId: text("stripe_subscription_id"),
+    currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
+    cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    canceledAt: timestamp("canceled_at", { withTimezone: true }),
+    /** Premier échec de paiement non régularisé. */
+    pastDueSince: timestamp("past_due_since", { withTimezone: true }),
+    note: text("note"),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("subscriptions_stripe_sub_uq").on(t.stripeSubscriptionId),
+    index("subscriptions_customer_idx").on(t.stripeCustomerId),
+    check("subscriptions_provider_ck", sql`${t.provider} in ('stripe', 'manuel')`),
+    check("subscriptions_cycle_ck", sql`${t.cycle} in ('mensuel', 'annuel')`),
+  ],
+);
+
+/** Historique du revenu mensuel récurrent de chaque entreprise (courbe du MRR, résiliations). */
+export const subscriptionHistory = pgTable(
+  "subscription_history",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    status: text("status").notNull(),
+    mrrCents: integer("mrr_cents").notNull(),
+    planKey: text("plan_key"),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("subscription_history_org_idx").on(t.orgId, t.at)],
+);
+
+/** Événements de paiement reçus (Stripe) : une seule fois chacun, pour l'historique et l'encaissé. */
+export const billingEvents = pgTable(
+  "billing_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    provider: text("provider").notNull(),
+    eventId: text("event_id").notNull(),
+    type: text("type").notNull(),
+    orgId: uuid("org_id").references(() => organizations.id, { onDelete: "set null" }),
+    amountCents: integer("amount_cents"),
+    /** N° de facture, lien vers la facture… */
+    detail: text("detail"),
+    url: text("url"),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("billing_events_event_uq").on(t.provider, t.eventId), index("billing_events_org_idx").on(t.orgId, t.occurredAt)],
+);
+
+/** Prospect de ClimTerrain (entreprise de climatisation à démarcher). */
+export const prospects = pgTable(
+  "prospects",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    company: text("company").notNull(),
+    contactName: text("contact_name"),
+    phone: text("phone"),
+    email: text("email"),
+    city: text("city"),
+    trade: text("trade"),
+    size: text("size"),
+    website: text("website"),
+    siren: text("siren"),
+    source: text("source"),
+    /** nouveau, contacte, demo, essai, negociation, signe, perdu */
+    stage: text("stage").notNull().default("nouveau"),
+    /** haute, moyenne, basse */
+    priority: text("priority"),
+    planKey: text("plan_key"),
+    usersEstimate: integer("users_estimate"),
+    nextAction: text("next_action"),
+    nextActionOn: date("next_action_on", { mode: "string" }),
+    lostReason: text("lost_reason"),
+    /** Espace ClimTerrain ouvert par ce prospect (essai, puis client). */
+    orgId: uuid("org_id").references(() => organizations.id, { onDelete: "set null" }),
+    notes: text("notes"),
+    ownerId: uuid("owner_id").references(() => users.id, { onDelete: "set null" }),
+    stageChangedAt: timestamp("stage_changed_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index("prospects_stage_idx").on(t.stage, t.nextActionOn),
+    check("prospects_stage_ck", sql`${t.stage} in ('nouveau', 'contacte', 'demo', 'essai', 'negociation', 'signe', 'perdu')`),
+  ],
+);
+
+/** Fil d'un prospect : appels, messages, démos, changements d'étape, notes. */
+export const prospectActivities = pgTable(
+  "prospect_activities",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    prospectId: uuid("prospect_id")
+      .notNull()
+      .references(() => prospects.id, { onDelete: "cascade" }),
+    /** note, appel, whatsapp, email, demo, etape, rdv */
+    kind: text("kind").notNull(),
+    text: text("text").notNull(),
+    adminUserId: uuid("admin_user_id").references(() => users.id, { onDelete: "set null" }),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("prospect_activities_prospect_idx").on(t.prospectId, t.at)],
+);
+
+/** Réglages du gestionnaire (objectifs, modèles de messages…). */
+export const platformSettings = pgTable("platform_settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").$type<unknown>().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

@@ -11,6 +11,7 @@ export function SubmitButton({
   variant = "primary",
   className,
   confirm,
+  formAction,
 }: {
   children: React.ReactNode;
   pendingLabel?: string;
@@ -18,6 +19,8 @@ export function SubmitButton({
   className?: string;
   /** Message de confirmation avant envoi (actions irréversibles). */
   confirm?: string;
+  /** Action propre à ce bouton (formulaire à plusieurs boutons). */
+  formAction?: (formData: FormData) => void | Promise<void>;
 }) {
   const { pending } = useFormStatus();
   const offline = useOffline();
@@ -25,6 +28,7 @@ export function SubmitButton({
     <button
       type="submit"
       disabled={pending}
+      formAction={formAction}
       className={cx(buttonStyles[variant], className)}
       onClick={(e) => {
         if (confirm && !window.confirm(confirm)) e.preventDefault();

@@ -10,11 +10,15 @@ import { ANNUAL_MONTHS_PAID, euros, OFFER, PLAN_OFFERS, whatsappLink, yearlyCent
 import { Icon } from "@/components/ui";
 import { SignOutButton } from "@/components/sign-out-button";
 import { SubmitButton } from "@/components/submit-button";
-import { requestSubscriptionAction } from "../actions";
+import { checkoutAction, requestSubscriptionAction } from "../actions";
+import { stripeConfigured } from "@/server/billing";
 
 export const metadata: Metadata = { title: "Après l'essai" };
 
-export default async function SubscriptionPage() {
+export default async function SubscriptionPage({ searchParams }: PageProps<"/abonnement">) {
+  const sp = await searchParams;
+  const online = stripeConfigured();
+  const error = typeof sp.erreur === "string" ? sp.erreur : sp.paiement === "annule" ? "Paiement annulé : rien n'a été prélevé. Vous pouvez réessayer quand vous voulez." : null;
   const session = await requireSession();
   const trial = session.trial;
   if (session.orgStatus !== "active" || (trial.kind !== "running" && trial.kind !== "expired")) redirect("/");
@@ -47,7 +51,13 @@ export default async function SubscriptionPage() {
         )}
       </p>
 
-      {requested ? (
+      {error && (
+        <p role="alert" className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
+          {error}
+        </p>
+      )}
+
+      {requested && !online ? (
         <div className="mt-5 rounded-2xl bg-emerald-50 p-4 text-sm ring-1 ring-emerald-200">
           <p className="flex items-center gap-2 font-bold text-emerald-900">
             <Icon name="check" className="size-5 shrink-0" />
@@ -108,10 +118,28 @@ export default async function SubscriptionPage() {
             </label>
             <input id="users" name="users" type="number" min={1} max={50} defaultValue={team} className="input w-28" />
           </div>
-          <SubmitButton className="w-full" pendingLabel="Envoi…">
-            Je veux continuer après l&apos;essai
-          </SubmitButton>
-          <p className="text-center text-xs text-slate-500">Aucun paiement maintenant : {OFFER.founderName} vous rappelle pour tout mettre en place.</p>
+          {online ? (
+            <>
+              <SubmitButton className="w-full" pendingLabel="Ouverture du paiement…" formAction={checkoutAction}>
+                Payer en ligne et continuer
+              </SubmitButton>
+              <p className="text-center text-xs text-slate-500">
+                Paiement sécurisé par Stripe, par carte ou prélèvement. Facture envoyée par e-mail à chaque échéance. Sans engagement en mensuel.
+              </p>
+              {!requested && (
+                <button type="submit" className="w-full text-center text-sm font-bold text-brand-700 underline">
+                  Je préfère que {OFFER.founderName} me rappelle
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <SubmitButton className="w-full" pendingLabel="Envoi…">
+                Je veux continuer après l&apos;essai
+              </SubmitButton>
+              <p className="text-center text-xs text-slate-500">Aucun paiement maintenant : {OFFER.founderName} vous rappelle pour tout mettre en place.</p>
+            </>
+          )}
         </form>
       )}
 

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requirePlatformAdmin } from "@/lib/session";
+import { requireAdmin } from "@/lib/session";
 import { listDemoSpaces } from "@/server/demo";
 import { formatDate } from "@/lib/dates";
 import { Card, PageHeader, SectionTitle } from "@/components/ui";
@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Espace de démo" };
 export const maxDuration = 60;
 
 export default async function DemoPage() {
-  const session = await requirePlatformAdmin();
+  const session = await requireAdmin("demo");
   const spaces = await listDemoSpaces({ userId: session.userId, isPlatformAdmin: session.isPlatformAdmin });
   return (
     <>
