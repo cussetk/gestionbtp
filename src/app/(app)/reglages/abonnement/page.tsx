@@ -89,7 +89,7 @@ export default async function MySubscriptionPage({ searchParams }: PageProps<"/r
       {payments.length > 0 && (
         <section className="mt-6">
           <h2 className="mb-2 px-1 text-[15px] font-bold text-slate-700">Paiements</h2>
-          <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+          <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-white ring-1 ring-line">
             {payments.map((e) => (
               <li key={e.id} className="flex items-center gap-3 px-4 py-3 text-sm">
                 <span className="min-w-0 flex-1">

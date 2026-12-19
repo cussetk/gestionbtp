@@ -40,7 +40,7 @@ export function ImportStart({
 
   return (
     <div className="space-y-4">
-      <section className="glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+      <section className="glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
         <label htmlFor="supplier" className="text-[17px] font-bold">
           De quel fournisseur vient cette grille ?
         </label>
@@ -138,7 +138,7 @@ function FileImport({ supplierId }: { supplierId: string | null }) {
   }
 
   return (
-    <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+    <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
       <div>
         <h2 className="text-[17px] font-bold">Fichier du fournisseur</h2>
         <p className="mt-0.5 text-sm text-slate-500">
@@ -201,7 +201,7 @@ function FileImport({ supplierId }: { supplierId: string | null }) {
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Indiquez la colonne : {missing.map((f) => f.label).join(", ")}.</p>
           ) : (
             <>
-              <div className="overflow-x-auto rounded-xl ring-1 ring-slate-200">
+              <div className="overflow-x-auto rounded-xl ring-1 ring-line">
                 <table className="w-full text-left text-sm">
                   <caption className="bg-slate-50 px-3 py-2 text-left text-xs font-bold text-slate-500">Aperçu des premières lignes</caption>
                   <thead className="bg-slate-50 text-xs text-slate-500">
@@ -212,7 +212,7 @@ function FileImport({ supplierId }: { supplierId: string | null }) {
                       <th className="px-3 py-2 text-right">Achat HT</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-line">
                     {rows.slice(0, 6).map((r, i) => (
                       <tr key={i}>
                         <td className="px-3 py-2 text-slate-600">{r.supplierRef ?? "—"}</td>
@@ -251,7 +251,7 @@ function AiImport({ supplierId, enabled }: { supplierId: string | null; enabled:
 
   if (!enabled) {
     return (
-      <section className="glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+      <section className="glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
         <h2 className="text-[17px] font-bold">Lecture des photos et PDF</h2>
         <p className="mt-1 text-[15px] text-slate-600">
           La lecture automatique des grilles en photo ou en PDF n&apos;est pas encore activée pour votre espace. En attendant, demandez à votre
@@ -284,7 +284,7 @@ function AiImport({ supplierId, enabled }: { supplierId: string | null; enabled:
   }
 
   return (
-    <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+    <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
       <div>
         <h2 className="text-[17px] font-bold">Photos ou PDF de la grille</h2>
         <p className="mt-0.5 text-sm text-slate-500">
@@ -306,7 +306,7 @@ function AiImport({ supplierId, enabled }: { supplierId: string | null; enabled:
 
       {preparing && <p className="text-sm text-slate-500">Préparation des photos…</p>}
       {files.length > 0 && (
-        <ul className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
+        <ul className="divide-y divide-line rounded-xl ring-1 ring-line">
           {files.map((f, i) => (
             <li key={`${f.name}-${i}`} className="flex items-center gap-3 px-3 py-2 text-sm">
               <Icon name={f.type === "application/pdf" ? "doc" : "camera"} className="size-5 text-slate-400" />

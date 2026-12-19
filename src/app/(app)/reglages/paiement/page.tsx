@@ -10,7 +10,7 @@ export default async function PaymentSettingsPage() {
   const { bundle } = await loadSettingsPage();
   const s = bundle.settings;
   return (
-    <div className="lg:max-w-3xl">
+    <div>
       <PageHeader title="Paiement et CGV" subtitle="Conditions imprimées sur vos devis et factures" back="/reglages" />
       <PaymentForm
         methods={s.paymentMethods}

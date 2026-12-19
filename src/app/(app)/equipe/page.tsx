@@ -39,7 +39,7 @@ export default async function TeamPage() {
   ];
 
   return (
-    <div className="lg:max-w-4xl">
+    <div>
       <PageHeader title="Mon équipe" subtitle={`${members.filter((m) => m.active).length} personne(s), ${members.filter((m) => m.active && m.canLogin).length} avec accès au logiciel`} back="/plus" />
       <div className="mb-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         <Link href="/equipe/salarie" className={cx(buttonStyles.primary, "px-4")} data-testid="add-employee">
@@ -73,7 +73,7 @@ export default async function TeamPage() {
             <h2 className="mb-2 px-1 text-[15px] font-bold text-slate-700">
               {g.title} ({g.list.length})
             </h2>
-            <ul className="grid gap-2 sm:grid-cols-2" data-testid={`team-${g.title}`}>
+            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 2xl:grid-cols-3" data-testid={`team-${g.title}`}>
               {g.list.map((m) => {
                 const isOwner = m.role === "proprietaire";
                 const isMe = m.userId === session.userId;
@@ -98,7 +98,7 @@ export default async function TeamPage() {
                       </span>
                       <span className="mt-1.5 flex flex-wrap gap-1">
                         {!isOwner && (
-                          <span className={cx("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ring-1", m.canLogin ? "bg-brand-50 text-brand-800 ring-brand-100" : "bg-slate-100 text-slate-600 ring-slate-200")}>
+                          <span className={cx("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ring-1", m.canLogin ? "bg-brand-50 text-brand-800 ring-brand-100" : "bg-slate-100 text-slate-600 ring-line")}>
                             <Icon name={m.canLogin ? "key" : "ban"} className="size-3" />
                             {m.canLogin ? `${m.permissions.length} droit${m.permissions.length > 1 ? "s" : ""}` : "Sans accès"}
                           </span>
@@ -121,12 +121,12 @@ export default async function TeamPage() {
                 return (
                   <li key={m.userId}>
                     {link ? (
-                      <Link href={`/equipe/${m.userId}`} className="glass flex h-full items-start gap-3 rounded-2xl bg-white p-3.5 shadow-sm ring-1 ring-slate-200/70 hover:ring-brand-300">
+                      <Link href={`/equipe/${m.userId}`} className="glass flex h-full items-start gap-3 rounded-2xl bg-white p-3.5 shadow-sm ring-1 ring-line hover:ring-brand-300">
                         {body}
                         <Icon name="chevron" className="mt-3 size-5 text-slate-400" />
                       </Link>
                     ) : (
-                      <div className="glass flex h-full items-start gap-3 rounded-2xl bg-white p-3.5 ring-1 ring-slate-200/70">{body}</div>
+                      <div className="glass flex h-full items-start gap-3 rounded-2xl bg-white p-3.5 ring-1 ring-line">{body}</div>
                     )}
                   </li>
                 );

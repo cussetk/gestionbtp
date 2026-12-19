@@ -55,7 +55,7 @@ export function EquipmentSection({
       {rows.length === 0 ? (
         <Card className="text-sm text-slate-500">Aucun équipement enregistré.</Card>
       ) : (
-        <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+        <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-line">
           {rows.map((e) => (
             <li key={e.id}>
               <Link href={`/parc/${e.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2.5 active:bg-slate-50">
@@ -96,7 +96,7 @@ export function InterventionSection({ rows, tz, newHref, title = "Interventions"
       {rows.length === 0 ? (
         <Card className="text-sm text-slate-500">Aucune intervention.</Card>
       ) : (
-        <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+        <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-line">
           {rows.slice(0, 12).map((i) => (
             <li key={i.id}>
               <Link href={`/interventions/${i.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2.5 active:bg-slate-50">

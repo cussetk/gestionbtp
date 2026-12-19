@@ -43,7 +43,7 @@ export default async function PrimesSettingsPage() {
         <ul className="space-y-3">
           {active.map((r) => (
             <li key={r.id}>
-              <details className="group rounded-xl ring-1 ring-slate-200">
+              <details className="group rounded-xl ring-1 ring-line">
                 <summary className="flex min-h-14 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
                   <span className="min-w-0 flex-1">
                     <span className="block font-bold">{r.name}</span>
@@ -81,7 +81,7 @@ export default async function PrimesSettingsPage() {
 
       {archived.length > 0 && (
         <SettingsBlock title="Primes archivées" description="Elles ne sont plus proposées ; les documents qui les utilisent restent inchangés.">
-          <ul className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
+          <ul className="divide-y divide-line rounded-xl ring-1 ring-line">
             {archived.map((r) => (
               <li key={r.id} className="flex items-center gap-3 p-3">
                 <span className="min-w-0 flex-1 text-slate-600">{r.name}</span>

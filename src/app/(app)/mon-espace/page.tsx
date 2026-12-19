@@ -22,7 +22,7 @@ export default async function MySpacePage() {
     memberDocChecklist(ctx, session.userId),
   ]);
   return (
-    <div className="lg:max-w-5xl">
+    <div>
       <PageHeader title="Mon espace" subtitle={employee ? "Vos congés et vos documents" : "Vos documents"} />
       {employee && (
         <div className="mb-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">

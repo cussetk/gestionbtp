@@ -106,7 +106,7 @@ export function InterventionForm({
   return (
     <div className="space-y-4">
       <FormError message={error ?? undefined} />
-      <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+      <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
         <div>
           <span className="mb-1.5 block text-sm font-medium text-slate-700">Client *</span>
           {mode === "update" && v.client ? (
@@ -153,7 +153,7 @@ export function InterventionForm({
         </label>
       </section>
 
-      <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+      <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
         <h2 className="text-[17px] font-bold">Rendez-vous</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
@@ -191,7 +191,7 @@ export function InterventionForm({
       </section>
 
       {v.client && (
-        <section className="space-y-2 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+        <section className="space-y-2 glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
           <h2 className="text-[17px] font-bold">Équipements concernés</h2>
           {visibleEqs.length === 0 ? (
             <p className="text-sm text-slate-500">Aucun équipement enregistré pour ce lieu : le technicien pourra en ajouter sur place.</p>

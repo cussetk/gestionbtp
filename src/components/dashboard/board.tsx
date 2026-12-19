@@ -1,19 +1,20 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type ReactNode } from "react";
+import { useState, useTransition } from "react";
 import { saveLayoutAction } from "@/app/(app)/tableau-de-bord/actions";
 import { Icon, buttonStyles, cx } from "../ui";
 
 export type BoardTile = { key: string; label: string; hint: string; wide: boolean };
 
 /**
- * Grille des tuiles. « Personnaliser » : glisser une tuile pour la déplacer (ordinateur),
+ * « Personnaliser » le tableau de bord : glisser un bloc pour changer l'ordre (ordinateur),
  * flèches pour monter ou descendre (téléphone), œil pour masquer ou afficher.
+ * L'ordre règle celui des chiffres de la bande « argent » et des blocs ; masquer retire le bloc.
  */
-export function DashboardBoard({ available, visible, nodes }: { available: BoardTile[]; visible: string[]; nodes: Record<string, ReactNode> }) {
+export function DashboardBoard({ available, visible }: { available: BoardTile[]; visible: string[] }) {
   const router = useRouter();
-  const [editing, setEditing] = useState(false);
+  const editing = true;
   const [order, setOrder] = useState<string[]>(visible);
   const [dragged, setDragged] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -40,7 +41,7 @@ export function DashboardBoard({ available, visible, nodes }: { available: Board
   const save = (tiles: string[] | null) =>
     start(async () => {
       await saveLayoutAction(tiles);
-      setEditing(false);
+      router.push("/tableau-de-bord");
       router.refresh();
     });
 
@@ -60,18 +61,14 @@ export function DashboardBoard({ available, visible, nodes }: { available: Board
             <button type="button" disabled={pending} onClick={() => save(null)} className={cx(buttonStyles.ghost, "min-h-10 px-3 text-sm")}>
               Par défaut
             </button>
-            <button type="button" disabled={pending} onClick={() => (setOrder(visible), setEditing(false))} className={cx(buttonStyles.secondary, "min-h-10 px-4 text-sm")}>
+            <button type="button" disabled={pending} onClick={() => router.push("/tableau-de-bord")} className={cx(buttonStyles.secondary, "min-h-10 px-4 text-sm")}>
               Annuler
             </button>
             <button type="button" disabled={pending} onClick={() => save(order)} className={cx(buttonStyles.primary, "min-h-10 px-4 text-sm")}>
               {pending ? "Enregistrement…" : "Enregistrer"}
             </button>
           </>
-        ) : (
-          <button type="button" onClick={() => (setOrder(visible), setEditing(true))} className={cx(buttonStyles.secondary, "min-h-10 px-4 text-sm")}>
-            <Icon name="grip" className="size-4" /> Personnaliser
-          </button>
-        )}
+        ) : null}
       </div>
 
       {shown.length === 0 && !editing ? (
@@ -104,22 +101,20 @@ export function DashboardBoard({ available, visible, nodes }: { available: Board
                       </span>
                     </div>
                     <div className="flex shrink-0 gap-1 lg:mt-auto lg:pt-3">
-                      <button type="button" aria-label={`Monter « ${t.label} »`} disabled={i === 0} onClick={() => move(key, -1)} className="grid size-10 place-items-center rounded-lg bg-white text-slate-700 ring-1 ring-slate-200 disabled:opacity-30">
+                      <button type="button" aria-label={`Monter « ${t.label} »`} disabled={i === 0} onClick={() => move(key, -1)} className="grid size-10 place-items-center rounded-lg bg-white text-slate-700 ring-1 ring-line disabled:opacity-30">
                         <Icon name="up" className="size-4" />
                       </button>
-                      <button type="button" aria-label={`Descendre « ${t.label} »`} disabled={i === shown.length - 1} onClick={() => move(key, 1)} className="grid size-10 place-items-center rounded-lg bg-white text-slate-700 ring-1 ring-slate-200 disabled:opacity-30">
+                      <button type="button" aria-label={`Descendre « ${t.label} »`} disabled={i === shown.length - 1} onClick={() => move(key, 1)} className="grid size-10 place-items-center rounded-lg bg-white text-slate-700 ring-1 ring-line disabled:opacity-30">
                         <Icon name="down" className="size-4" />
                       </button>
-                      <button type="button" onClick={() => setOrder((cur) => cur.filter((k) => k !== key))} className="flex min-h-10 items-center gap-1.5 rounded-lg bg-white px-3 text-sm font-bold text-slate-700 ring-1 ring-slate-200 lg:ml-auto"
+                      <button type="button" onClick={() => setOrder((cur) => cur.filter((k) => k !== key))} className="flex min-h-10 items-center gap-1.5 rounded-lg bg-white px-3 text-sm font-bold text-slate-700 ring-1 ring-line lg:ml-auto"
                         aria-label={`Masquer « ${t.label} »`}
                       >
                         <Icon name="eyeOff" className="size-4" /> <span className="hidden sm:inline">Masquer</span>
                       </button>
                     </div>
                   </div>
-                ) : (
-                  nodes[key]
-                )}
+                ) : null}
               </li>
             );
           })}
@@ -131,7 +126,7 @@ export function DashboardBoard({ available, visible, nodes }: { available: Board
           <h2 className="mb-2 text-[15px] font-bold text-slate-700">Tuiles masquées</h2>
           <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {hidden.map((t) => (
-              <li key={t.key} className="flex items-center gap-3 rounded-xl bg-white p-3 ring-1 ring-slate-200">
+              <li key={t.key} className="flex items-center gap-3 rounded-xl bg-white p-3 ring-1 ring-line">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{t.label}</span>
                   <span className="block truncate text-xs text-slate-500">{t.hint}</span>

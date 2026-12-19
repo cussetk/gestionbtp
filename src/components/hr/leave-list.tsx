@@ -10,7 +10,7 @@ const PILL: Record<LeaveStatus, string> = {
   demande: "bg-amber-50 text-amber-900 ring-amber-200",
   acceptee: "bg-emerald-50 text-emerald-800 ring-emerald-200",
   refusee: "bg-red-50 text-red-800 ring-red-200",
-  annulee: "bg-slate-100 text-slate-500 ring-slate-200",
+  annulee: "bg-slate-100 text-slate-500 ring-line",
 };
 
 export function leavePeriod(l: Pick<LeaveRow, "startOn" | "endOn" | "startHalf" | "endHalf">): string {
@@ -35,9 +35,9 @@ export function LeaveList({
   showName?: boolean;
   empty?: string;
 }) {
-  if (!leaves.length) return <p className="rounded-2xl bg-white px-4 py-6 text-center text-sm text-slate-500 ring-1 ring-slate-200">{empty}</p>;
+  if (!leaves.length) return <p className="rounded-2xl bg-white px-4 py-6 text-center text-sm text-slate-500 ring-1 ring-line">{empty}</p>;
   return (
-    <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200" data-testid="leave-list">
+    <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-white ring-1 ring-line" data-testid="leave-list">
       {leaves.map((l) => {
         const status = l.status as LeaveStatus;
         const cancellable = canCancel === "office" ? status === "demande" || status === "acceptee" : canCancel === "self" && (status === "demande" || (status === "acceptee" && l.startOn > today));
@@ -96,7 +96,7 @@ export function LeaveBalance({ balance }: { balance: { from: string; to: string;
   const pct = balance.annualX10 > 0 ? Math.min(100, (balance.takenX10 / balance.annualX10) * 100) : 0;
   const pend = balance.annualX10 > 0 ? Math.min(100 - pct, (balance.pendingX10 / balance.annualX10) * 100) : 0;
   return (
-    <div className="glass rounded-2xl bg-white p-4 ring-1 ring-slate-200" data-testid="leave-balance">
+    <div className="glass rounded-2xl bg-white p-4 ring-1 ring-line" data-testid="leave-balance">
       <p className="text-sm text-slate-500">
         Congés payés du {formatIsoDate(balance.from, "medium")} au {formatIsoDate(balance.to, "medium")}
       </p>

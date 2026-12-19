@@ -15,7 +15,7 @@ export default async function EditItemPage({ params }: PageProps<"/catalogue/[id
   const { id } = await params;
   const [{ item: i }, options] = await Promise.all([loadOr404(id, () => getItem(ctx, id)), itemFormOptions(ctx)]);
   return (
-    <div className="lg:max-w-3xl">
+    <div>
       <PageHeader title="Modifier l'article" subtitle={i.name} back={`/catalogue/${i.id}`} />
       <ItemForm
         mode="update"

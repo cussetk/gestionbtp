@@ -34,7 +34,7 @@ function summaryText(s: Summary): string | null {
 /** Liste des derniers imports de grilles. */
 export function ImportList({ items, timezone, showSupplier }: { items: ImportListItem[]; timezone: string; showSupplier?: boolean }) {
   return (
-    <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
+    <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white ring-1 ring-line">
       {items.map((i) => (
         <li key={i.id}>
           <Link href={`/catalogue/imports/${i.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-slate-50 active:bg-slate-50">

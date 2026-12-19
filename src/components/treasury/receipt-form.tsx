@@ -104,7 +104,7 @@ export function ReceiptForm({
 
   return (
     <div className="space-y-4" data-testid="receipt-form">
-      <section className="glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+      <section className="glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
         <h2 className="mb-2 font-bold">1. Qui vous a payé ?</h2>
         {clients.length === 0 ? (
           <p className="text-sm text-slate-600">Aucun client n&apos;a de facture à régler ni de devis signé à facturer.</p>
@@ -117,7 +117,7 @@ export function ReceiptForm({
               onChange={(e) => setFilter(e.target.value)}
               aria-label="Rechercher un client"
             />
-            <ul className="max-h-64 divide-y divide-slate-100 overflow-y-auto rounded-xl ring-1 ring-slate-200">
+            <ul className="max-h-64 divide-y divide-line overflow-y-auto rounded-xl ring-1 ring-line">
               {shown.map((c) => (
                 <li key={c.id}>
                   <button
@@ -137,7 +137,7 @@ export function ReceiptForm({
       </section>
 
       {clientId && (
-        <section className="glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+        <section className="glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
           <h2 className="mb-2 font-bold">2. Ce que {name} règle</h2>
           {loading || !data ? (
             <p className="text-sm text-slate-500">Chargement…</p>
@@ -146,7 +146,7 @@ export function ReceiptForm({
               {data.invoices.length > 0 && (
                 <div>
                   <p className="mb-1 text-sm font-medium text-slate-600">Factures à encaisser</p>
-                  <ul className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
+                  <ul className="divide-y divide-line rounded-xl ring-1 ring-line">
                     {data.invoices.map((i) => {
                       const on = i.id in picked;
                       return (
@@ -194,7 +194,7 @@ export function ReceiptForm({
               {data.quotes.length > 0 && (
                 <div>
                   <p className="mb-1 text-sm font-medium text-slate-600">Acompte sur un devis signé</p>
-                  <ul className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
+                  <ul className="divide-y divide-line rounded-xl ring-1 ring-line">
                     {data.quotes.map((q) => (
                       <li key={q.id} className="flex flex-wrap items-center gap-3 px-3 py-2">
                         <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3">
@@ -250,7 +250,7 @@ export function ReceiptForm({
       )}
 
       {clientId && data && (data.invoices.length > 0 || data.quotes.length > 0) && (
-        <section className="glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+        <section className="glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
           <h2 className="mb-3 font-bold">3. Le paiement</h2>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="block">

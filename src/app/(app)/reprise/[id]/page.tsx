@@ -13,7 +13,7 @@ export default async function HistoryReviewPage({ params }: PageProps<"/reprise/
   const { id } = await params;
   const review = await loadOr404(id, () => getHistoryImport(ctx, id));
   return (
-    <div className="lg:max-w-4xl">
+    <div>
       <PageHeader
         title={review.status === "brouillon" ? "Relire avant de reprendre" : "Reprise de l'historique"}
         subtitle={`${review.label}${review.fileName ? `, ${review.fileName}` : ""}`}

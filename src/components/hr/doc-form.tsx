@@ -144,7 +144,7 @@ export function DocForm({ owner, kind, initial, today, onDone }: { owner: DocOwn
             )}
           </div>
           {t.checkOnly && (
-            <label className="flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm ring-1 ring-slate-200">
+            <label className="flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm ring-1 ring-line">
               <input type="checkbox" className="mt-0.5 size-5" checked={keepCopy} onChange={(ev) => setKeepCopy(ev.target.checked)} />
               <span>
                 <span className="font-bold">Garder aussi une copie</span>

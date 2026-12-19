@@ -23,7 +23,7 @@ export function SettingsNav({ blocking }: { blocking: Record<string, number> }) 
                 aria-current={active ? "page" : undefined}
                 className={cx(
                   "flex h-10 items-center gap-3 rounded-lg px-3 text-[15px]",
-                  active ? "bg-white font-bold text-ink shadow-sm ring-1 ring-slate-200" : "text-slate-600 hover:bg-white/70",
+                  active ? "bg-white font-bold text-ink shadow-sm ring-1 ring-line" : "text-slate-600 hover:bg-white/70",
                 )}
               >
                 <Icon name={s.icon} className="size-[18px] text-slate-500" />

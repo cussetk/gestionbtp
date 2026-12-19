@@ -182,7 +182,7 @@ export default async function ClientPage({
               {sites.map((s) => (
                 <li
                   key={s.id}
-                  className="flex items-stretch overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70"
+                  className="flex items-stretch overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-line"
                 >
                   <Link
                     href={`/sites/${s.id}`}
@@ -233,7 +233,7 @@ export default async function ClientPage({
               {contracts.rows.length === 0 ? (
                 <Card className="text-sm text-slate-500">Aucun contrat d&apos;entretien.</Card>
               ) : (
-                <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+                <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-line">
                   {contracts.rows.map((k) => (
                     <li key={k.id}>
                       <Link href={`/contrats/${k.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2.5 active:bg-slate-50">
@@ -268,7 +268,7 @@ export default async function ClientPage({
               {docs.length === 0 ? (
                 <Card className="text-sm text-slate-500">Aucun devis ni facture pour ce client.</Card>
               ) : (
-                <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+                <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-line">
                   {docs.slice(0, 12).map((d) => (
                     <li key={d.id}>
                       <Link href={`/documents/${d.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2.5 active:bg-slate-50">

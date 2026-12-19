@@ -25,7 +25,7 @@ export default async function NewPurchaseInvoicePage({ searchParams }: PageProps
   const planned = /^[0-9a-f-]{36}$/i.test(one(sp.prevu)) ? await cashItemForExpense(ctx, one(sp.prevu)) : null;
   const today = localDate(session.orgTimezone);
   return (
-    <div className="lg:max-w-4xl">
+    <div>
       <PageHeader
         title={fromTreasury ? "Nouvelle dépense" : "Nouvelle facture d'achat"}
         subtitle={planned ? `Dépense prévue : ${planned.label}` : fromTreasury ? "Photo du justificatif, montant, et à quoi elle se rattache." : undefined}

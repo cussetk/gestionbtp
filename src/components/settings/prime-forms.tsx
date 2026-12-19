@@ -28,7 +28,7 @@ export function PrimeTypeForm({ initial, submitLabel }: { initial?: PrimeFormIni
   const [mode, setMode] = useState<string>(v?.amountMode ?? initial?.amountMode ?? "fixe");
   const [treatment, setTreatment] = useState<string>(v?.treatment ?? initial?.treatment ?? "avancee");
   return (
-    <form action={action} className="space-y-3 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+    <form action={action} className="space-y-3 rounded-xl bg-slate-50 p-3 ring-1 ring-line">
       <input type="hidden" name="id" value={initial?.id ?? ""} />
       <FormError message={e._form} />
       <SavedNotice text={state.ok} />
@@ -54,7 +54,7 @@ export function PrimeTypeForm({ initial, submitLabel }: { initial?: PrimeFormIni
             { value: "avancee", title: "Je l'avance au client", text: "Déduite du reste à payer du client ; vous attendez le versement de l'organisme (trésorerie)." },
             { value: "informative", title: "Le client la perçoit lui-même", text: "Indiquée sur le devis à titre d'information, sans changer ce qu'il vous doit." },
           ].map((o) => (
-            <label key={o.value} className="flex cursor-pointer gap-3 rounded-xl bg-white p-3 ring-1 ring-slate-200 has-[:checked]:ring-2 has-[:checked]:ring-brand-600">
+            <label key={o.value} className="flex cursor-pointer gap-3 rounded-xl bg-white p-3 ring-1 ring-line has-[:checked]:ring-2 has-[:checked]:ring-brand-600">
               <input type="radio" name="treatment" value={o.value} checked={treatment === o.value} onChange={() => setTreatment(o.value)} className="mt-0.5 size-5 accent-brand-600" />
               <span>
                 <span className="block font-bold">{o.title}</span>

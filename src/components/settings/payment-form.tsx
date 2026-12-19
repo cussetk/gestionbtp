@@ -51,7 +51,7 @@ export function PaymentForm({ initial, methods }: { initial: Values; methods: st
           <legend className="mb-1.5 block text-sm font-bold text-slate-700">Moyens de paiement acceptés</legend>
           <div className="flex flex-wrap gap-2">
             {Object.entries(PAYMENT_METHOD_LABELS).map(([key, label]) => (
-              <label key={key} className="flex min-h-11 items-center gap-2 rounded-xl bg-slate-50 px-3 ring-1 ring-slate-200">
+              <label key={key} className="flex min-h-11 items-center gap-2 rounded-xl bg-slate-50 px-3 ring-1 ring-line">
                 <input type="checkbox" name="paymentMethods" value={key} defaultChecked={methods.includes(key)} className="size-5 accent-brand-600" />
                 {label}
               </label>

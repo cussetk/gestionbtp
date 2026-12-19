@@ -46,7 +46,7 @@ export function ClientPicker({ value, onChange, error }: { value: PickedClient |
         />
       </div>
       {error && <p className="mt-1 text-sm font-medium text-red-600">{error}</p>}
-      <ul className="mt-2 max-h-60 divide-y divide-slate-100 overflow-y-auto rounded-xl ring-1 ring-slate-200" aria-busy={pending}>
+      <ul className="mt-2 max-h-60 divide-y divide-line overflow-y-auto rounded-xl ring-1 ring-line" aria-busy={pending}>
         {found.map((c) => (
           <li key={c.id}>
             <button type="button" onClick={() => onChange(c)} className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left hover:bg-slate-50">

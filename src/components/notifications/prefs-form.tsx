@@ -26,14 +26,14 @@ export function PrefsForm({ types, prefs, emailOn }: { types: NotificationType[]
   return (
     <form action={action} className="space-y-5">
       {groups.map((g) => (
-        <fieldset key={g} className="glass overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+        <fieldset key={g} className="glass overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-line">
           <legend className="sr-only">{NOTIFICATION_GROUPS[g]}</legend>
           <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-2.5">
             <p className="flex-1 font-bold text-slate-800">{NOTIFICATION_GROUPS[g]}</p>
             <span className="w-12 text-center text-xs font-medium text-slate-500">Téléphone</span>
             {emailOn && <span className="w-12 text-center text-xs font-medium text-slate-500">E-mail</span>}
           </div>
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-line">
             {types
               .filter((t) => t.group === g)
               .map((t) => (
@@ -57,7 +57,7 @@ export function PrefsForm({ types, prefs, emailOn }: { types: NotificationType[]
         </fieldset>
       ))}
 
-      <fieldset className="glass rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+      <fieldset className="glass rounded-2xl bg-white p-4 shadow-sm ring-1 ring-line">
         <legend className="sr-only">Heures calmes</legend>
         <div className="flex items-center gap-3">
           <div className="flex-1">

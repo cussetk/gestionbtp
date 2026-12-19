@@ -12,7 +12,7 @@ export default async function EditSupplierPage({ params }: PageProps<"/fournisse
   const { id } = await params;
   const { supplier: s } = await loadOr404(id, () => getSupplier(toCtx(session), id));
   return (
-    <div className="lg:max-w-3xl">
+    <div>
       <PageHeader title="Modifier le fournisseur" subtitle={s.name} back={`/fournisseurs/${s.id}`} />
       <SupplierForm
         mode="update"

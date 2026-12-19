@@ -32,7 +32,7 @@ export default async function NewContractPage({ searchParams }: PageProps<"/cont
   const site = one(sp.site);
   const siteId = sites.some((s) => s.id === site) ? site : (sites[0]?.id ?? "");
   return (
-    <div className="lg:max-w-3xl">
+    <div>
       <PageHeader title="Nouveau contrat d'entretien" back={client ? `/clients/${client.id}` : "/contrats"} />
       <ContractForm
         mode="create"

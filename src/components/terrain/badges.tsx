@@ -21,7 +21,7 @@ const STATUS_CLS: Record<string, string> = {
   planifiee: "bg-sky-50 text-sky-800 ring-sky-200",
   en_cours: "bg-amber-50 text-amber-900 ring-amber-200",
   terminee: "bg-emerald-50 text-emerald-800 ring-emerald-200",
-  annulee: "bg-slate-100 text-slate-500 ring-slate-200",
+  annulee: "bg-slate-100 text-slate-500 ring-line",
 };
 
 export function InterventionStatusBadge({ status, className }: { status: string; className?: string }) {

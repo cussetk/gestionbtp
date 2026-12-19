@@ -68,7 +68,7 @@ export function PhotosPanel({ id, photos, canFill, max }: { id: string; photos: 
   }
 
   return (
-    <section className="space-y-3 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200" aria-labelledby="photos-title">
+    <section id="photos" className="scroll-mt-24 space-y-3 glass rounded-2xl bg-white p-4 ring-1 ring-line" aria-labelledby="photos-title">
       <h2 id="photos-title" className="text-[17px] font-bold">
         Photos <span className="text-sm font-normal text-slate-500">({photos.length}/{max})</span>
       </h2>
@@ -78,7 +78,7 @@ export function PhotosPanel({ id, photos, canFill, max }: { id: string; photos: 
             <li key={p.id} className="relative">
               <a href={`/interventions/${id}/photos/${p.id}`} target="_blank" rel="noopener">
                 {/* eslint-disable-next-line @next/next/no-img-element -- photo privée servie par l'application */}
-                <img src={`/interventions/${id}/photos/${p.id}`} alt={p.caption ?? "Photo de l'intervention"} className="aspect-square w-full rounded-lg object-cover ring-1 ring-slate-200" loading="lazy" />
+                <img src={`/interventions/${id}/photos/${p.id}`} alt={p.caption ?? "Photo de l'intervention"} className="aspect-square w-full rounded-lg object-cover ring-1 ring-line" loading="lazy" />
               </a>
               {canFill && (
                 <button
@@ -145,7 +145,7 @@ export function SignaturePanel({
   }
 
   return (
-    <section className="space-y-3 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200" aria-labelledby="sign-title">
+    <section className="space-y-3 glass rounded-2xl bg-white p-4 ring-1 ring-line" aria-labelledby="sign-title">
       <h2 id="sign-title" className="text-[17px] font-bold">
         Signature du client
       </h2>
@@ -154,7 +154,7 @@ export function SignaturePanel({
           {signed ? (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element -- image privée servie par l'application */}
-              <img src={`/interventions/${id}/signature?v=${encodeURIComponent(signed.at)}`} alt={`Signature de ${signed.name}`} className="h-14 rounded bg-slate-50 px-2 ring-1 ring-slate-200" />
+              <img src={`/interventions/${id}/signature?v=${encodeURIComponent(signed.at)}`} alt={`Signature de ${signed.name}`} className="h-14 rounded bg-slate-50 px-2 ring-1 ring-line" />
               <p className="text-sm">
                 <span className="font-bold">{signed.name}</span>
                 <span className="block text-slate-500">{signed.at}</span>
@@ -194,7 +194,7 @@ export function FinishPanel({ id, blockers }: { id: string; blockers: string[] }
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
-    <section className={cx("space-y-3 rounded-2xl p-4 ring-1", blockers.length ? "bg-slate-50 ring-slate-200" : "bg-emerald-50 ring-emerald-200")} aria-labelledby="finish-title">
+    <section id="terminer" className={cx("scroll-mt-24 space-y-3 rounded-2xl p-4 ring-1", blockers.length ? "bg-slate-50 ring-line" : "bg-emerald-50 ring-emerald-200")} aria-labelledby="finish-title">
       <h2 id="finish-title" className="text-[17px] font-bold">
         Terminer l&apos;intervention
       </h2>

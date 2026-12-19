@@ -24,7 +24,7 @@ export default async function HistoryPage() {
   const [defaults, imports] = await Promise.all([historyDefaults(ctx), listHistoryImports(ctx, 15)]);
 
   return (
-    <div className="lg:max-w-5xl">
+    <div>
       <PageHeader
         title="Reprendre mon historique"
         subtitle="Vos devis et factures d'EBP ou d'un autre logiciel : clients, chiffre d'affaires, impayés, parc et entretiens à jour."
@@ -46,7 +46,7 @@ export default async function HistoryPage() {
       {imports.length > 0 && (
         <>
           <SectionTitle>Imports précédents</SectionTitle>
-          <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
+          <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white ring-1 ring-line">
             {imports.map((i) => {
               const s = i.summary as (HistorySummary & { cancelledAt?: string }) | null;
               return (

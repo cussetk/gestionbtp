@@ -59,7 +59,7 @@ export default async function TrophiesPage() {
         {CA_TROPHIES.map((def) => {
           const t = have.get(`${def.key}:${stats.year}`);
           return (
-            <li key={def.key} className={cx("flex items-center gap-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200/70", !t && "opacity-70")} data-earned={t ? "1" : "0"}>
+            <li key={def.key} className={cx("flex items-center gap-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-line", !t && "opacity-70")} data-earned={t ? "1" : "0"}>
               <Medal def={def} earned={!!t} />
               <div className="min-w-0 flex-1">
                 <p className="font-bold">{def.label}</p>
@@ -82,7 +82,7 @@ export default async function TrophiesPage() {
           const progressText =
             def.key === "interventions_100" ? `${Math.min(100, stats.interventionsDone)} / 100` : def.key === "contrats_20" ? `${Math.min(20, stats.activeContracts)} / 20` : null;
           return (
-            <li key={def.key} className={cx("flex items-center gap-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200/70", !t && "opacity-70")} data-earned={t ? "1" : "0"}>
+            <li key={def.key} className={cx("flex items-center gap-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-line", !t && "opacity-70")} data-earned={t ? "1" : "0"}>
               <Medal def={def} earned={!!t} />
               <div className="min-w-0 flex-1">
                 <p className="font-bold">{def.label}</p>

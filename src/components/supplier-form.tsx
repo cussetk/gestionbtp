@@ -77,7 +77,7 @@ export function SupplierForm({ mode, initial }: { mode: "create" | "update"; ini
         </Field>
       </div>
 
-      <div className="space-y-4 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
+      <div className="space-y-4 rounded-2xl bg-slate-50 p-3 ring-1 ring-line">
         <p className="text-sm font-bold text-slate-700">Adresse (comptoir ou siège)</p>
         <Field label="Adresse" name="addressLine1" error={e.addressLine1}>
           <TextInput name="addressLine1" defaultValue={val("addressLine1")} error={e.addressLine1} />

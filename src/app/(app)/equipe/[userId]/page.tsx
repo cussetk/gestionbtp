@@ -74,7 +74,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/e
   const subtitle = [st ? "Sous-traitant" : owner ? "Dirigeant" : "Salarié", member.title, !member.active && "désactivé"].filter(Boolean).join(" · ");
 
   return (
-    <div className="lg:max-w-5xl">
+    <div>
       <div className="mb-4 flex items-start gap-3 lg:mb-5">
         <Link href="/equipe" aria-label="Retour" className="-ml-2 grid size-11 shrink-0 place-items-center rounded-full text-slate-600 hover:bg-slate-200/60">
           <Icon name="back" className="size-6" />
@@ -86,7 +86,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/e
           <h1 className="text-xl font-bold leading-tight break-words lg:text-[26px]">{member.fullName}</h1>
           <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            <span className={cx("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ring-1", member.canLogin ? "bg-brand-50 text-brand-800 ring-brand-100" : "bg-slate-100 text-slate-600 ring-slate-200")}>
+            <span className={cx("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ring-1", member.canLogin ? "bg-brand-50 text-brand-800 ring-brand-100" : "bg-slate-100 text-slate-600 ring-line")}>
               <Icon name={member.canLogin ? "key" : "ban"} className="size-3.5" />
               {member.canLogin ? "Accès au logiciel" : "Sans accès"}
             </span>
@@ -374,7 +374,7 @@ async function Overview({
               {ins.contributions.length === 0 ? (
                 <p className="text-sm text-slate-500">Aucun chantier facturé avec ses interventions sur 12 mois.</p>
               ) : (
-                <ul className="divide-y divide-slate-100">
+                <ul className="divide-y divide-line">
                   {ins.contributions.map((c) => (
                     <li key={c.anchorId}>
                       <Link href={`/chantiers/${c.anchorId}`} className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-slate-50">
@@ -396,7 +396,7 @@ async function Overview({
           {ins.subcontracted.length > 0 && (
             <Card>
               <h2 className="mb-3 font-bold">Chantiers sous-traités (12 mois)</h2>
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-line">
                 {ins.subcontracted.map((c) => (
                   <li key={`${c.documentId}-${c.number}`}>
                     <Link href={`/chantiers/${c.documentId}`} className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-slate-50">
@@ -424,7 +424,7 @@ async function Overview({
           {ins.expenses.length > 0 && (
             <Card>
               <h2 className="mb-3 font-bold">Dépenses qui lui sont affectées</h2>
-              <ul className="divide-y divide-slate-100 text-sm">
+              <ul className="divide-y divide-line text-sm">
                 {ins.expenses.slice(0, 8).map((x) => (
                   <li key={x.id}>
                     <Link href={`/factures-achat/${x.id}`} className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-slate-50">
@@ -480,7 +480,7 @@ async function Overview({
 
 function StatusCard({ href, icon, title, tone, children }: { href: string; icon: Parameters<typeof Icon>[0]["name"]; title: string; tone: "ok" | "warn" | "info"; children: React.ReactNode }) {
   return (
-    <Link href={href} className="glass flex items-center gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200 hover:ring-brand-300">
+    <Link href={href} className="glass flex items-center gap-3 rounded-2xl bg-white p-4 ring-1 ring-line hover:ring-brand-300">
       <span className={cx("grid size-10 shrink-0 place-items-center rounded-xl", tone === "warn" ? "bg-amber-50 text-amber-700" : tone === "info" ? "bg-brand-50 text-brand-700" : "bg-slate-100 text-slate-600")}>
         <Icon name={icon} />
       </span>
@@ -509,7 +509,7 @@ async function CostSection({ userId, today }: { userId: string; today: string })
           {current && <span className="text-slate-500"> / heure payée</span>}
         </p>
         {history.length > 0 && (
-          <ul className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
+          <ul className="divide-y divide-line rounded-xl ring-1 ring-line">
             {history.map((h) => (
               <li key={h.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
                 <span className="min-w-32 text-slate-500">{h.effectiveFrom <= "2000-12-31" ? "Depuis le début" : `À partir du ${formatIsoDate(h.effectiveFrom, "medium")}`}</span>

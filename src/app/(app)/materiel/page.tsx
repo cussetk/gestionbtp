@@ -23,7 +23,7 @@ export default async function AssetsPage() {
   for (const b of bookings) (byAsset[b.assetId] ??= []).push({ id: b.id, startOn: b.startOn, endOn: b.endOn, returnedOn: b.returnedOn, where: b.where });
 
   return (
-    <div className="lg:max-w-5xl">
+    <div>
       <PageHeader
         title="Matériel"
         subtitle="Où est chaque matériel, jusqu'à quand, et ce qu'il coûte"
@@ -48,7 +48,7 @@ export default async function AssetsPage() {
             const docs = alerts.filter((x) => x.href.startsWith(`/materiel/${a.id}?`));
             return (
               <li key={a.id}>
-                <Link href={`/materiel/${a.id}`} className="glass flex h-full flex-col rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70 hover:ring-brand-300">
+                <Link href={`/materiel/${a.id}`} className="glass flex h-full flex-col rounded-2xl bg-white p-4 shadow-sm ring-1 ring-line hover:ring-brand-300">
                   <div className="flex items-start gap-3">
                     <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700">
                       <Icon name={a.kind === "vehicule" ? "truck" : "tool"} />

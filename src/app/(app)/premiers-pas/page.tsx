@@ -15,13 +15,13 @@ export default async function OnboardingPage() {
   const card = (await getOnboarding(toCtx(session)))!;
   const { progress } = card;
   return (
-    <div className="lg:max-w-3xl">
+    <div>
       <PageHeader
         title="Premiers pas"
         subtitle="Les étapes pour bien démarrer, dans l'ordre. Elles se cochent toutes seules quand c'est fait."
         back="/tableau-de-bord"
       />
-      <section className="glass rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70 lg:p-5">
+      <section className="glass rounded-2xl bg-white p-4 shadow-sm ring-1 ring-line lg:p-5">
         <p className="mb-2 font-bold" role="status">
           {progress.complete ? "Tout est fait : bravo, ClimTerrain est en place." : `${progress.done} étapes faites sur ${progress.total}`}
         </p>
@@ -30,7 +30,7 @@ export default async function OnboardingPage() {
 
       <ol className="mt-4 space-y-2">
         {progress.steps.map((s, i) => (
-          <li key={s.key} className={cx("rounded-2xl p-4 ring-1", s.done ? "bg-slate-50 ring-slate-200" : s.key === progress.next?.key ? "bg-white ring-2 ring-brand-500" : "bg-white ring-slate-200/70")} data-step={s.key} data-done={s.done}>
+          <li key={s.key} className={cx("rounded-2xl p-4 ring-1", s.done ? "bg-slate-50 ring-line" : s.key === progress.next?.key ? "bg-white ring-2 ring-brand-500" : "bg-white ring-line")} data-step={s.key} data-done={s.done}>
             <div className="flex items-start gap-3">
               {s.done ? (
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white">

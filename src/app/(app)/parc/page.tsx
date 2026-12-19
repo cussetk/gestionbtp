@@ -35,7 +35,7 @@ export default async function ParcPage({ searchParams }: PageProps<"/parc">) {
             key={f.key}
             href={f.key === "tous" ? "/parc" : `/parc?filtre=${f.key}`}
             aria-current={f.key === filter ? "page" : undefined}
-            className={cx("flex h-10 shrink-0 items-center rounded-full px-4 text-sm font-bold", f.key === filter ? "bg-glacier-950 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200")}
+            className={cx("flex h-10 shrink-0 items-center rounded-lg px-3.5 text-sm font-bold", f.key === filter ? "bg-glacier-950 text-white" : "bg-white text-slate-600 ring-1 ring-line")}
           >
             {f.label}
           </Link>
@@ -63,7 +63,7 @@ export default async function ParcPage({ searchParams }: PageProps<"/parc">) {
             : "Aucun appareil dans cette liste."}
         </EmptyState>
       ) : (
-        <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+        <ul className="dense-list divide-y divide-line overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-line">
           {rows.map((e) => (
             <li key={e.id}>
               <Link href={`/parc/${e.id}`} className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-slate-50">

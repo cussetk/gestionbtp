@@ -26,7 +26,7 @@ const SWATCHES = ["#0b74a8", "#1f6f50", "#b5651d", "#b42318", "#6941c6", "#47546
 /** Mini-représentation du modèle, pour choisir d'un coup d'œil. */
 function TemplateThumb({ template, color }: { template: Branding["template"]; color: string }) {
   return (
-    <svg viewBox="0 0 60 78" className="h-20 w-auto rounded bg-white shadow-sm ring-1 ring-slate-200" aria-hidden>
+    <svg viewBox="0 0 60 78" className="h-20 w-auto rounded bg-white shadow-sm ring-1 ring-line" aria-hidden>
       {template === "moderne" && <rect x="0" y="0" width="60" height="3" fill={color} />}
       <rect x="6" y="8" width="12" height="7" rx="1" fill="#cbd5e1" />
       <rect x="36" y="8" width="18" height="2" fill={template === "epure" ? "#334155" : color} />
@@ -148,7 +148,7 @@ export function BrandingForm({ initial, logo }: { initial: Branding; logo: { sha
       <div className="space-y-4">
         <SettingsBlock title="Logo" description="PNG, JPEG ou SVG. Il est redimensionné automatiquement.">
           <div className="flex items-center gap-4">
-            <div className="grid h-20 w-40 shrink-0 place-items-center overflow-hidden rounded-xl bg-slate-50 ring-1 ring-slate-200">
+            <div className="grid h-20 w-40 shrink-0 place-items-center overflow-hidden rounded-xl bg-slate-50 ring-1 ring-line">
               {logo || logoMsg?.ok === "Logo enregistré" ? (
                 // eslint-disable-next-line @next/next/no-img-element -- image privée servie par l'application
                 <img src={`/reglages/documents/logo?v=${previewKey}`} alt="Logo actuel" className="max-h-16 max-w-36 object-contain" />
@@ -195,7 +195,7 @@ export function BrandingForm({ initial, logo }: { initial: Branding; logo: { sha
                     key={t.key}
                     className={cx(
                       "flex cursor-pointer flex-col items-center gap-2 rounded-xl p-3 text-center",
-                      b.template === t.key ? "bg-brand-50 ring-2 ring-brand-500" : "bg-white ring-1 ring-slate-200",
+                      b.template === t.key ? "bg-brand-50 ring-2 ring-brand-500" : "bg-white ring-1 ring-line",
                     )}
                   >
                     <input type="radio" name="template" value={t.key} checked={b.template === t.key} onChange={() => set("template")(t.key)} className="sr-only" />
@@ -247,7 +247,7 @@ export function BrandingForm({ initial, logo }: { initial: Branding; logo: { sha
           key={previewKey}
           src={`/reglages/documents/apercu?v=${previewKey}#toolbar=0&view=FitH`}
           title="Aperçu PDF d'un devis"
-          className="hidden h-[78vh] w-full rounded-xl bg-white ring-1 ring-slate-200 lg:block"
+          className="hidden h-[78vh] w-full rounded-xl bg-white ring-1 ring-line lg:block"
         />
         <p className="text-sm text-slate-500 lg:hidden">
           Sur téléphone, ouvrez le PDF pour voir le rendu exact. Les vraies informations de votre entreprise y figurent ; le client et

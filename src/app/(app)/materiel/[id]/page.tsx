@@ -47,7 +47,7 @@ export default async function AssetPage({ params, searchParams }: PageProps<"/ma
   const bookingProps = { assets: [{ id, name: asset.name }], assetId: id, bookingsByAsset: { [id]: lite }, targets, today };
 
   return (
-    <div className="lg:max-w-5xl">
+    <div>
       <div className="mb-4 flex items-start gap-3 lg:mb-5">
         <Link href="/materiel" aria-label="Retour" className="-ml-2 grid size-11 shrink-0 place-items-center rounded-full text-slate-600 hover:bg-slate-200/60">
           <Icon name="back" className="size-6" />
@@ -151,13 +151,13 @@ export default async function AssetPage({ params, searchParams }: PageProps<"/ma
           <section>
             <h2 className="mb-2 px-1 text-[15px] font-bold text-slate-700">En cours et à venir</h2>
             {upcoming.length === 0 ? (
-              <p className="rounded-2xl bg-white px-4 py-6 text-center text-sm text-slate-500 ring-1 ring-slate-200">Rien de prévu : il est au dépôt.</p>
+              <p className="rounded-2xl bg-white px-4 py-6 text-center text-sm text-slate-500 ring-1 ring-line">Rien de prévu : il est au dépôt.</p>
             ) : (
               <ul className="space-y-2">
                 {upcoming.map((b) => {
                   const running = b.startOn <= today;
                   return (
-                    <li key={b.id} className={cx("glass rounded-2xl bg-white p-4 ring-1", conflictIds.has(b.id) ? "ring-2 ring-red-300" : "ring-slate-200")}>
+                    <li key={b.id} className={cx("glass rounded-2xl bg-white p-4 ring-1", conflictIds.has(b.id) ? "ring-2 ring-red-300" : "ring-line")}>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-bold">{b.where}</span>
                         {running && <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-800 ring-1 ring-brand-100">Sur place</span>}
@@ -207,7 +207,7 @@ export default async function AssetPage({ params, searchParams }: PageProps<"/ma
           {past.length > 0 && (
             <section>
               <h2 className="mb-2 px-1 text-[15px] font-bold text-slate-700">Historique</h2>
-              <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white text-sm ring-1 ring-slate-200">
+              <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-white text-sm ring-1 ring-line">
                 {past.slice(0, 30).map((b) => (
                   <li key={b.id} className="flex flex-wrap items-center gap-2 px-4 py-2.5">
                     <span className="font-medium">{b.where}</span>
@@ -262,11 +262,11 @@ async function Expenses({ assetId, name }: { assetId: string; name: string }) {
         </ButtonLink>
       )}
       {list.length === 0 ? (
-        <p className="rounded-2xl bg-white px-4 py-6 text-center text-sm text-slate-500 ring-1 ring-slate-200">
+        <p className="rounded-2xl bg-white px-4 py-6 text-center text-sm text-slate-500 ring-1 ring-line">
           Aucune dépense affectée. Ajoutez un plein, une révision, une réparation : elles apparaîtront ici et dans sa rentabilité.
         </p>
       ) : (
-        <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+        <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-white ring-1 ring-line">
           {list.map((x) => (
             <li key={x.id}>
               <Link href={`/factures-achat/${x.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">

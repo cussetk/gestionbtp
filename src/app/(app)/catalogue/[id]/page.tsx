@@ -72,7 +72,7 @@ export default async function ItemPage({ params }: PageProps<"/catalogue/[id]">)
               {taxRate && !taxRate.active && <span className="font-bold text-amber-700"> (taux désactivé : à changer)</span>}
             </p>
             {showPurchase && (
-              <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-slate-200 text-center ring-1 ring-slate-200">
+              <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-slate-200 text-center ring-1 ring-line">
                 <div className="bg-slate-50 px-3 py-2.5">
                   <dt className="text-xs text-slate-500">Achat HT</dt>
                   <dd className="font-bold tabular-nums">{euros(i.purchasePriceCents)}</dd>
@@ -181,7 +181,7 @@ export default async function ItemPage({ params }: PageProps<"/catalogue/[id]">)
               >
                 Stock
               </SectionTitle>
-              <div className={cx("rounded-2xl p-4 ring-1", low ? "bg-amber-50 ring-amber-200" : "bg-white ring-slate-200")}>
+              <div className={cx("rounded-2xl p-4 ring-1", low ? "bg-amber-50 ring-amber-200" : "bg-white ring-line")}>
                 <p className={cx("text-3xl font-bold tabular-nums", low && "text-amber-900")}>
                   {formatQuantity(stock.quantityX1000)} <span className="text-base font-medium text-slate-500">{unitShort(i.unit)} au dépôt</span>
                 </p>
@@ -215,7 +215,7 @@ export default async function ItemPage({ params }: PageProps<"/catalogue/[id]">)
           {sales && (
             <section>
               <SectionTitle>Ventes sur 12 mois</SectionTitle>
-              <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-slate-200 ring-1 ring-slate-200 sm:grid-cols-4">
+              <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-slate-200 ring-1 ring-line sm:grid-cols-4">
                 <div className="bg-white px-3 py-3">
                   <dt className="text-xs text-slate-500">Quantité vendue</dt>
                   <dd className="text-lg font-bold tabular-nums">
@@ -243,7 +243,7 @@ export default async function ItemPage({ params }: PageProps<"/catalogue/[id]">)
 
           <section>
           <SectionTitle>Historique des prix</SectionTitle>
-          <ol className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
+          <ol className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white ring-1 ring-line">
             {history.map((h, idx) => {
               const prev = history[idx + 1];
               const up = prev && showPurchase && h.purchasePriceCents !== null && prev.purchasePriceCents !== null ? h.purchasePriceCents - prev.purchasePriceCents : null;
@@ -282,7 +282,7 @@ const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "aoû
 function SalesBars({ months }: { months: { month: string; htCents: number; quantityX1000: number }[] }) {
   const max = Math.max(...months.map((m) => m.htCents), 1);
   return (
-    <ol className="mt-3 flex h-36 items-end gap-1.5 glass rounded-2xl bg-white p-3 ring-1 ring-slate-200" aria-label="Chiffre d'affaires HT par mois">
+    <ol className="mt-3 flex h-36 items-end gap-1.5 glass rounded-2xl bg-white p-3 ring-1 ring-line" aria-label="Chiffre d'affaires HT par mois">
       {months.map((m) => {
         const label = `${MONTHS[Number(m.month.slice(5, 7)) - 1]} ${m.month.slice(2, 4)}`;
         return (

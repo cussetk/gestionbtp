@@ -10,7 +10,7 @@ export default async function CompanySettingsPage() {
   const { org, settings: s } = bundle;
   const str = (v: string | number | null | undefined) => (v == null ? "" : String(v));
   return (
-    <div className="lg:max-w-3xl">
+    <div>
       <PageHeader title="Entreprise" subtitle="Identité légale, siège et assurance" back="/reglages" />
       <IdentityForm
         initial={{

@@ -25,7 +25,7 @@ export default async function ImportPage({ searchParams }: PageProps<"/catalogue
   const initialSupplierId = options.suppliers.some((s) => s.id === wanted) ? wanted! : null;
 
   return (
-    <div className="lg:max-w-4xl">
+    <div>
       <PageHeader title="Importer une grille de prix" subtitle="Créez vos articles et mettez vos prix d'achat à jour en une fois." back="/catalogue" />
       <div className="grid gap-x-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <ImportStart suppliers={options.suppliers} initialSupplierId={initialSupplierId} aiEnabled={isAiEnabled()} />

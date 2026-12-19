@@ -22,7 +22,7 @@ function Saved({ show, text = "Enregistré" }: { show?: boolean; text?: string }
   );
 }
 
-const card = "glass space-y-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6";
+const card = "glass space-y-4 rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6";
 
 /** Fiche RH d'un salarié : identité, contrat, mentions du registre du personnel. */
 export function EmployeeProfileForm({ userId, initial }: { userId: string; initial: Values }) {
@@ -99,14 +99,14 @@ export function EmployeeProfileForm({ userId, initial }: { userId: string; initi
           </Field>
         </div>
         <div className="space-y-2">
-          <label className="flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm ring-1 ring-slate-200">
+          <label className="flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm ring-1 ring-line">
             <input type="checkbox" name="drivesCompanyVehicle" className="mt-0.5 size-5" defaultChecked={checked("drivesCompanyVehicle")} />
             <span>
               <span className="font-bold">Conduit un véhicule de l&apos;entreprise</span>
               <span className="block text-slate-600">Le permis de conduire est alors à vérifier.</span>
             </span>
           </label>
-          <label className="flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm ring-1 ring-slate-200">
+          <label className="flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm ring-1 ring-line">
             <input type="checkbox" name="needsWorkPermit" className="mt-0.5 size-5" defaultChecked={checked("needsWorkPermit")} />
             <span>
               <span className="font-bold">Salarié hors Union européenne</span>
@@ -258,7 +258,7 @@ export function EmployeeCreateForm({ grantable, orgName, today }: { grantable: s
               role="radio"
               aria-checked={access === on}
               onClick={() => setAccess(on)}
-              className={cx("rounded-xl p-3 text-left ring-1", access === on ? "bg-brand-50 ring-2 ring-brand-500" : "bg-white ring-slate-200 hover:bg-slate-50")}
+              className={cx("rounded-xl p-3 text-left ring-1", access === on ? "bg-brand-50 ring-2 ring-brand-500" : "bg-white ring-line hover:bg-slate-50")}
             >
               <span className="flex items-center gap-2 font-bold">
                 <Icon name={on ? "key" : "ban"} className="size-4" />

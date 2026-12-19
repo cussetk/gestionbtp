@@ -13,7 +13,7 @@ export default async function NewItemPage({ searchParams }: PageProps<"/catalogu
   const sp = await searchParams;
   const kind = ["produit", "main_oeuvre", "prestation"].includes(String(sp.nature)) ? String(sp.nature) : "produit";
   return (
-    <div className="lg:max-w-3xl">
+    <div>
       <PageHeader title="Nouvel article" back="/catalogue" />
       <ItemForm mode="create" initial={{ id: crypto.randomUUID(), kind }} options={options} showPurchase={can(session, "prix.achat")} />
     </div>

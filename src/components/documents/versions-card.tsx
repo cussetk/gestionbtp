@@ -26,14 +26,14 @@ export function VersionsCard({ versions, currentId, canEdit, draft }: { versions
   const [state, formAction] = useActionState(variantLabelAction, null);
   if (versions.length < 2 || !current) return null;
   return (
-    <section className="glass rounded-2xl bg-white p-4 ring-1 ring-slate-200" data-testid="versions-card" aria-labelledby="versions-titre">
+    <section className="glass rounded-2xl bg-white p-4 ring-1 ring-line" data-testid="versions-card" aria-labelledby="versions-titre">
       <h2 id="versions-titre" className="font-bold">
         {versions.length} versions de ce devis
       </h2>
       <p className="mb-3 text-sm text-slate-600">
         Une seule affaire dans vos statistiques. Quand le client en signe une, les autres passent en « version non retenue ».
       </p>
-      <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl ring-1 ring-slate-200">
+      <ul className="divide-y divide-line overflow-hidden rounded-xl ring-1 ring-line">
         {versions.map((v, i) => {
           const name = v.label || `Version ${String.fromCharCode(65 + i)}`;
           const here = v.id === currentId;

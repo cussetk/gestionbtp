@@ -16,7 +16,7 @@ export default async function EditEquipmentPage({ params }: PageProps<"/parc/[id
   const { equipment: e, client } = await loadOr404(id, () => getEquipment(ctx, id));
   const { sites } = await getClient(ctx, client.id);
   return (
-    <div className="lg:max-w-3xl">
+    <div>
       <PageHeader title="Modifier l'équipement" back={`/parc/${e.id}`} />
       <EquipmentForm
         mode="update"

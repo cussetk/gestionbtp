@@ -111,7 +111,7 @@ export function PurchaseInvoiceForm({
       {back && <input type="hidden" name="back" value={back} />}
       <FormError message={e._form} />
 
-      <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+      <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
         <div>
           <p className="mb-1.5 text-sm font-medium text-slate-700">Justificatif</p>
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Type de justificatif">
@@ -136,7 +136,7 @@ export function PurchaseInvoiceForm({
         </div>
 
         {kind !== "aucun" && (
-          <div className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+          <div className="rounded-xl bg-slate-50 p-3 ring-1 ring-line">
             <input
               ref={fileRef}
               id="file"
@@ -210,7 +210,7 @@ export function PurchaseInvoiceForm({
           ) : (
             <input type="hidden" name="totalTax" value="" />
           )}
-          <div className="col-span-2 rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-slate-200 lg:col-span-1">
+          <div className="col-span-2 rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-line lg:col-span-1">
             <p className="text-sm text-slate-500">Total TTC</p>
             <p className="text-xl font-bold tabular-nums" data-testid="expense-ttc">
               {euros(ttc)}
@@ -219,7 +219,7 @@ export function PurchaseInvoiceForm({
         </div>
       </section>
 
-      <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+      <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
         <div className="grid gap-4 lg:grid-cols-3">
           <Field label="Catégorie" name="category" error={e.category}>
             <select id="category" name="category" className="input" defaultValue={val("category") || "materiel"}>
@@ -255,7 +255,7 @@ export function PurchaseInvoiceForm({
         </div>
         {(assets.length > 0 || members.length > 0) && <AssignTo assets={assets} members={members} initial={{ assetId: val("assetId"), memberId: val("memberId"), expenseKind: val("expenseKind") }} errors={e} />}
         {askPaid && (
-          <div className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+          <div className="rounded-xl bg-slate-50 p-3 ring-1 ring-line">
             <label className="flex min-h-10 cursor-pointer items-center gap-3 font-medium">
               <input type="checkbox" name="paid" className="size-5 accent-brand-600" checked={paid} onChange={(ev) => setPaid(ev.target.checked)} />
               Déjà payée
@@ -303,7 +303,7 @@ function AssignTo({
   const assetId = target.startsWith("a:") ? target.slice(2) : "";
   const memberId = target.startsWith("m:") ? target.slice(2) : "";
   return (
-    <div className="grid gap-4 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200 sm:grid-cols-2" data-testid="assign-to">
+    <div className="grid gap-4 rounded-xl bg-slate-50 p-3 ring-1 ring-line sm:grid-cols-2" data-testid="assign-to">
       <input type="hidden" name="assetId" value={assetId} />
       <input type="hidden" name="memberId" value={memberId} />
       <Field label="Affecter à" name="assignTo" error={errors.assetId ?? errors.memberId} hint="Véhicule, groupe, outillage, ou une personne de l'équipe.">

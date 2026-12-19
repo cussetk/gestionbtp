@@ -66,7 +66,7 @@ export function OpportunityCard({ o }: { o: OpportunityView }) {
   }
 
   return (
-    <li className="glass rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+    <li className="glass rounded-2xl bg-white p-4 shadow-sm ring-1 ring-line">
       <div className="flex flex-wrap items-center gap-2">
         <span className={cx("rounded-full px-2.5 py-0.5 text-xs font-bold ring-1", KIND_CLS[o.kind])}>{opportunityKindLabel(o.kind)}</span>
         <Link href={`/clients/${o.clientId}`} className="font-bold hover:underline">
@@ -135,7 +135,7 @@ export function OpportunitySettingsForm({
   const [state, action] = useActionState<SettingsState, FormData>(updateOpportunitySettingsAction, {});
   const e = state.errors ?? {};
   return (
-    <form action={action} className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6" noValidate>
+    <form action={action} className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6" noValidate>
       <FormError message={e._form} />
       <SavedNotice key={state.at} text={state.ok} />
       <h2 className="text-[17px] font-bold">Délais</h2>

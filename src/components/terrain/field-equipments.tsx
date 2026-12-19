@@ -108,7 +108,7 @@ export function FieldEquipments({
   }
 
   return (
-    <section className="space-y-2 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200" aria-labelledby="eq-title">
+    <section className="space-y-2 glass rounded-2xl bg-white p-4 ring-1 ring-line" aria-labelledby="eq-title">
       <h2 id="eq-title" className="text-[17px] font-bold">
         Équipements
       </h2>
@@ -119,7 +119,7 @@ export function FieldEquipments({
           const charged = r ? r.chargedVirginGrams + r.chargedRecycledGrams + r.chargedRegeneratedGrams : 0;
           const recovered = r ? r.recoveredTreatmentGrams + r.recoveredReuseGrams : 0;
           return (
-            <li key={e.id} className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+            <li key={e.id} className="rounded-xl bg-slate-50 p-3 ring-1 ring-line">
               <div className="flex items-start gap-2">
                 <Link href={`/parc/${e.id}`} className="min-w-0 flex-1">
                   <span className="block font-bold">{label(e)}</span>
@@ -135,7 +135,7 @@ export function FieldEquipments({
                 )}
               </div>
               {r ? (
-                <p className="mt-2 rounded-lg bg-white px-3 py-2 text-sm ring-1 ring-slate-200">
+                <p className="mt-2 rounded-lg bg-white px-3 py-2 text-sm ring-1 ring-line">
                   <span className="font-bold">Fiche fluides remplie</span> :{" "}
                   {[
                     r.natures.map((n) => FLUID_NATURES.find((x) => x.key === n)?.label.toLowerCase()).join(", "),
@@ -177,7 +177,7 @@ export function FieldEquipments({
           ) : options.length === 0 ? (
             <p className="text-sm text-slate-600">Tous les équipements du client sont déjà rattachés. Créez-en un nouveau si l&apos;appareil n&apos;est pas encore au parc.</p>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-line">
               {options.map((o) => (
                 <li key={o.id}>
                   <button type="button" disabled={pending} onClick={() => act(() => linkEquipmentAction(interventionId, o.id))} className="flex min-h-12 w-full items-center gap-3 px-1 py-2 text-left hover:bg-slate-50">
@@ -346,7 +346,7 @@ function FluidRecordForm({
         )}
       </fieldset>
 
-      <fieldset className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+      <fieldset className="rounded-xl bg-slate-50 p-3 ring-1 ring-line">
         <legend className="px-1 text-sm font-bold">Fuite constatée ?</legend>
         <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-200/70 p-1">
           {[
@@ -453,7 +453,7 @@ function FluidRecordForm({
         </div>
       </fieldset>
 
-      <details className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+      <details className="rounded-xl bg-slate-50 p-3 ring-1 ring-line">
         <summary className="min-h-10 cursor-pointer py-2 text-sm font-bold">Déchets de fluide (cadres 12 et 13) et observations</summary>
         <div className="mt-2 space-y-2">
           <label className="block">

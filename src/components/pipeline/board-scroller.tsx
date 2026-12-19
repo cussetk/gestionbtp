@@ -40,7 +40,7 @@ export function BoardScroller({ stages, children }: { stages: { key: string; lab
     el.scrollTo({ left: col.offsetLeft - el.offsetLeft - 4, behavior: "smooth" });
   }
 
-  const arrow = "grid size-11 place-items-center rounded-full bg-white text-ink shadow-sm ring-1 ring-slate-200 hover:bg-brand-50 hover:ring-brand-300 disabled:opacity-35 disabled:hover:bg-white";
+  const arrow = "grid size-11 place-items-center rounded-full bg-white text-ink shadow-sm ring-1 ring-line hover:bg-brand-50 hover:ring-brand-300 disabled:opacity-35 disabled:hover:bg-white";
 
   return (
     <div>
@@ -51,7 +51,7 @@ export function BoardScroller({ stages, children }: { stages: { key: string; lab
               key={s.key}
               type="button"
               onClick={() => jump(s.key)}
-              className="min-h-9 shrink-0 rounded-full bg-white px-3 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-brand-50 hover:text-brand-800 hover:ring-brand-300"
+              className="min-h-9 shrink-0 rounded-full bg-white px-3 text-sm font-medium text-slate-700 ring-1 ring-line hover:bg-brand-50 hover:text-brand-800 hover:ring-brand-300"
             >
               {s.label} <span className="tabular-nums text-slate-500">{s.count}</span>
             </button>

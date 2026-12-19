@@ -26,7 +26,7 @@ export function AssetForm({ initial, mode }: { initial: Values; mode: "create" |
           Fiche enregistrée
         </p>
       )}
-      <section className="glass space-y-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+      <section className="glass space-y-4 rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Nom *" name="name" error={e.name}>
             <TextInput name="name" defaultValue={val("name")} error={e.name} placeholder="Ex. Groupe électrogène 6 kVA, Kangoo blanc" />

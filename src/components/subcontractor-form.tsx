@@ -52,7 +52,7 @@ export function SubcontractorForm({ initial, grantable, orgName, userId }: { ini
           Fiche enregistrée
         </p>
       )}
-      <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+      <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Entreprise *" name="companyName" error={e.companyName}>
             <TextInput name="companyName" defaultValue={v.companyName ?? ""} error={e.companyName} placeholder="Ex. Clim Services Antilles" />
@@ -87,7 +87,7 @@ export function SubcontractorForm({ initial, grantable, orgName, userId }: { ini
       </section>
 
       {!userId && (
-        <section className="space-y-3 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+        <section className="space-y-3 glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
           <h2 className="font-bold">Accès au logiciel</h2>
           <div role="radiogroup" aria-label="Accès au logiciel" className="grid gap-2 sm:grid-cols-2">
             {[
@@ -100,7 +100,7 @@ export function SubcontractorForm({ initial, grantable, orgName, userId }: { ini
                 role="radio"
                 aria-checked={access === on}
                 onClick={() => setAccess(on as boolean)}
-                className={cx("rounded-xl p-3 text-left ring-1", access === on ? "bg-brand-50 ring-2 ring-brand-500" : "bg-white ring-slate-200 hover:bg-slate-50")}
+                className={cx("rounded-xl p-3 text-left ring-1", access === on ? "bg-brand-50 ring-2 ring-brand-500" : "bg-white ring-line hover:bg-slate-50")}
               >
                 <span className="flex items-center gap-2 font-bold">
                   <Icon name={on ? "key" : "ban"} className="size-4" />

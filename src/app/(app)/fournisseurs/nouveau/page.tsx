@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Nouveau fournisseur" };
 export default async function NewSupplierPage() {
   await requirePermission("achats.gerer");
   return (
-    <div className="lg:max-w-3xl">
+    <div>
       <PageHeader title="Nouveau fournisseur" back="/fournisseurs" />
       <SupplierForm mode="create" initial={{ id: crypto.randomUUID() }} />
     </div>

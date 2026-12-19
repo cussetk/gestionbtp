@@ -107,13 +107,13 @@ export function PushSetup({ publicKey, compact = false }: { publicKey: string | 
       {state === "chargement" && <p className="text-sm text-slate-500">Vérification de cet appareil…</p>}
 
       {state === "non_configure" && (
-        <div className={cx(box, "bg-slate-50 text-sm text-slate-700 ring-slate-200")}>
+        <div className={cx(box, "bg-slate-50 text-sm text-slate-700 ring-line")}>
           Les notifications sur le téléphone ne sont pas encore activées pour ClimTerrain. En attendant, tout arrive dans la cloche.
         </div>
       )}
 
       {state === "incompatible" && (
-        <div className={cx(box, "bg-slate-50 text-sm text-slate-700 ring-slate-200")}>
+        <div className={cx(box, "bg-slate-50 text-sm text-slate-700 ring-line")}>
           Ce navigateur ne reçoit pas les notifications. Ouvrez ClimTerrain dans Chrome, Safari, Edge ou Firefox à jour.
         </div>
       )}
@@ -142,7 +142,7 @@ export function PushSetup({ publicKey, compact = false }: { publicKey: string | 
       )}
 
       {state === "a_activer" && (
-        <div className={cx(box, "flex flex-col gap-3 bg-white ring-slate-200 sm:flex-row sm:items-center", compact && "ring-brand-200")}>
+        <div className={cx(box, "flex flex-col gap-3 bg-white ring-line sm:flex-row sm:items-center", compact && "ring-brand-200")}>
           <span className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700">
             <Icon name="bell" />
           </span>

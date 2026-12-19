@@ -4,7 +4,7 @@ import { euros } from "@/lib/catalog";
 import { formatIsoDate } from "@/lib/dates";
 import { balanceDue, DOC_LABELS, type DisplayStatus, type DocKind } from "@/lib/documents";
 import type { DocumentListRow } from "@/server/documents";
-import { EmptyState, Icon, cx, type EmptyAction } from "../ui";
+import { EmptyState, Icon, Panel, cx, type EmptyAction } from "../ui";
 import { DocStatusBadge } from "./doc-status";
 
 export type ListFilter = { key: string; label: string; statuses: DisplayStatus[] | null; types?: string[]; amount?: "ttc" | "balance" };
@@ -28,6 +28,27 @@ export const INVOICE_FILTERS: ListFilter[] = [
   { key: "payees", label: "Payées", statuses: ["payee"] },
   { key: "avoirs", label: "Avoirs", statuses: null, types: ["avoir"] },
 ];
+
+/** Verbe de la prochaine action selon le statut affiché (l'action elle-même se fait dans la fiche). */
+export function nextVerb(r: Pick<DocumentListRow, "display" | "type">): string | null {
+  switch (r.display) {
+    case "brouillon":
+      return "Valider";
+    case "a_signer":
+      return "Relancer";
+    case "accepte":
+      return "Facturer";
+    case "en_retard":
+      return "Relancer";
+    case "a_payer":
+    case "partiel":
+      return "Encaisser";
+    case "prime_attendue":
+      return "Suivre";
+    default:
+      return null;
+  }
+}
 
 function matches(f: ListFilter, r: DocumentListRow) {
   if (f.types && !f.types.includes(r.type)) return false;
@@ -64,39 +85,52 @@ export function DocumentList({
     return s ? `${basePath}?${s}` : basePath;
   };
 
-  return (
-    <>
-      <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-center">
-        <Form action={basePath} className="relative lg:w-96">
-          {current !== filters[0].key && <input type="hidden" name="statut" value={current} />}
-          <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-slate-400" />
-          <input type="search" name="q" defaultValue={q} placeholder="Client, numéro, objet…" aria-label="Rechercher" className="input pl-11" enterKeyHint="search" />
-        </Form>
-      </div>
+  const invoices = filters === INVOICE_FILTERS;
+  // À surveiller : ce qui attend une action, du plus urgent au moins urgent.
+  const order: Partial<Record<DisplayStatus, number>> = { en_retard: 0, accepte: 1, a_signer: 2, brouillon: 3, partiel: 4, a_payer: 5, prime_attendue: 6 };
+  const urgent = rows.filter((r) => order[r.display] !== undefined).sort((a, b) => (order[a.display]! - order[b.display]!) || ((a.dueDate ?? a.validUntil ?? "") < (b.dueDate ?? b.validUntil ?? "") ? -1 : 1));
 
-      <nav aria-label="Filtrer" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-wrap lg:px-0">
+  return (
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem] 2xl:grid-cols-[minmax(0,1fr)_26rem]">
+      <div className="min-w-0">
+      <nav aria-label="Filtrer" className="glass -mx-3 mb-3 flex overflow-x-auto bg-white ring-1 ring-line min-[400px]:mx-0 min-[400px]:rounded-2xl lg:grid lg:overflow-visible lg:[grid-template-columns:repeat(auto-fit,minmax(9rem,1fr))]">
         {filters.map((f) => {
           const items = rows.filter((r) => matches(f, r));
           const total = f.amount ? items.reduce((s, r) => s + amountOf(r, f.amount!), 0) : null;
           const active = f.key === filter.key;
+          const late = f.key === "en-retard" && items.length > 0;
           return (
             <Link
               key={f.key}
               href={href(f.key)}
               aria-current={active ? "page" : undefined}
               className={cx(
-                "flex shrink-0 flex-col justify-center rounded-2xl px-4 py-2 text-sm font-bold",
-                active ? "bg-glacier-950 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50",
+                "relative flex min-w-32 shrink-0 flex-col justify-center border-r border-line px-4 py-2.5 last:border-r-0",
+                active ? "bg-glacier-950 text-white" : "hover:bg-slate-50",
               )}
             >
-              <span>
-                {f.label} <span className={cx("tabular-nums", active ? "text-glacier-300" : "text-slate-400")}>{items.length}</span>
+              <span className={cx("text-[13px] font-bold", active ? "text-white" : "text-slate-600")}>{f.label}</span>
+              <span className="flex items-baseline gap-2">
+                <span className={cx("num text-2xl leading-tight", !active && late && "text-late")}>{items.length}</span>
+                {total !== null && total > 0 && <span className={cx("truncate text-xs tabular-nums", active ? "text-glacier-300" : late ? "font-bold text-late" : "text-slate-500")}>{euros(total)}</span>}
               </span>
-              {total !== null && total > 0 && <span className={cx("text-xs font-medium tabular-nums", active ? "text-glacier-200" : "text-slate-500")}>{euros(total)}</span>}
             </Link>
           );
         })}
       </nav>
+
+      <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <Form action={basePath} className="relative sm:w-96">
+          {current !== filters[0].key && <input type="hidden" name="statut" value={current} />}
+          <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-slate-400" />
+          <input type="search" name="q" defaultValue={q} placeholder="Client, numéro, objet…" aria-label="Rechercher" className="input pl-11" enterKeyHint="search" />
+        </Form>
+        <p className="text-sm text-slate-500 sm:ml-auto">
+          {visible.length} {filter.label.toLowerCase()}
+          {visible.length ? ` · ${euros(visible.reduce((s, r) => s + r.totalTtcCents, 0))} TTC` : ""}
+        </p>
+      </div>
+
 
       {visible.length === 0 ? (
         <EmptyState title={q ? `Aucun résultat pour « ${q} »` : "Rien ici pour le moment"} actions={!q && rows.length === 0 ? emptyActions : undefined}>
@@ -104,7 +138,7 @@ export function DocumentList({
         </EmptyState>
       ) : (
         <>
-          <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 lg:hidden">
+          <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-line lg:hidden">
             {visible.map((r) => (
               <li key={r.id}>
                 <Link href={`/documents/${r.id}`} className="flex min-h-16 items-center gap-3 px-4 py-3 active:bg-slate-50">
@@ -115,25 +149,31 @@ export function DocumentList({
                     </span>
                     <DocStatusBadge status={r.display} className="mt-1" />
                   </span>
-                  <span className="shrink-0 text-right font-bold tabular-nums">{euros(r.totalTtcCents)}</span>
+                  <span className="shrink-0 text-right">
+                    <span className="num block text-lg">{euros(r.totalTtcCents)}</span>
+                    {nextVerb(r) && <span className="text-xs font-bold text-brand-700">{nextVerb(r)} ›</span>}
+                  </span>
                 </Link>
               </li>
             ))}
           </ul>
 
-          <div className="hidden overflow-hidden rounded-xl bg-white ring-1 ring-slate-200 lg:block">
+          <div className="glass hidden overflow-hidden rounded-2xl bg-white ring-1 ring-line lg:block">
             <table className="w-full text-left text-[15px]">
-              <thead className="border-b border-slate-200 bg-slate-50 text-sm text-slate-500">
+              <thead className="border-b border-line bg-surface/70 text-[13px] text-slate-500">
                 <tr>
                   <th scope="col" className="px-5 py-3 font-bold">N°</th>
                   <th scope="col" className="px-5 py-3 font-bold">Client</th>
                   <th scope="col" className="px-5 py-3 font-bold">Objet</th>
                   <th scope="col" className="px-5 py-3 font-bold">Date</th>
+                  <th scope="col" className="hidden px-5 py-3 font-bold 2xl:table-cell">{invoices ? "Échéance" : "Validité"}</th>
                   <th scope="col" className="px-5 py-3 font-bold">Statut</th>
                   <th scope="col" className="px-5 py-3 text-right font-bold">Total TTC</th>
+                  {invoices && <th scope="col" className="hidden px-5 py-3 text-right font-bold xl:table-cell">Reste dû</th>}
+                  <th scope="col" className="w-32 px-5 py-3"><span className="sr-only">Action</span></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-line">
                 {visible.map((r) => (
                   <tr key={r.id} className="group hover:bg-brand-50/50">
                     <td className="px-5 py-3">
@@ -144,14 +184,23 @@ export function DocumentList({
                       {r.importSource && <span className="block text-xs text-slate-500">Repris de {r.importSource}</span>}
                     </td>
                     <td className="px-5 py-3">{r.clientName}</td>
-                    <td className="max-w-xs truncate px-5 py-3 text-slate-600">
+                    <td className="max-w-xs truncate px-5 py-3 text-slate-600 2xl:max-w-md">
                       {r.subject || r.variantLabel ? [r.subject, r.variantLabel ? `version ${r.variantLabel}` : null].filter(Boolean).join(", ") : <span className="text-slate-400">—</span>}
                     </td>
                     <td className="px-5 py-3 text-slate-600">{r.issueDate ? formatIsoDate(r.issueDate, "medium") : <span className="text-slate-400">—</span>}</td>
+                    <td className="hidden px-5 py-3 text-slate-600 2xl:table-cell">{(invoices ? r.dueDate : r.validUntil) ? formatIsoDate((invoices ? r.dueDate : r.validUntil)!, "medium") : <span className="text-slate-400">—</span>}</td>
                     <td className="px-5 py-3">
                       <DocStatusBadge status={r.display} />
                     </td>
-                    <td className="px-5 py-3 text-right font-bold tabular-nums">{euros(r.totalTtcCents)}</td>
+                    <td className="num px-5 py-3 text-right text-lg">{euros(r.totalTtcCents)}</td>
+                    {invoices && <td className={cx("num hidden px-5 py-3 text-right text-lg xl:table-cell", r.display === "en_retard" ? "text-late" : "text-slate-600")}>{balanceDue(r) > 0 ? euros(balanceDue(r)) : "—"}</td>}
+                    <td className="px-5 py-3 text-right">
+                      {nextVerb(r) && (
+                        <Link href={`/documents/${r.id}`} className="inline-flex items-center gap-0.5 text-sm font-bold text-brand-700 hover:underline">
+                          {nextVerb(r)} <Icon name="chevron" className="size-4" />
+                        </Link>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -159,6 +208,37 @@ export function DocumentList({
           </div>
         </>
       )}
-    </>
+      </div>
+      <aside className="min-w-0 xl:sticky xl:top-24" aria-label="À surveiller">
+        <Panel title="À traiter" count={urgent.length} hint={invoices ? "retards d'abord" : "les plus avancés d'abord"} flush>
+          {urgent.length === 0 ? (
+            <p className="flex items-center gap-2 px-5 pb-4 pt-1 text-sm text-slate-600">
+              <Icon name="check" className="size-4 text-ok" /> Rien n&apos;attend d&apos;action.
+            </p>
+          ) : (
+            <ul className="divide-y divide-line px-2">
+              {urgent.slice(0, 7).map((r) => (
+                <li key={r.id}>
+                  <Link href={`/documents/${r.id}`} className="flex min-h-14 items-center gap-3 rounded-lg px-2 py-2 hover:bg-slate-50">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-bold">{r.clientName}</span>
+                      <span className="flex items-center gap-2 text-xs text-slate-500">
+                        <DocStatusBadge status={r.display} />
+                        <span className="truncate">{r.number ?? "Brouillon"}</span>
+                      </span>
+                    </span>
+                    <span className="text-right">
+                      <span className="num block">{euros(invoices ? balanceDue(r) || r.totalTtcCents : r.totalTtcCents)}</span>
+                      <span className="text-xs font-bold text-brand-700">{nextVerb(r)} ›</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          {urgent.length > 7 && <p className="px-5 pb-2 text-xs text-slate-500">et {urgent.length - 7} autre{urgent.length - 7 > 1 ? "s" : ""} dans les filtres ci-contre</p>}
+        </Panel>
+      </aside>
+    </div>
   );
 }

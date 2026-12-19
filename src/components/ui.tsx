@@ -100,7 +100,7 @@ export function PageHeader({
   primary?: { href: string; label: string };
 }) {
   return (
-    <div className="mb-4 flex items-start gap-2 lg:mb-6">
+    <div className="mb-4 flex items-start gap-2 lg:mb-5">
       {back && (
         <Link
           href={back}
@@ -111,7 +111,7 @@ export function PageHeader({
         </Link>
       )}
       <div className="min-w-0 flex-1 pt-1.5">
-        <h1 className="text-xl font-bold leading-tight break-words lg:text-[26px]">{title}</h1>
+        <h1 className="text-[22px] font-bold leading-tight break-words lg:text-[28px]">{title}</h1>
         {subtitle && <div className="mt-0.5 text-sm text-slate-500 lg:text-[15px]">{subtitle}</div>}
       </div>
       {action}
@@ -127,13 +127,143 @@ export function PageHeader({
 }
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cx("glass rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70", className)}>{children}</section>;
+  return <section className={cx("glass rounded-2xl bg-white p-4 shadow-sm ring-1 ring-line", className)}>{children}</section>;
+}
+
+/**
+ * Panneau titré (refonte v1) : titre court, compteur, lien d'action à droite (« Tout voir », « Planning »).
+ * Le contenu va bord à bord quand `flush` (listes, tableaux).
+ */
+export function Panel({
+  title,
+  count,
+  hint,
+  action,
+  children,
+  className,
+  flush,
+  id,
+}: {
+  title: ReactNode;
+  count?: number | null;
+  hint?: ReactNode;
+  action?: { href: string; label: string } | ReactNode;
+  children: ReactNode;
+  className?: string;
+  flush?: boolean;
+  id?: string;
+}) {
+  const act =
+    action && typeof action === "object" && "href" in (action as object) ? (
+      <Link href={(action as { href: string }).href} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-bold text-brand-700 hover:bg-brand-50">
+        {(action as { label: string }).label} <Icon name="chevron" className="size-4" />
+      </Link>
+    ) : (
+      (action as ReactNode)
+    );
+  return (
+    <section id={id} className={cx("glass flex min-w-0 flex-col rounded-2xl bg-white shadow-sm ring-1 ring-line", className)}>
+      <header className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3 lg:px-5">
+        <h2 className="text-[15px] font-bold text-ink lg:text-base">{title}</h2>
+        {count != null && <span className="num rounded-md bg-glacier-950 px-1.5 text-sm leading-6 text-white">{count}</span>}
+        {hint && <span className="text-sm text-slate-500">{hint}</span>}
+        {act && <span className="ml-auto">{act}</span>}
+      </header>
+      <div className={cx("min-w-0 flex-1", flush ? "pb-2" : "px-4 pb-4 pt-2 lg:px-5")}>{children}</div>
+    </section>
+  );
+}
+
+export type Tone = "late" | "warn" | "ok" | "info" | "neutral";
+
+/** Puce d'état : la couleur suit la sémantique unique, le mot est toujours écrit. */
+export function Chip({ tone = "neutral", children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
+  return (
+    <span
+      className={cx(
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs font-bold",
+        tone === "neutral" ? "bg-slate-100 text-slate-700" : `tone-${tone}`,
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+/**
+ * Ligne d'action « À traiter » : pastille d'icône, quoi, pour qui, et un verbe à droite.
+ * Toute la ligne est cliquable ; le verbe dit ce qui va se passer.
+ */
+export function ActionItem({ href, icon, tone = "info", title, sub, verb }: { href: string; icon: IconName; tone?: Tone; title: ReactNode; sub?: ReactNode; verb: string }) {
+  return (
+    <Link href={href} className="group flex min-h-14 items-center gap-3 rounded-xl px-2 py-2 hover:bg-slate-50 active:bg-slate-100">
+      <span className={cx("grid size-9 shrink-0 place-items-center rounded-lg", tone === "neutral" ? "bg-slate-100 text-slate-600" : `tone-${tone}`)}>
+        <Icon name={icon} className="size-[18px]" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[15px] font-bold leading-snug text-ink">{title}</span>
+        {sub && <span className="block truncate text-[13px] text-slate-500">{sub}</span>}
+      </span>
+      <span className="inline-flex shrink-0 items-center gap-0.5 text-sm font-bold text-brand-700 group-hover:underline">
+        <span className="hidden sm:inline">{verb}</span>
+        <Icon name="chevron" className="size-4" />
+      </span>
+    </Link>
+  );
+}
+
+/**
+ * Ruban de chiffres : cellules séparées par un filet, chiffre étroit lisible comme un manomètre.
+ * S'adapte seul : 2 colonnes sur téléphone, toutes en ligne dès qu'il y a la place.
+ */
+export function StatRibbon({ items, className }: { items: { label: ReactNode; value: ReactNode; unit?: string; sub?: ReactNode; href?: string; tone?: Tone }[]; className?: string }) {
+  return (
+    <div className={cx("glass grid grid-cols-2 overflow-hidden rounded-2xl bg-white ring-1 ring-line sm:[grid-template-columns:repeat(auto-fit,minmax(11rem,1fr))]", className)}>
+      {items.map((it, i) => {
+        const body = (
+          <>
+            <span className="block text-[13px] text-slate-500">{it.label}</span>
+            <span className={cx("num mt-0.5 block text-[28px] leading-none lg:text-[32px]", it.tone === "late" && "text-late", it.tone === "warn" && "text-warn", it.tone === "ok" && "text-ok")}>
+              {it.value}
+              {it.unit && <span className="ml-1 text-base font-semibold text-slate-500">{it.unit}</span>}
+            </span>
+            {it.sub && <span className="mt-1 block text-[13px] text-slate-600">{it.sub}</span>}
+          </>
+        );
+        const cls = "block min-w-0 border-line px-4 py-3 [border-right-width:1px] [border-bottom-width:1px] lg:px-5";
+        return it.href ? (
+          <Link key={i} href={it.href} className={cx(cls, "hover:bg-slate-50")}>
+            {body}
+          </Link>
+        ) : (
+          <div key={i} className={cls}>
+            {body}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Mise en page d'un module : la liste (ou la fiche) au centre, un panneau « à surveiller » à droite
+ * dès que l'écran est large. Sur téléphone le panneau passe au-dessus, en version courte.
+ */
+export function ModuleLayout({ children, aside, asideFirst }: { children: ReactNode; aside?: ReactNode; asideFirst?: boolean }) {
+  if (!aside) return <>{children}</>;
+  return (
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem] 2xl:grid-cols-[minmax(0,1fr)_26rem]">
+      <div className={cx("min-w-0", asideFirst && "order-2 xl:order-1")}>{children}</div>
+      <aside className={cx("min-w-0 space-y-4 xl:sticky xl:top-24", asideFirst && "order-1 xl:order-2")}>{aside}</aside>
+    </div>
+  );
 }
 
 export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="mb-2 mt-6 flex items-center justify-between px-1">
-      <h2 className="text-[15px] font-bold text-slate-700">{children}</h2>
+      <h2 className="text-base font-bold text-ink">{children}</h2>
       {action}
     </div>
   );
@@ -148,8 +278,8 @@ export type EmptyAction = { href: string; label: string; primary?: boolean };
 export function EmptyState({ title, children, actions }: { title: string; children?: ReactNode; actions?: (EmptyAction | false | null | undefined)[] }) {
   const list = (actions ?? []).filter((a): a is EmptyAction => !!a);
   return (
-    <div className="rounded-2xl border-2 border-dashed border-slate-300 px-6 py-10 text-center" data-empty>
-      <p className="font-medium">{title}</p>
+    <div className="rounded-2xl border border-dashed border-slate-300 bg-white/60 px-5 py-6 text-center" data-empty>
+      <p className="font-bold text-ink">{title}</p>
       {children && <div className="mx-auto mt-1 max-w-prose text-sm text-slate-500">{children}</div>}
       {list.length > 0 && (
         <div className="mt-5 flex flex-col items-stretch justify-center gap-2 sm:flex-row sm:items-center">
@@ -167,10 +297,10 @@ export function EmptyState({ title, children, actions }: { title: string; childr
 // ─── Boutons et liens ───────────────────────────────────────────────────────
 
 const buttonBase =
-  "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 text-base font-bold transition active:scale-[0.98] disabled:opacity-60";
+  "inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 text-base font-bold transition active:scale-[0.98] disabled:opacity-60 lg:min-h-11";
 export const buttonStyles = {
-  primary: cx(buttonBase, "bg-brand-600 text-white shadow-sm active:bg-brand-700"),
-  secondary: cx(buttonBase, "bg-white text-ink ring-1 ring-slate-300 active:bg-slate-100"),
+  primary: cx(buttonBase, "bg-brand-600 text-white shadow-sm hover:bg-brand-700 active:bg-brand-700"),
+  secondary: cx(buttonBase, "bg-white text-ink ring-1 ring-line hover:bg-slate-50 active:bg-slate-100"),
   danger: cx(buttonBase, "bg-white text-red-700 ring-1 ring-red-200 active:bg-red-50"),
   ghost: cx(buttonBase, "text-brand-700 active:bg-brand-50"),
   whatsapp: cx(buttonBase, "bg-[#1f8f4e] text-white shadow-sm active:bg-[#18733e]"),

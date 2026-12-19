@@ -24,7 +24,7 @@ export default async function NewEquipmentPage({ searchParams }: PageProps<"/par
   }
   const site = one(sp.site);
   return (
-    <div className="lg:max-w-3xl">
+    <div>
       <PageHeader title="Nouvel équipement" back={client ? `/clients/${client.id}` : "/parc"} />
       <EquipmentForm
         mode="create"

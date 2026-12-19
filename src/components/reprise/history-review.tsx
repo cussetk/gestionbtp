@@ -42,7 +42,7 @@ function Done({ summary, id, canCancel, cancelledAt }: { summary: HistorySummary
   const [state, action] = useActionState(cancelHistoryAction, {});
   if (cancelledAt) {
     return (
-      <section className="rounded-2xl bg-slate-50 p-5 ring-1 ring-slate-200" role="status">
+      <section className="rounded-2xl bg-slate-50 p-5 ring-1 ring-line" role="status">
         <h2 className="text-lg font-bold">Import annulé</h2>
         <p className="mt-1 text-[15px] text-slate-700">Les documents, appareils et contrats repris ont été retirés le {new Date(cancelledAt).toLocaleDateString("fr-FR")}.</p>
         <Link href="/reprise" className={cx(buttonStyles.primary, "mt-4")}>
@@ -124,7 +124,7 @@ export function HistoryReview({ review }: { review: Review }) {
   }
   if (review.status === "abandonne") {
     return (
-      <section className="rounded-2xl bg-slate-50 p-5 ring-1 ring-slate-200">
+      <section className="rounded-2xl bg-slate-50 p-5 ring-1 ring-line">
         <p className="text-[15px]">Cet import a été abandonné : rien n&apos;a été repris.</p>
         <Link href="/reprise" className={cx(buttonStyles.primary, "mt-3")}>
           Reprendre un autre fichier
@@ -200,7 +200,7 @@ export function HistoryReview({ review }: { review: Review }) {
 
   return (
     <div className="space-y-4 pb-32 md:pb-4">
-      <section className="grid grid-cols-2 gap-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 sm:grid-cols-4 lg:p-6">
+      <section className="grid grid-cols-2 gap-4 glass rounded-2xl bg-white p-4 ring-1 ring-line sm:grid-cols-4 lg:p-6">
         <div>
           <p className="text-sm text-slate-500">À reprendre</p>
           <p className="text-2xl font-bold tabular-nums">{selected.length}</p>
@@ -264,7 +264,7 @@ export function HistoryReview({ review }: { review: Review }) {
               Tout décocher
             </button>
           </div>
-          <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
+          <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white ring-1 ring-line">
             {visible.slice(0, shown).map((d) => (
               <li key={d.key} className={cx("flex items-start gap-3 px-4 py-3", d.duplicate && "bg-slate-50 text-slate-500")}>
                 <input
@@ -308,7 +308,7 @@ export function HistoryReview({ review }: { review: Review }) {
       )}
 
       {tab === "clients" && (
-        <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
+        <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white ring-1 ring-line">
           {clientsShown.map((c) => (
             <li key={c.key} className="px-4 py-3">
               <span className="block font-bold">
@@ -353,11 +353,11 @@ export function HistoryReview({ review }: { review: Review }) {
             fluide et la charge pour suivre les contrôles d&apos;étanchéité.
           </p>
           {review.equipments.length === 0 ? (
-            <p className="glass rounded-2xl bg-white px-4 py-6 text-center text-sm text-slate-500 ring-1 ring-slate-200">
+            <p className="glass rounded-2xl bg-white px-4 py-6 text-center text-sm text-slate-500 ring-1 ring-line">
               Aucun appareil repéré. Il faut un export avec le détail des lignes (désignations).
             </p>
           ) : (
-            <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
+            <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white ring-1 ring-line">
               {review.equipments.map((e) => {
                 const docOn = docsOn.has(e.docKey);
                 return (
@@ -405,9 +405,9 @@ export function HistoryReview({ review }: { review: Review }) {
             passée, le client apparaît dans les visites à prévoir. Aucune facturation automatique n&apos;est activée.
           </p>
           {review.contracts.length === 0 ? (
-            <p className="glass rounded-2xl bg-white px-4 py-6 text-center text-sm text-slate-500 ring-1 ring-slate-200">Aucune facture d&apos;entretien repérée.</p>
+            <p className="glass rounded-2xl bg-white px-4 py-6 text-center text-sm text-slate-500 ring-1 ring-line">Aucune facture d&apos;entretien repérée.</p>
           ) : (
-            <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
+            <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white ring-1 ring-line">
               {review.contracts.map((c) => {
                 const v = contracts[c.key];
                 return (
@@ -469,7 +469,7 @@ export function HistoryReview({ review }: { review: Review }) {
       {tab === "ecartes" && (
         <section className="space-y-2">
           <p className="text-sm text-slate-600">Lignes du fichier qui ne seront pas reprises, avec la raison.</p>
-          <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white text-sm ring-1 ring-slate-200">
+          <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white text-sm ring-1 ring-line">
             {review.skipped.map((s, i) => (
               <li key={i} className="px-4 py-2">
                 <span className="text-slate-500">Ligne {s.line} : </span>
@@ -481,7 +481,7 @@ export function HistoryReview({ review }: { review: Review }) {
         </section>
       )}
 
-      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur md:sticky md:bottom-4 md:rounded-2xl md:border md:shadow-lg">
+      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-line bg-white/95 px-4 py-3 backdrop-blur md:sticky md:bottom-4 md:rounded-2xl md:border md:shadow-lg">
         <FormError message={error ?? undefined} />
         <div className="flex flex-col gap-2 sm:flex-row-reverse sm:items-center">
           <button type="button" onClick={submit} disabled={pending || selected.length === 0} className={cx(buttonStyles.primary, "w-full sm:w-auto")}>

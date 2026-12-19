@@ -23,7 +23,7 @@ export default async function PurchaseInvoicePage({ params }: PageProps<"/factur
   const today = localDate(session.orgTimezone);
 
   return (
-    <div className="lg:max-w-4xl">
+    <div>
       <PageHeader
         back="/factures-achat"
         title={i.receiptKind === "facture" ? `Facture ${i.supplierNumber}` : `Dépense ${supplierName}`}

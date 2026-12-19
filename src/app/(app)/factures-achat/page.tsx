@@ -42,7 +42,7 @@ export default async function PurchaseInvoicesPage({ searchParams }: PageProps<"
               key={t.key}
               href={`/factures-achat?${new URLSearchParams({ ...(t.key !== "toutes" ? { statut: t.key } : {}), ...(supplierId ? { fournisseur: supplierId } : {}) })}`.replace(/\?$/, "")}
               aria-current={active ? "page" : undefined}
-              className={cx("flex shrink-0 flex-col justify-center rounded-2xl px-4 py-2 text-sm font-bold", active ? "bg-glacier-950 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200")}
+              className={cx("flex shrink-0 flex-col justify-center rounded-2xl px-4 py-2 text-sm font-bold", active ? "bg-glacier-950 text-white" : "bg-white text-slate-600 ring-1 ring-line")}
             >
               <span>
                 {t.label} <span className={cx("tabular-nums", active ? "text-glacier-300" : "text-slate-400")}>{t.items.length}</span>
@@ -57,7 +57,7 @@ export default async function PurchaseInvoicesPage({ searchParams }: PageProps<"
           Saisissez les factures de vos fournisseurs : elles alimentent la rentabilité des chantiers et l&apos;espace comptable.
         </EmptyState>
       ) : (
-        <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+        <ul className="dense-list divide-y divide-line overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-line">
           {visible.map((r) => (
             <li key={r.id}>
               <Link href={`/factures-achat/${r.id}`} className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-slate-50 active:bg-slate-50">

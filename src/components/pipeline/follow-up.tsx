@@ -23,7 +23,7 @@ export function FollowUpButton({ id, label, on, note, today }: { id: string; lab
         onClick={() => setOpen(true)}
         className={cx(
           "flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold ring-1",
-          due ? "bg-amber-50 text-amber-900 ring-amber-300" : on ? "bg-white text-slate-700 ring-slate-200" : "bg-white text-brand-700 ring-brand-200",
+          due ? "bg-amber-50 text-amber-900 ring-amber-300" : on ? "bg-white text-slate-700 ring-line" : "bg-white text-brand-700 ring-brand-200",
         )}
       >
         <Icon name="clock" className="size-3.5" />

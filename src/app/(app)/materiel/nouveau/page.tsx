@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Ajouter du matériel" };
 export default async function NewAssetPage() {
   await requirePermission("materiel.gerer");
   return (
-    <div className="lg:max-w-3xl">
+    <div>
       <PageHeader title="Ajouter du matériel" subtitle="Groupe électrogène, véhicule, nacelle, station de récupération…" back="/materiel" />
       <AssetForm mode="create" initial={{ id: crypto.randomUUID(), kind: "groupe_electrogene" }} />
     </div>

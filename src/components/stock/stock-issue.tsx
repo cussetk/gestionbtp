@@ -53,7 +53,7 @@ export function StockIssue({ documentId, lines }: { documentId: string; lines: I
             <p className="mb-3 text-sm text-slate-600">Les appareils cochés passent « posés » chez le client : vous saurez ensuite qui a quel numéro de série.</p>
             <ul className="space-y-3">
               {lines.map((l) => (
-                <li key={l.itemId} className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+                <li key={l.itemId} className="rounded-xl bg-slate-50 p-3 ring-1 ring-line">
                   <p className="font-medium">{l.name}</p>
                   <p className={cx("text-xs", l.inStockX1000 < l.neededX1000 ? "font-bold text-amber-700" : "text-slate-500")}>
                     Prévu {formatQuantity(l.neededX1000)} {unitShort(l.unit)}, en stock {formatQuantity(l.inStockX1000)}

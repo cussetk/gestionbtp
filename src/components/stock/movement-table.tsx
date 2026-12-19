@@ -9,7 +9,7 @@ const MOVE_LABEL: Record<string, string> = { reception: "Réception", sortie: "S
 
 export function MovementTable({ rows, tz, showItem }: { rows: Awaited<ReturnType<typeof recentMovements>>; tz: string; showItem?: boolean }) {
   return (
-    <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+    <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-line">
       {rows.map((m) => (
         <li key={m.id} className="flex items-center gap-3 px-4 py-3">
           <span className="min-w-0 flex-1">

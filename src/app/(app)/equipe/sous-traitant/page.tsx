@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Ajouter un sous-traitant" };
 export default async function NewSubcontractorPage() {
   const session = await requirePermission("equipe.gerer");
   return (
-    <div className="lg:max-w-3xl">
+    <div>
       <PageHeader title="Ajouter un sous-traitant" subtitle="Avec ou sans accès au logiciel : il apparaît dans le planning dans les deux cas." back="/equipe" />
       <SubcontractorForm grantable={session.permissions} orgName={session.orgName} />
     </div>

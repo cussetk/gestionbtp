@@ -47,7 +47,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/commandes
               key={f.key}
               href={params ? `/commandes?${params}` : "/commandes"}
               aria-current={active ? "page" : undefined}
-              className={cx("flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-bold", active ? "bg-glacier-950 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200")}
+              className={cx("flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-bold", active ? "bg-glacier-950 text-white" : "bg-white text-slate-600 ring-1 ring-line")}
             >
               {f.label} <span className={cx("tabular-nums", active ? "text-glacier-300" : "text-slate-400")}>{n}</span>
             </Link>
@@ -59,7 +59,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/commandes
           Créez une commande, ou commandez le matériel d&apos;un devis en un clic depuis sa fiche.
         </EmptyState>
       ) : (
-        <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+        <ul className="dense-list divide-y divide-line overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-line">
           {visible.map((o) => (
             <li key={o.id}>
               <Link href={`/commandes/${o.id}`} className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-slate-50 active:bg-slate-50">

@@ -49,7 +49,7 @@ export function ResourcesView({
   const gridCols = { gridTemplateColumns: `12rem repeat(${days.length}, minmax(0, 1fr))` };
 
   const header = (
-    <div className="grid border-b border-slate-200 bg-white" style={gridCols}>
+    <div className="grid border-b border-line bg-white" style={gridCols}>
       <div className="sticky left-0 z-10 bg-white px-3 py-2 text-xs font-bold uppercase tracking-wide text-slate-400" />
       {days.map((d) => {
         const dow = new Date(`${d}T12:00:00Z`).getUTCDay();
@@ -72,7 +72,7 @@ export function ResourcesView({
   return (
     <div data-testid="resources-view">
       {/* Ordinateur et tablette : grille */}
-      <div className="hidden overflow-x-auto rounded-2xl bg-white shadow-sm ring-1 ring-slate-200 md:block">
+      <div className="hidden overflow-x-auto rounded-2xl bg-white shadow-sm ring-1 ring-line md:block">
         <div className="min-w-[60rem]">
           {header}
           <SectionRow label="Équipe" cols={gridCols} />
@@ -174,7 +174,7 @@ export function ResourcesView({
             {assets.map((a) => {
               const mine = bookings.filter((b) => b.assetId === a.id);
               return (
-                <li key={a.id} className="glass rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+                <li key={a.id} className="glass rounded-2xl bg-white p-3 ring-1 ring-line">
                   <Link href={`/materiel/${a.id}?onglet=dispo`} className="flex items-center gap-2 font-bold">
                     <Icon name={a.kind === "vehicule" ? "truck" : "tool"} className="size-4 text-slate-500" /> {a.name}
                   </Link>
@@ -204,7 +204,7 @@ export function ResourcesView({
               const ls = leaves.filter((l) => l.userId === m.userId);
               const count = interventions.filter((i) => i.technicians.some((t) => t.id === m.userId) && i.status !== "annulee").length;
               return (
-                <li key={m.userId} className="glass rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+                <li key={m.userId} className="glass rounded-2xl bg-white p-3 ring-1 ring-line">
                   <Link href={`/equipe/${m.userId}`} className="font-bold">
                     {m.fullName}
                   </Link>
@@ -239,7 +239,7 @@ export function ResourcesView({
 
 function SectionRow({ label, cols }: { label: string; cols: React.CSSProperties }) {
   return (
-    <div className="grid border-b border-slate-200 bg-slate-50" style={cols}>
+    <div className="grid border-b border-line bg-slate-50" style={cols}>
       <div className="sticky left-0 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-500">{label}</div>
     </div>
   );

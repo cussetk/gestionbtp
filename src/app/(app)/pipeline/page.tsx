@@ -57,7 +57,7 @@ export default async function PipelinePage() {
       <PageHeader title="Pipeline des devis" subtitle="Où en est chaque devis, et qui relancer" primary={{ href: "/devis/nouveau", label: "Nouveau devis" }} />
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {kpis.map((k) => (
-          <div key={k.label} className="glass rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+          <div key={k.label} className="glass rounded-2xl bg-white p-4 shadow-sm ring-1 ring-line">
             <p className="text-sm text-slate-500">{k.label}</p>
             <p className="text-2xl font-bold tabular-nums text-ink">{k.value}</p>
             <p className="text-xs text-slate-500">{k.sub}</p>
@@ -85,7 +85,7 @@ export default async function PipelinePage() {
               </header>
               <ul className="space-y-2">
                 {cards.map((c) => (
-                  <li key={c.id} className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200/70">
+                  <li key={c.id} className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-line">
                     <Link href={`/documents/${c.id}`} className="block">
                       <span className="flex items-baseline gap-2">
                         <span className="min-w-0 flex-1 truncate font-bold text-ink">{c.clientName}</span>

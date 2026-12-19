@@ -74,7 +74,7 @@ export default async function NewInterventionPage({ searchParams }: PageProps<"/
   const date = /^\d{4}-\d{2}-\d{2}$/.test(one(sp.date)) ? `${one(sp.date)}T08:00` : "";
 
   return (
-    <div className="lg:max-w-3xl">
+    <div>
       <PageHeader title="Nouvelle intervention" back={client ? `/clients/${client.id}` : "/planning"} />
       <InterventionForm
         mode="create"

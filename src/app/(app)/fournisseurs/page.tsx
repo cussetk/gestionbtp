@@ -37,7 +37,7 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/fourni
         )
       ) : (
         <>
-          <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 lg:hidden">
+          <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-line lg:hidden">
             {items.map((s) => (
               <li key={s.id} className="flex items-center">
                 <Link href={`/fournisseurs/${s.id}`} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 px-4 py-3 active:bg-slate-50">
@@ -60,9 +60,9 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/fourni
             ))}
           </ul>
 
-          <div className="hidden overflow-hidden rounded-xl bg-white ring-1 ring-slate-200 lg:block">
+          <div className="hidden overflow-hidden rounded-xl bg-white ring-1 ring-line lg:block">
             <table className="w-full text-left text-[15px]">
-              <thead className="border-b border-slate-200 bg-slate-50 text-sm text-slate-500">
+              <thead className="border-b border-line bg-slate-50 text-sm text-slate-500">
                 <tr>
                   <th scope="col" className="px-5 py-3 font-bold">Fournisseur</th>
                   <th scope="col" className="px-5 py-3 font-bold">Interlocuteur</th>
@@ -71,7 +71,7 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/fourni
                   <th scope="col" className="px-5 py-3 text-right font-bold">Articles</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-line">
                 {items.map((s) => (
                   <tr key={s.id} className="group hover:bg-brand-50/50">
                     <td className="px-5 py-3">

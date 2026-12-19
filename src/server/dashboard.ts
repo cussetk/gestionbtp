@@ -45,6 +45,8 @@ export type SalesFigures = {
     overdueCents: number;
     overdueCount: number;
     months: { month: string; htCents: number }[];
+    /** Les mêmes 12 mois, un an plus tôt (comparaison sur le graphique). */
+    monthsPrev: { month: string; htCents: number }[];
   };
   quotes: null | {
     drafts: { count: number; htCents: number };
@@ -76,6 +78,7 @@ export async function salesFigures(ctx: Ctx): Promise<SalesFigures> {
       const d = new Date(Date.UTC(y, m - 1 - 11, 1));
       return d.toISOString().slice(0, 10);
     })();
+    const first24 = `${Number(first12.slice(0, 4)) - 1}${first12.slice(4)}`;
 
     let invoices: SalesFigures["invoices"] = null;
     if (seeInvoices) {
@@ -97,7 +100,7 @@ export async function salesFigures(ctx: Ctx): Promise<SalesFigures> {
       const months = (await tx.execute(sql`
         select to_char(issue_date, 'YYYY-MM') as month, coalesce(sum(${signed}), 0) as ht
         from documents
-        where deleted_at is null and status <> 'brouillon' and type in ('facture', 'acompte', 'avoir') and issue_date >= ${first12}
+        where deleted_at is null and status <> 'brouillon' and type in ('facture', 'acompte', 'avoir') and issue_date >= ${first24}
         group by 1`)) as unknown as { rows: { month: string; ht: unknown }[] };
       const collected = (await tx.execute(sql`
         select coalesce(sum(p.amount_cents), 0) as total
@@ -105,10 +108,13 @@ export async function salesFigures(ctx: Ctx): Promise<SalesFigures> {
         where p.deleted_at is null and p.cancelled_at is null and d.deleted_at is null and p.paid_on >= ${monthStart}`)) as unknown as { rows: { total: unknown }[] };
       const byMonth = new Map(months.rows.map((r) => [r.month, n(r.ht)]));
       const list: { month: string; htCents: number }[] = [];
+      const prev: { month: string; htCents: number }[] = [];
       for (let k = 0; k < 12; k++) {
         const [y, m] = first12.split("-").map(Number);
         const key = new Date(Date.UTC(y, m - 1 + k, 1)).toISOString().slice(0, 7);
+        const pkey = new Date(Date.UTC(y - 1, m - 1 + k, 1)).toISOString().slice(0, 7);
         list.push({ month: key, htCents: byMonth.get(key) ?? 0 });
+        prev.push({ month: pkey, htCents: byMonth.get(pkey) ?? 0 });
       }
       invoices = {
         monthHtCents: n(s.month),
@@ -119,6 +125,7 @@ export async function salesFigures(ctx: Ctx): Promise<SalesFigures> {
         overdueCents: n(s.overdue),
         overdueCount: n(s.overdue_count),
         months: list,
+        monthsPrev: prev,
       };
     }
 
@@ -163,5 +170,46 @@ export async function salesFigures(ctx: Ctx): Promise<SalesFigures> {
       };
     }
     return { today, invoices, quotes };
+  });
+}
+
+// ─── Déjà traité aujourd'hui (lecture seule) ──────────────────────────────
+
+export type DoneItem = { at: string; label: string };
+
+/**
+ * Ce qui a été bouclé aujourd'hui dans l'entreprise : devis et factures émis, règlements enregistrés,
+ * relances envoyées. Simple lecture de ce qui existe déjà, pour fermer la boucle « À traiter ».
+ */
+export async function doneToday(ctx: Ctx, tz: string): Promise<DoneItem[]> {
+  const seeQuotes = can(ctx, "devis.voir");
+  const seeInvoices = can(ctx, "factures.voir");
+  if (!seeQuotes && !seeInvoices) return [];
+  const today = localDate(tz);
+  return withTenant(ctx.orgId, async (tx) => {
+    const types = [seeQuotes && "devis", seeInvoices && "facture", seeInvoices && "acompte", seeInvoices && "avoir"].filter(Boolean) as string[];
+    const docs = (await tx.execute(sql`
+      select d.type, d.number, d.finalized_at as at, c.display_name as client
+      from documents d join clients c on c.id = d.client_id
+      where d.deleted_at is null and d.status <> 'brouillon' and d.finalized_at is not null
+        and (d.finalized_at at time zone ${tz})::date = ${today}::date
+        and d.type in (${sql.join(types.map((t) => sql`${t}`), sql`, `)})
+      order by d.finalized_at desc limit 12`)) as unknown as { rows: { type: string; number: string | null; at: Date | string; client: string }[] };
+    const pays = seeInvoices
+      ? ((await tx.execute(sql`
+      select p.amount_cents as cents, p.created_at as at, c.display_name as client
+      from document_payments p join documents d on d.id = p.document_id join clients c on c.id = d.client_id
+      where p.deleted_at is null and p.cancelled_at is null and d.deleted_at is null
+        and (p.created_at at time zone ${tz})::date = ${today}::date
+      order by p.created_at desc limit 8`)) as unknown as { rows: { cents: unknown; at: Date | string; client: string }[] }).rows
+      : [];
+    const iso = (v: Date | string) => (v instanceof Date ? v : new Date(v)).toISOString();
+    const word: Record<string, string> = { devis: "Devis", facture: "Facture", acompte: "Facture d'acompte", avoir: "Avoir" };
+    const verb: Record<string, string> = { devis: "envoyé à", facture: "émise", acompte: "émise", avoir: "émis" };
+    const items: DoneItem[] = [
+      ...docs.rows.map((r) => ({ at: iso(r.at), label: `${word[r.type] ?? r.type} ${r.number ?? ""} ${verb[r.type] ?? ""}${r.type === "devis" ? " " : " · "}${r.client}`.replace(/\s+/g, " ") })),
+      ...pays.map((r) => ({ at: iso(r.at), label: `Règlement de ${(n(r.cents) / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" })} · ${r.client}` })),
+    ];
+    return items.sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 8);
   });
 }

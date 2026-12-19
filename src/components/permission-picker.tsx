@@ -40,7 +40,7 @@ export function PermissionPicker({ initial, grantable }: { initial: readonly str
         ))}
       </div>
       {PERMISSION_GROUPS.map((group) => (
-        <div key={group.label} className="glass rounded-2xl bg-white ring-1 ring-slate-200">
+        <div key={group.label} className="glass rounded-2xl bg-white ring-1 ring-line">
           <p className="border-b border-slate-100 px-3 py-2 text-sm font-bold text-slate-600">
             {group.label}
           </p>

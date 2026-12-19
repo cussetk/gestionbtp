@@ -4,7 +4,7 @@ export function SubprocessorList() {
   return (
     <ul className="!list-none !pl-0 !space-y-3">
       {SUBPROCESSORS.map((s) => (
-        <li key={s.name} className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+        <li key={s.name} className="rounded-xl bg-slate-50 p-3 ring-1 ring-line">
           <p className="!mb-1 font-bold text-ink">
             {s.name} <span className="font-normal text-slate-600">: {s.role}</span>
           </p>

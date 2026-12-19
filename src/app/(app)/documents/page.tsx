@@ -22,16 +22,16 @@ export default async function DocumentsPage() {
   const [alerts, companyDocs] = await Promise.all([complianceAlerts(ctx), rh ? listDocs(ctx, { scope: "entreprise" }) : []]);
   const others = alerts.filter((a) => a.ownerKind !== "entreprise");
   return (
-    <div className="lg:max-w-5xl">
+    <div>
       <PageHeader title="Documents et attestations" subtitle="Ce qui manque, ce qui expire, et les pièces de l'entreprise" />
       <section className="mb-8">
         <h2 className="mb-2 flex items-center gap-2 px-1 text-lg font-bold">
           À traiter <span className="rounded-full bg-slate-200 px-2 text-sm">{others.length}</span>
         </h2>
         {others.length === 0 ? (
-          <p className="rounded-2xl bg-white px-4 py-6 text-center text-sm text-slate-500 ring-1 ring-slate-200">Tout est à jour pour l&apos;équipe et le matériel.</p>
+          <p className="rounded-2xl bg-white px-4 py-6 text-center text-sm text-slate-500 ring-1 ring-line">Tout est à jour pour l&apos;équipe et le matériel.</p>
         ) : (
-          <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200" data-testid="alerts-list">
+          <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-white ring-1 ring-line" data-testid="alerts-list">
             {others.map((a, i) => (
               <li key={`${a.href}-${a.type}-${i}`}>
                 <Link href={a.href} className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">

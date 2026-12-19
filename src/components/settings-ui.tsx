@@ -4,7 +4,7 @@ import { cx } from "./ui";
 /** Bloc de réglages : titre, explication courte, contenu. */
 export function SettingsBlock({ title, description, children, className }: { title: string; description?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cx("glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6", className)}>
+    <section className={cx("glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6", className)}>
       <h2 className="text-[17px] font-bold">{title}</h2>
       {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
       <div className="mt-4 space-y-4">{children}</div>

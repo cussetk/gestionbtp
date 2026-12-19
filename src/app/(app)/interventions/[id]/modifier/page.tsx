@@ -23,7 +23,7 @@ export default async function EditInterventionPage({ params }: PageProps<"/inter
   const [{ sites }, equipments, team] = await Promise.all([getClient(ctx, d.client.id), equipmentOptions(ctx, d.client.id), teamOptions(session.orgId)]);
   const duration = i.scheduledStart && i.scheduledEnd ? Math.round((+i.scheduledEnd - +i.scheduledStart) / 60000) : 90;
   return (
-    <div className="lg:max-w-3xl">
+    <div>
       <PageHeader title="Modifier l'intervention" back={`/interventions/${id}`} />
       <InterventionForm
         mode="update"

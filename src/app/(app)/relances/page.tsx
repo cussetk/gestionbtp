@@ -26,7 +26,7 @@ export default async function RemindersPage({ searchParams }: PageProps<"/relanc
         key={key ?? "tous"}
         href={key ? `/relances?vue=${key}` : "/relances"}
         aria-current={active ? "page" : undefined}
-        className={cx("flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-bold", active ? "bg-glacier-950 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200")}
+        className={cx("flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-bold", active ? "bg-glacier-950 text-white" : "bg-white text-slate-600 ring-1 ring-line")}
       >
         {label}
         {n != null && <span className={cx("tabular-nums", active ? "text-glacier-300" : "text-slate-400")}>{n}</span>}

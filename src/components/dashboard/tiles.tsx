@@ -39,7 +39,7 @@ export function TileFrame({ tile, href, children, tone = "plain" }: { tile: Tile
   );
   const cls = cx(
     "block h-full glass rounded-2xl bg-white p-4 shadow-sm ring-1",
-    tone === "warn" ? "ring-amber-300" : "ring-slate-200/70",
+    tone === "warn" ? "ring-amber-300" : "ring-line",
     href && "transition hover:ring-brand-300 active:bg-slate-50",
   );
   return href ? (
@@ -61,7 +61,7 @@ function Sub({ children }: { children: ReactNode }) {
 export function TileSkeleton({ tile }: { tile: TileKey }) {
   const def = tileDef(tile)!;
   return (
-    <div className="h-full glass rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70" aria-busy="true">
+    <div className="h-full glass rounded-2xl bg-white p-4 shadow-sm ring-1 ring-line" aria-busy="true">
       <p className="text-sm font-medium text-slate-500">{def.label}</p>
       <div className="mt-2 h-8 w-32 animate-pulse rounded-lg bg-slate-100" />
       <div className="mt-2 h-4 w-44 animate-pulse rounded bg-slate-100" />
@@ -226,7 +226,7 @@ export async function Tile({ tile, ctx, tz }: { tile: TileKey; ctx: Ctx; tz: str
           {items.length === 0 ? (
             <Sub>Aucune intervention prévue aujourd&apos;hui.</Sub>
           ) : (
-            <ul className="mt-1 divide-y divide-slate-100">
+            <ul className="mt-1 divide-y divide-line">
               {items.slice(0, 6).map((i) => (
                 <li key={i.id} className="flex gap-3 py-2">
                   <span className="w-12 shrink-0 text-sm font-bold tabular-nums text-ink">{i.scheduledStart ? formatTime(i.scheduledStart, tz) : "—"}</span>

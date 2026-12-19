@@ -176,7 +176,7 @@ export default async function EquipmentPage({ params }: PageProps<"/parc/[id]">)
           {history.length === 0 ? (
             <EmptyState title="Aucune intervention">Les interventions sur cet appareil apparaîtront ici.</EmptyState>
           ) : (
-            <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
+            <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white ring-1 ring-line">
               {history.map((h) => (
                 <li key={h.id}>
                   <Link href={`/interventions/${h.id}`} className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-slate-50">

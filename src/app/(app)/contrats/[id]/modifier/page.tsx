@@ -19,7 +19,7 @@ export default async function EditContractPage({ params }: PageProps<"/contrats/
   const c = d.contract;
   const [{ sites }, equipments, { taxRates }] = await Promise.all([getClient(ctx, c.clientId), equipmentOptions(ctx, c.clientId), editorOptions(ctx)]);
   return (
-    <div className="lg:max-w-3xl">
+    <div>
       <PageHeader title="Modifier le contrat" back={`/contrats/${id}`} />
       <ContractForm
         mode="update"

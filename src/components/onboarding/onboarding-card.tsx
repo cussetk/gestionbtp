@@ -69,7 +69,7 @@ export function OnboardingCard({ progress }: { progress: Progress }) {
       </div>
 
       {after.length > 0 && (
-        <ul className="mt-2 divide-y divide-slate-100">
+        <ul className="mt-2 divide-y divide-line">
           {after.map((s) => (
             <li key={s.key}>
               <Link href={s.action.href} className="flex min-h-12 items-center gap-3 px-1 py-2">

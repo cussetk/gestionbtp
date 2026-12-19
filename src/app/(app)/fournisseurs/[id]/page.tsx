@@ -137,7 +137,7 @@ export default async function SupplierPage({ params }: PageProps<"/fournisseurs/
               <p className="text-sm text-slate-500">Aucune commande pour l&apos;instant.</p>
             </Card>
           ) : (
-            <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
+            <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white ring-1 ring-line">
               {orders.slice(0, 8).map((o) => (
                 <li key={o.id}>
                   <Link href={`/commandes/${o.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2 hover:bg-slate-50">
@@ -175,7 +175,7 @@ export default async function SupplierPage({ params }: PageProps<"/fournisseurs/
                   {unpaid.length} facture{unpaid.length > 1 ? "s" : ""} à payer : <span className="font-bold tabular-nums">{euros(unpaidTtc)} TTC</span>
                 </p>
               )}
-              <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
+              <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white ring-1 ring-line">
                 {invoices.slice(0, 8).map((p) => (
                   <li key={p.id}>
                     <Link href={`/factures-achat/${p.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2 hover:bg-slate-50">

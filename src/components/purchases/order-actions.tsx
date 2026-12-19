@@ -151,7 +151,7 @@ export function OrderActions({
           <p className="mb-3 text-sm text-slate-600">Indiquez ce qui est arrivé. Les articles suivis entrent en stock ; saisissez un numéro de série par appareil (un par ligne).</p>
           <ul className="space-y-3">
             {remaining.map((l) => (
-              <li key={l.id} className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+              <li key={l.id} className="rounded-xl bg-slate-50 p-3 ring-1 ring-line">
                 <p className="font-medium">{l.designation}</p>
                 <p className="text-xs text-slate-500">
                   Commandé {formatQuantity(l.quantityX1000)} {unitShort(l.unit)}, déjà reçu {formatQuantity(l.receivedX1000)}

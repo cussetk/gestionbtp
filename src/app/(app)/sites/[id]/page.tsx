@@ -35,7 +35,7 @@ export default async function SitePage({ params }: PageProps<"/sites/[id]">) {
   const address = [site.addressLine1, site.addressLine2, `${site.postalCode} ${site.city}`].filter(Boolean).join(", ");
 
   return (
-    <div className="lg:max-w-3xl">
+    <div>
       <PageHeader
         back={`/clients/${client.id}`}
         title={site.label}

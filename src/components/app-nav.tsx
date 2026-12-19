@@ -24,10 +24,10 @@ export function BottomNav({ permissions }: { permissions: readonly string[] }) {
   return (
     <nav
       aria-label="Navigation principale"
-      className="glass-bar fixed inset-x-0 bottom-0 z-40 border-t border-white/80 shadow-[0_-10px_30px_-20px_rgb(11_116_168/0.35)] md:hidden"
+      className="glass-bar fixed inset-x-0 bottom-0 z-40 border-t border-line md:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      <ul className="mx-auto grid max-w-2xl" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+      <ul className="mx-auto grid" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
         {items.map((item) => {
           const active = (item.match ?? [item.href]).some((m) => pathname === m || pathname.startsWith(`${m}/`));
           const content = (

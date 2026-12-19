@@ -24,7 +24,7 @@ const VIEWS = [
 const SERIAL_STATUS: Record<string, { label: string; cls: string }> = {
   en_stock: { label: "En stock", cls: "bg-emerald-50 text-emerald-800 ring-emerald-200" },
   installe: { label: "Posé", cls: "bg-sky-50 text-sky-800 ring-sky-200" },
-  hors_service: { label: "Hors service", cls: "bg-slate-100 text-slate-600 ring-slate-200" },
+  hors_service: { label: "Hors service", cls: "bg-slate-100 text-slate-600 ring-line" },
 };
 
 export default async function StockPage({ searchParams }: PageProps<"/stock">) {
@@ -46,7 +46,7 @@ export default async function StockPage({ searchParams }: PageProps<"/stock">) {
             key={v.key}
             href={v.key === "stock" ? "/stock" : `/stock?vue=${v.key}`}
             aria-current={v.key === view ? "page" : undefined}
-            className={cx("flex h-10 shrink-0 items-center rounded-full px-4 text-sm font-bold", v.key === view ? "bg-glacier-950 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200")}
+            className={cx("flex h-10 shrink-0 items-center rounded-lg px-3.5 text-sm font-bold", v.key === view ? "bg-glacier-950 text-white" : "bg-white text-slate-600 ring-1 ring-line")}
           >
             {v.label}
           </Link>
@@ -89,22 +89,22 @@ async function StockList({ ctx, q }: { ctx: Ctx; q: string }) {
   return (
     <>
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <div className="glass rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+        <div className="glass rounded-2xl bg-white p-4 ring-1 ring-line">
           <p className="text-sm text-slate-500">Articles suivis</p>
           <p className="text-2xl font-bold tabular-nums">{rows.length}</p>
         </div>
-        <div className={cx("rounded-2xl p-4 ring-1", alerts.length ? "bg-amber-50 ring-amber-200" : "bg-white ring-slate-200")}>
+        <div className={cx("rounded-2xl p-4 ring-1", alerts.length ? "bg-amber-50 ring-amber-200" : "bg-white ring-line")}>
           <p className={cx("text-sm", alerts.length ? "text-amber-800" : "text-slate-500")}>À réapprovisionner</p>
           <p className={cx("text-2xl font-bold tabular-nums", alerts.length > 0 && "text-amber-900")}>{alerts.length}</p>
         </div>
         {showValue && (
-          <div className="col-span-2 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:col-span-1">
+          <div className="col-span-2 glass rounded-2xl bg-white p-4 ring-1 ring-line lg:col-span-1">
             <p className="text-sm text-slate-500">Valeur du stock (prix d&apos;achat)</p>
             <p className="text-2xl font-bold tabular-nums">{euros(value)}</p>
           </div>
         )}
       </div>
-      <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+      <ul className="dense-list divide-y divide-line overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-line">
         {rows.map((r) => (
           <li key={r.id} className="flex min-h-16 items-center gap-3 px-4 py-3">
             <Link href={`/catalogue/${r.id}`} className="min-w-0 flex-1">
@@ -142,7 +142,7 @@ async function SerialList({ ctx, q, tz }: { ctx: Ctx; q: string; tz: string }) {
       {rows.map((s) => {
         const st = SERIAL_STATUS[s.status];
         return (
-          <li key={s.id} className="glass rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+          <li key={s.id} className="glass rounded-2xl bg-white p-4 ring-1 ring-line">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-[15px] font-bold">{s.serial}</span>
               <span className={cx("rounded-full px-2.5 py-0.5 text-xs font-bold ring-1", st.cls)}>{st.label}</span>
@@ -219,7 +219,7 @@ async function SalesList({ ctx, tz, period }: { ctx: Ctx; tz: string; period: st
             key={x.key}
             href={`/stock?vue=ventes&periode=${x.key}`}
             aria-current={x.key === p ? "page" : undefined}
-            className={cx("flex h-9 items-center rounded-full px-3 text-sm font-bold", x.key === p ? "bg-brand-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200")}
+            className={cx("flex h-9 items-center rounded-full px-3 text-sm font-bold", x.key === p ? "bg-brand-600 text-white" : "bg-white text-slate-600 ring-1 ring-line")}
           >
             {x.label}
           </Link>
@@ -232,7 +232,7 @@ async function SalesList({ ctx, tz, period }: { ctx: Ctx; tz: string; period: st
           <p className="mb-3 text-sm text-slate-600">
             {euros(total)} HT facturés sur {rows.length} article{rows.length > 1 ? "s" : ""} du catalogue, avoirs déduits.
           </p>
-          <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+          <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-line">
             {rows.map((r) => (
               <li key={r.itemId}>
                 <Link href={`/catalogue/${r.itemId}`} className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-slate-50">

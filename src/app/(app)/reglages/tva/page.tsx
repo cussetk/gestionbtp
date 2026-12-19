@@ -52,7 +52,7 @@ export default async function TaxSettingsPage() {
             : "Le taux par défaut est appliqué aux nouvelles lignes ; chaque article pourra avoir son propre taux."
         }
       >
-        <ul className={cx("divide-y divide-slate-100 overflow-hidden rounded-xl ring-1 ring-slate-200", franchise && "opacity-60")}>
+        <ul className={cx("divide-y divide-line overflow-hidden rounded-xl ring-1 ring-line", franchise && "opacity-60")}>
           {active.map((r) => (
             <li key={r.id} className="p-3">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">

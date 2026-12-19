@@ -23,7 +23,7 @@ export default async function ImportReviewPage({ params }: PageProps<"/catalogue
   const draft = imp.status === "brouillon";
 
   return (
-    <div className="lg:max-w-6xl">
+    <div>
       <PageHeader
         back={draft ? "/catalogue/importer" : "/catalogue"}
         title={draft ? "Relisez avant d'importer" : "Import de grille"}
@@ -74,7 +74,7 @@ export default async function ImportReviewPage({ params }: PageProps<"/catalogue
               <p className="text-[15px]">Import abandonné : le catalogue n&apos;a pas été modifié.</p>
             </Card>
           )}
-          <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
+          <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white ring-1 ring-line">
             {imp.rows.map((r) => (
               <li key={r.key} className={cx("flex items-center gap-3 px-4 py-2.5", r.action === "ignorer" && "text-slate-400")}>
                 <span className="min-w-0 flex-1">

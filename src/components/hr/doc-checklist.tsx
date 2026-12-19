@@ -17,7 +17,7 @@ const PILL: Record<DocStatus, string> = {
   bientot: "bg-amber-50 text-amber-900 ring-amber-200",
   expire: "bg-red-50 text-red-800 ring-red-200",
   manquant: "bg-slate-100 text-slate-700 ring-slate-300",
-  non_concerne: "bg-slate-50 text-slate-500 ring-slate-200",
+  non_concerne: "bg-slate-50 text-slate-500 ring-line",
 };
 
 const DOT: Record<DocStatus, string> = {
@@ -76,7 +76,7 @@ export function DocChecklist({
         </p>
         {canEdit && <DocButton owner={owner} kind={kind} today={today} label="Ajouter un document" variant="primary" testId="doc-add" />}
       </div>
-      <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+      <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-white ring-1 ring-line">
         {rows.map((r) => {
           const d = r.doc && !r.doc.notApplicable ? r.doc : null;
           return (

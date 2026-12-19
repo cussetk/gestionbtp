@@ -127,7 +127,7 @@ export default async function ContractPage({ params }: PageProps<"/contrats/[id]
           {d.equipments.length === 0 ? (
             <Card className="text-sm text-slate-500">Aucun appareil rattaché.</Card>
           ) : (
-            <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
+            <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white ring-1 ring-line">
               {d.equipments.map((e) => (
                 <li key={e.id}>
                   <Link href={`/parc/${e.id}`} className="block px-4 py-3 hover:bg-slate-50">
@@ -145,7 +145,7 @@ export default async function ContractPage({ params }: PageProps<"/contrats/[id]
           {d.visits.length === 0 ? (
             <Card className="text-sm text-slate-500">Aucune visite pour l&apos;instant.</Card>
           ) : (
-            <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
+            <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white ring-1 ring-line">
               {d.visits.map((v) => (
                 <li key={v.id}>
                   <Link href={`/interventions/${v.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-slate-50">
@@ -166,7 +166,7 @@ export default async function ContractPage({ params }: PageProps<"/contrats/[id]
               {d.invoices.length === 0 ? (
                 <Card className="text-sm text-slate-500">Aucune facture préparée.</Card>
               ) : (
-                <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
+                <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white ring-1 ring-line">
                   {d.invoices.map((i) => (
                     <li key={i.id}>
                       <Link href={`/documents/${i.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-slate-50">

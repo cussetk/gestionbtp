@@ -157,7 +157,7 @@ function CreateMenu({ user }: { user: ShellUser }) {
       <summary className="flex h-10 cursor-pointer list-none items-center gap-2 rounded-lg bg-brand-600 px-4 font-bold text-white hover:bg-brand-700 [&::-webkit-details-marker]:hidden">
         <Icon name="plus" className="size-5" /> Créer
       </summary>
-      <ul className="absolute right-0 z-50 mt-2 w-56 overflow-hidden rounded-xl bg-white py-1 shadow-lg ring-1 ring-slate-200">
+      <ul className="absolute right-0 z-50 mt-2 w-56 overflow-hidden rounded-xl bg-white py-1 shadow-lg ring-1 ring-line">
         {entries
           .filter((e) => e.show)
           .map((e) => (
@@ -183,17 +183,17 @@ function CreateMenu({ user }: { user: ShellUser }) {
 export function TopBar({ user }: { user: ShellUser }) {
   return (
     <div
-      className="glass-bar sticky top-0 z-30 hidden box-content h-16 items-center gap-4 border-b border-white/80 px-6 shadow-[0_10px_30px_-24px_rgb(11_116_168/0.4)] md:flex lg:px-8"
+      className="glass-bar sticky top-0 z-30 hidden box-content h-16 items-center gap-4 border-b border-line px-6 md:flex lg:px-7 2xl:px-9"
       style={{ paddingTop: "env(safe-area-inset-top)" }}
     >
-      <Form action="/clients" className="relative max-w-xl flex-1">
+      <Form action="/clients" className="relative max-w-2xl flex-1">
         <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-slate-400" />
         <input
           type="search"
           name="q"
-          placeholder="Rechercher un client, un téléphone, une adresse…"
+          placeholder="Rechercher un client, un téléphone, une adresse, un n° de devis…"
           aria-label="Rechercher"
-          className="h-10 w-full rounded-lg border border-slate-200 bg-surface pl-11 pr-3 text-[15px] focus:border-brand-500 focus:bg-white focus:outline-none"
+          className="h-10 w-full rounded-lg border border-line bg-surface pl-11 pr-3 text-[15px] focus:border-brand-500 focus:bg-white focus:outline-none"
         />
       </Form>
       <div className="ml-auto flex items-center gap-2">

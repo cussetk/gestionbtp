@@ -76,7 +76,7 @@ function LeaveFields({
         </div>
       </div>
       {days !== null && (
-        <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm ring-1 ring-slate-200" data-testid="leave-days">
+        <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm ring-1 ring-line" data-testid="leave-days">
           <strong>{formatDaysX10(days)}</strong> ouvrables décomptés (lundi au samedi, jours fériés exclus).
         </p>
       )}

@@ -27,7 +27,7 @@ export default async function NotificationSettings() {
       {devices.length > 0 && (
         <>
           <SectionTitle>Mes appareils</SectionTitle>
-          <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70" data-testid="devices">
+          <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-line" data-testid="devices">
             {devices.map((d) => (
               <li key={d.id} className="flex items-center gap-3 px-4 py-3 text-sm">
                 <span className="flex-1">

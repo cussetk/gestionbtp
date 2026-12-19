@@ -146,10 +146,10 @@ function QuickClientForm({ initialName, onCreated, onCancel }: { initialName: st
     });
   }
   return (
-    <div className="space-y-3 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200" data-testid="quick-client">
+    <div className="space-y-3 rounded-xl bg-slate-50 p-3 ring-1 ring-line" data-testid="quick-client">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-bold">Nouveau client</p>
-        <div role="radiogroup" aria-label="Type de client" className="inline-flex rounded-lg bg-white p-0.5 text-sm ring-1 ring-slate-200">
+        <div role="radiogroup" aria-label="Type de client" className="inline-flex rounded-lg bg-white p-0.5 text-sm ring-1 ring-line">
           {(["particulier", "professionnel"] as const).map((t) => (
             <button key={t} type="button" role="radio" aria-checked={type === t} onClick={() => setType(t)} className={cx("min-h-9 rounded-md px-3", type === t ? "bg-brand-600 font-bold text-white" : "text-slate-600")}>
               {t === "particulier" ? "Particulier" : "Professionnel"}
@@ -200,7 +200,7 @@ function ClientPicker({ value, onChange }: { value: ClientOption | null; onChang
 
   if (value) {
     return (
-      <div className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2.5 ring-1 ring-slate-200">
+      <div className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2.5 ring-1 ring-line">
         <Icon name={value.type === "professionnel" ? "building" : "user"} className="size-5 text-slate-500" />
         <span className="min-w-0 flex-1">
           <span className="block font-bold">{value.name}</span>
@@ -243,7 +243,7 @@ function ClientPicker({ value, onChange }: { value: ClientOption | null; onChang
           <span className="sm:hidden">Nouveau</span>
         </button>
       </div>
-      <ul className="mt-2 max-h-72 divide-y divide-slate-100 overflow-y-auto rounded-xl ring-1 ring-slate-200" aria-busy={pending}>
+      <ul className="mt-2 max-h-72 divide-y divide-line overflow-y-auto rounded-xl ring-1 ring-line" aria-busy={pending}>
         {results.map((c) => (
           <li key={c.id}>
             <button type="button" onClick={() => onChange(c)} className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left hover:bg-slate-50 active:bg-slate-100">
@@ -301,7 +301,7 @@ function CatalogPicker({ onPick, onClose }: { onPick: (item: CatalogResult) => v
             Ajouté : {added}
           </p>
         )}
-        <ul className="mt-2 flex-1 divide-y divide-slate-100 overflow-y-auto" aria-busy={pending}>
+        <ul className="mt-2 flex-1 divide-y divide-line overflow-y-auto" aria-busy={pending}>
           {results.map((i) => (
             <li key={i.id}>
               <button
@@ -659,7 +659,7 @@ export function DocumentEditor({
         </div>
       )}
 
-      <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+      <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
         <div className="grid gap-4 lg:grid-cols-2">
           <div>
             <p className="mb-1.5 text-sm font-medium text-slate-700">Client *</p>
@@ -741,7 +741,7 @@ export function DocumentEditor({
             );
           }
           return (
-            <div key={l.key} className={cx("glass rounded-2xl bg-white p-3 ring-1", bad ? "ring-red-300" : "ring-slate-200")}>
+            <div key={l.key} className={cx("glass rounded-2xl bg-white p-3 ring-1", bad ? "ring-red-300" : "ring-line")}>
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <input
@@ -819,7 +819,7 @@ export function DocumentEditor({
         })}
 
         {initial.deductions.map((d, i) => (
-          <div key={i} className="flex items-center gap-3 rounded-2xl bg-slate-50 px-4 py-3 text-sm ring-1 ring-slate-200">
+          <div key={i} className="flex items-center gap-3 rounded-2xl bg-slate-50 px-4 py-3 text-sm ring-1 ring-line">
             <span className="flex-1 text-slate-600">{d.designation}</span>
             <span className="font-bold tabular-nums">{euros(d.totalHtCents)}</span>
           </div>
@@ -855,7 +855,7 @@ export function DocumentEditor({
       )}
 
       <section className="grid gap-4 lg:grid-cols-[1fr_20rem]">
-        <div className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+        <div className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium text-slate-700">Texte imprimé sur {label.article}</span>
             <textarea className="input" rows={2} value={h.publicNotes} onChange={(e) => change({ publicNotes: e.target.value })} placeholder="Conditions particulières, accès, délais…" />
@@ -873,7 +873,7 @@ export function DocumentEditor({
             Les mentions légales (identité, assurance décennale, conditions de paiement, pénalités) sont ajoutées automatiquement à partir de vos réglages.
           </p>
         </div>
-        <dl className="space-y-1.5 self-start glass rounded-2xl bg-white p-4 text-[15px] ring-1 ring-slate-200">
+        <dl className="space-y-1.5 self-start glass rounded-2xl bg-white p-4 text-[15px] ring-1 ring-line">
           {totals.discountCents > 0 && (
             <>
               <div className="flex justify-between text-sm text-slate-600">
@@ -897,7 +897,7 @@ export function DocumentEditor({
                 <dd className="tabular-nums">{euros(v.vatCents)}</dd>
               </div>
             ))}
-          <div className="flex justify-between border-t border-slate-200 pt-2 text-lg font-bold">
+          <div className="flex justify-between border-t border-line pt-2 text-lg font-bold">
             <dt>{franchise ? "Total" : "Total TTC"}</dt>
             <dd className="tabular-nums">{euros(franchise ? totals.totalHtCents : totals.totalTtcCents)}</dd>
           </div>
@@ -910,7 +910,7 @@ export function DocumentEditor({
             ) : null,
           )}
           {totals.deductionCents + totals.primeCents > 0 && (
-            <div className="flex justify-between border-t border-slate-200 pt-2 font-bold text-brand-800">
+            <div className="flex justify-between border-t border-line pt-2 font-bold text-brand-800">
               <dt>{type === "devis" ? "Reste à charge du client" : "Net à payer"}</dt>
               <dd className="tabular-nums">{euros(totals.netToPayCents)}</dd>
             </div>
@@ -918,8 +918,8 @@ export function DocumentEditor({
         </dl>
       </section>
 
-      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur md:sticky md:bottom-4 md:rounded-2xl md:border md:shadow-lg">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2">
+      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-line bg-white/95 px-4 py-3 backdrop-blur md:sticky md:bottom-4 md:rounded-2xl md:border md:shadow-lg">
+        <div className="flex flex-wrap items-center gap-2">
           <p className="flex w-full items-baseline justify-between gap-3 text-sm text-slate-600 sm:block sm:w-auto sm:min-w-0 sm:flex-1" role="status">
             <span className="whitespace-nowrap font-bold text-ink">
               {euros(franchise ? totals.totalHtCents : totals.totalTtcCents)}
@@ -994,7 +994,7 @@ function LineExtras({
   const level = marginLevel(rateBp, target);
   const badCost = !!line.cost.trim() && parseEuros(line.cost) === null;
   return (
-    <div className="mt-2 flex flex-wrap items-end gap-2 border-t border-dashed border-slate-200 pt-2">
+    <div className="mt-2 flex flex-wrap items-end gap-2 border-t border-dashed border-line pt-2">
       {!line.itemId && (
         <label className="min-w-[9rem] flex-1 sm:flex-none">
           <span className="mb-0.5 block text-xs text-slate-500">Nature</span>
@@ -1186,7 +1186,7 @@ function OptionsSection({
         const err = optionValueError(o);
         const effect = optionEffect(o);
         return (
-          <div key={o.key} className="glass rounded-2xl bg-white p-4 ring-1 ring-slate-200" data-option={o.kind}>
+          <div key={o.key} className="glass rounded-2xl bg-white p-4 ring-1 ring-line" data-option={o.kind}>
             <div className="mb-3 flex items-center gap-2">
               <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-sm font-bold text-brand-800">{OPTION_KINDS[o.kind].label}</span>
               <span className="min-w-0 flex-1 truncate text-xs text-slate-500">

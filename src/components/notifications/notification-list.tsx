@@ -18,7 +18,7 @@ function ago(d: Date, now: Date, tz: string): string {
 export function NotificationList({ list, tz }: { list: Item[]; tz: string }) {
   const now = new Date();
   return (
-    <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70" data-testid="notifications">
+    <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-line" data-testid="notifications">
       {list.map((n) => {
         const t = notificationType(n.type);
         return (

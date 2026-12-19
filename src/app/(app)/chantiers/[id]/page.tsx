@@ -132,7 +132,7 @@ export default async function JobPage({ params }: PageProps<"/chantiers/[id]">) 
           {j.labour.length === 0 ? (
             <Card className="text-sm text-slate-500">Aucune intervention terminée rattachée à ce chantier.</Card>
           ) : (
-            <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
+            <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white ring-1 ring-line">
               {j.labour.map((l) => (
                 <li key={l.id}>
                   <Link href={`/interventions/${l.id}`} className="block px-4 py-3 hover:bg-slate-50">
@@ -161,7 +161,7 @@ export default async function JobPage({ params }: PageProps<"/chantiers/[id]">) 
           {j.manual.length === 0 ? (
             <Card className="text-sm text-slate-500">Heures hors intervention, déplacement, location, sous-traitance sans facture…</Card>
           ) : (
-            <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
+            <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white ring-1 ring-line">
               {j.manual.map((m) => (
                 <li key={m.id} className="flex items-center gap-3 px-4 py-3">
                   <span className="min-w-0 flex-1">
@@ -187,7 +187,7 @@ export default async function JobPage({ params }: PageProps<"/chantiers/[id]">) 
           {j.equipment.length === 0 ? (
             <Card className="text-sm text-slate-500">Groupe électrogène, nacelle, véhicule… mis à disposition de ce chantier : leur coût par jour s&apos;ajoute ici.</Card>
           ) : (
-            <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200" data-testid="job-equipment">
+            <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white ring-1 ring-line" data-testid="job-equipment">
               {j.equipment.map((x) => (
                 <li key={x.id} className="flex items-center gap-3 px-4 py-3">
                   <span className="min-w-0 flex-1">
@@ -213,7 +213,7 @@ export default async function JobPage({ params }: PageProps<"/chantiers/[id]">) 
               </Link>
             </Card>
           ) : (
-            <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
+            <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white ring-1 ring-line">
               {j.purchases.map((p) => (
                 <li key={p.id}>
                   <Link href={`/factures-achat/${p.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
@@ -241,7 +241,7 @@ export default async function JobPage({ params }: PageProps<"/chantiers/[id]">) 
           {j.stock.length === 0 ? (
             <Card className="text-sm text-slate-500">Aucune sortie de stock pour ce chantier.</Card>
           ) : (
-            <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
+            <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white ring-1 ring-line">
               {j.stock.map((s, i) => (
                 <li key={i} className="flex items-center gap-3 px-4 py-3">
                   <span className="min-w-0 flex-1">
@@ -260,7 +260,7 @@ export default async function JobPage({ params }: PageProps<"/chantiers/[id]">) 
           {(j.invoices.length > 0 || j.credits.length > 0) && (
             <>
               <SectionTitle>Facturation</SectionTitle>
-              <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200">
+              <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white ring-1 ring-line">
                 {[...j.invoices, ...j.credits].map((d) => (
                   <li key={d.id}>
                     <Link href={`/documents/${d.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">

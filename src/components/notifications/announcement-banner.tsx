@@ -44,7 +44,7 @@ export function AnnouncementBanners({ banners }: { banners: Banner[] }) {
         const service = b.kind === "service";
         return (
           <div key={b.id} className={cx("border-b px-4 py-2.5 text-sm md:px-6 lg:px-8", service ? "border-red-200 bg-red-50 text-red-950" : "border-sky-200 bg-sky-50 text-sky-950")}>
-            <div className="mx-auto flex max-w-2xl items-start gap-3 md:max-w-4xl lg:max-w-6xl">
+            <div className="flex items-start gap-3">
               <Icon name={service ? "alert" : "bell"} className={cx("mt-0.5 size-4 shrink-0", service ? "text-red-600" : "text-sky-700")} />
               <p className="min-w-0 flex-1">
                 <b>{b.title}</b> <span className="opacity-90">{b.body}</span>{" "}

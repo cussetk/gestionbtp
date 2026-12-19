@@ -146,7 +146,7 @@ export function ImportReview({
 
   return (
     <div className="space-y-4 pb-28 md:pb-4">
-      <section className="grid gap-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 sm:grid-cols-3 lg:p-6">
+      <section className="grid gap-4 glass rounded-2xl bg-white p-4 ring-1 ring-line sm:grid-cols-3 lg:p-6">
         <label className="block">
           <span className="mb-1.5 block text-sm font-medium text-slate-700">Coefficient des nouveaux articles</span>
           <input className="input" inputMode="decimal" value={coefText} onChange={(e) => setCoefText(e.target.value)} aria-invalid={!coef || undefined} />
@@ -195,7 +195,7 @@ export function ImportReview({
             aria-pressed={filter === key}
             className={cx(
               "flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-bold",
-              filter === key ? "bg-glacier-950 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200",
+              filter === key ? "bg-glacier-950 text-white" : "bg-white text-slate-600 ring-1 ring-line",
               key === "verifier" && counts.verifier > 0 && filter !== key && "text-amber-800 ring-amber-300",
             )}
           >
@@ -239,7 +239,7 @@ export function ImportReview({
               key={r.key}
               className={cx(
                 "glass rounded-2xl bg-white p-3 ring-1 lg:grid lg:grid-cols-[auto_minmax(0,1fr)_8rem_7rem_9rem_minmax(0,14rem)] lg:items-center lg:gap-3",
-                invalid ? "ring-red-300" : needsCheck(r) && included ? "ring-amber-300" : "ring-slate-200",
+                invalid ? "ring-red-300" : needsCheck(r) && included ? "ring-amber-300" : "ring-line",
                 !included && "opacity-60",
               )}
             >
@@ -330,7 +330,7 @@ export function ImportReview({
       )}
 
       <div
-        className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur md:sticky md:bottom-4 md:rounded-2xl md:border md:shadow-lg"
+        className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-line bg-white/95 px-4 py-3 backdrop-blur md:sticky md:bottom-4 md:rounded-2xl md:border md:shadow-lg"
       >
         <FormError message={error ?? undefined} />
         <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">

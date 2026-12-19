@@ -22,7 +22,7 @@ export function TaxRegimeForm({ vatRegime, vatOnDebits }: { vatRegime: "reel" | 
             key={o.value}
             className={cx(
               "flex cursor-pointer gap-3 rounded-xl p-3 ring-1",
-              regime === o.value ? "bg-brand-50 ring-2 ring-brand-500" : "bg-white ring-slate-200",
+              regime === o.value ? "bg-brand-50 ring-2 ring-brand-500" : "bg-white ring-line",
             )}
           >
             <input
@@ -76,7 +76,7 @@ export function TaxRateForm({
   const e = state.errors ?? {};
   const v = state.values;
   return (
-    <form action={action} className="space-y-3 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+    <form action={action} className="space-y-3 rounded-xl bg-slate-50 p-3 ring-1 ring-line">
       <input type="hidden" name="id" value={initial?.id ?? ""} />
       <FormError message={e._form} />
       <SavedNotice text={state.ok} />

@@ -71,7 +71,7 @@ export function CostRevenueChart({
         <div className="relative min-w-0 flex-1">
           <div className="pointer-events-none absolute inset-x-0" style={{ height }}>
             {ticks.map((t, i) => (
-              <div key={t} className={cx("absolute inset-x-0 border-t", i === 2 ? "border-slate-300" : "border-dashed border-slate-200")} style={{ top: (i / 2) * height }} />
+              <div key={t} className={cx("absolute inset-x-0 border-t", i === 2 ? "border-slate-300" : "border-dashed border-line")} style={{ top: (i / 2) * height }} />
             ))}
           </div>
           <div className="relative flex items-end gap-1 sm:gap-2" style={{ height }}>

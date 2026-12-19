@@ -32,7 +32,7 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
             key={k}
             href={k === "actifs" ? "/contrats" : `/contrats?filtre=${k}`}
             aria-current={k === filter ? "page" : undefined}
-            className={cx("flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-bold", k === filter ? "bg-glacier-950 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200")}
+            className={cx("flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-bold", k === filter ? "bg-glacier-950 text-white" : "bg-white text-slate-600 ring-1 ring-line")}
           >
             {l}
             {n != null && n > 0 && <span className={cx("rounded-full px-1.5 text-xs", k === filter ? "bg-white/20" : "bg-amber-100 text-amber-900")}>{n}</span>}
@@ -45,7 +45,7 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
           clients entretenus chaque année sont aussi retrouvés à la reprise de l&apos;historique.
         </EmptyState>
       ) : (
-        <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+        <ul className="dense-list divide-y divide-line overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-line">
           {rows.map((c) => (
             <li key={c.id}>
               <Link href={`/contrats/${c.id}`} className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-slate-50">

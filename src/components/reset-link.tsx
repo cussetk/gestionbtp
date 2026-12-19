@@ -32,7 +32,7 @@ export function ResetLinkPanel({ action, fields, who }: { action: (prev: State, 
           <p className="text-sm text-slate-700">
             Transmettez ce lien à {who} : valable 24 h, une seule fois. Ses sessions ouvertes seront fermées quand le mot de passe changera.
           </p>
-          <p className="break-all rounded-lg bg-white px-3 py-2 font-mono text-xs ring-1 ring-slate-200">{state.url}</p>
+          <p className="break-all rounded-lg bg-white px-3 py-2 font-mono text-xs ring-1 ring-line">{state.url}</p>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"

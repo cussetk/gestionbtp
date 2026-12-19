@@ -118,7 +118,7 @@ export function HistoryStart({ defaults }: { defaults: Defaults }) {
 
   return (
     <div className="space-y-4">
-      <section className="space-y-3 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+      <section className="space-y-3 glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
         <label htmlFor="source" className="block text-[17px] font-bold">
           De quel logiciel viennent vos documents ?
         </label>
@@ -129,13 +129,13 @@ export function HistoryStart({ defaults }: { defaults: Defaults }) {
             </option>
           ))}
         </select>
-        <div className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+        <div className="rounded-xl bg-slate-50 p-3 ring-1 ring-line">
           <p className="mb-1 text-sm font-bold text-slate-600">Comment exporter</p>
           <HowTo source={source} />
         </div>
       </section>
 
-      <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+      <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
         <div>
           <h2 className="text-[17px] font-bold">Fichier exporté</h2>
           <p className="mt-0.5 text-sm text-slate-500">Excel (.xlsx), CSV ou TXT. Le fichier est lu sur votre appareil : rien n&apos;est enregistré avant votre validation.</p>
@@ -207,7 +207,7 @@ export function HistoryStart({ defaults }: { defaults: Defaults }) {
                 </div>
               );
               return g.key === "lignes" ? (
-                <details key={g.key} open={hasLines} className="rounded-xl ring-1 ring-slate-200">
+                <details key={g.key} open={hasLines} className="rounded-xl ring-1 ring-line">
                   <summary className="cursor-pointer px-3 py-3 text-sm font-bold text-slate-700">{g.label}</summary>
                   <div className="px-3 pb-3">{body}</div>
                 </details>
@@ -219,7 +219,7 @@ export function HistoryStart({ defaults }: { defaults: Defaults }) {
               );
             })}
 
-            <div className="space-y-2 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+            <div className="space-y-2 rounded-xl bg-slate-50 p-3 ring-1 ring-line">
               <label className="flex items-start gap-3 text-sm">
                 <input type="checkbox" className="mt-0.5 size-5" checked={unknownPaidAsPaid} onChange={(e) => setUnknownPaidAsPaid(e.target.checked)} />
                 <span>
@@ -251,7 +251,7 @@ export function HistoryStart({ defaults }: { defaults: Defaults }) {
                     {result.skipped.length > 0 && `, ${result.skipped.length} ligne${result.skipped.length > 1 ? "s" : ""} écartée${result.skipped.length > 1 ? "s" : ""}`}.
                     {assumed > 0 && ` ${assumed} facture${assumed > 1 ? "s" : ""} sans information de règlement.`}
                   </p>
-                  <div className="overflow-x-auto rounded-xl ring-1 ring-slate-200">
+                  <div className="overflow-x-auto rounded-xl ring-1 ring-line">
                     <table className="w-full text-left text-sm">
                       <caption className="bg-slate-50 px-3 py-2 text-left text-xs font-bold text-slate-500">Aperçu des premiers documents</caption>
                       <thead className="bg-slate-50 text-xs text-slate-500">
@@ -263,7 +263,7 @@ export function HistoryStart({ defaults }: { defaults: Defaults }) {
                           {hasLines && <th className="px-3 py-2 text-right">Lignes</th>}
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody className="divide-y divide-line">
                         {result.docs.slice(0, 6).map((d) => (
                           <tr key={d.key}>
                             <td className="px-3 py-2 font-medium">{d.number}</td>

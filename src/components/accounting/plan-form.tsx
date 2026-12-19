@@ -37,7 +37,7 @@ export function PlanForm({ settings, rates }: { settings: AccountingSettings; ra
           {state.ok}
         </p>
       )}
-      <section className="glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+      <section className="glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
         <h2 className="text-[17px] font-bold">Exercice</h2>
         <label className="mt-2 grid grid-cols-[1fr_12rem] items-center gap-3">
           <span className="text-sm text-slate-700">Début de l&apos;exercice comptable</span>
@@ -51,7 +51,7 @@ export function PlanForm({ settings, rates }: { settings: AccountingSettings; ra
         </label>
       </section>
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+        <section className="glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
           <h2 className="mb-1 text-[17px] font-bold">Comptes</h2>
           {(Object.keys(ACCOUNT_LABELS) as (keyof typeof ACCOUNT_LABELS)[]).map((k) => (
             <Row key={k} name={`a.${k}`} label={ACCOUNT_LABELS[k]} value={settings.accounts[k]} error={e[`a.${k}`]} />
@@ -66,13 +66,13 @@ export function PlanForm({ settings, rates }: { settings: AccountingSettings; ra
           )}
         </section>
         <section className="space-y-4">
-          <div className="glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+          <div className="glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
             <h2 className="mb-1 text-[17px] font-bold">Charges par catégorie d&apos;achat</h2>
             {(Object.keys(PURCHASE_ACCOUNT_LABELS) as (keyof typeof PURCHASE_ACCOUNT_LABELS)[]).map((k) => (
               <Row key={k} name={`p.${k}`} label={PURCHASE_ACCOUNT_LABELS[k]} value={settings.accounts.purchases[k]} error={e[`p.${k}`]} />
             ))}
           </div>
-          <div className="glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+          <div className="glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
             <h2 className="mb-1 text-[17px] font-bold">Journaux</h2>
             {JOURNALS.map(([k, l]) => (
               <div key={k} className="grid grid-cols-[6rem_5rem_1fr] items-center gap-2 py-1.5">

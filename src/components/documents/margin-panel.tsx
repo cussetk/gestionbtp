@@ -85,7 +85,7 @@ export function MarginPanel({
   const costShare = total.saleCents > 0 ? Math.min(100, Math.max(0, (total.costCents / total.saleCents) * 100)) : 0;
 
   return (
-    <section aria-labelledby="marge-titre" className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6" data-testid="margin-panel">
+    <section aria-labelledby="marge-titre" className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6" data-testid="margin-panel">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="marge-titre" className="text-[17px] font-bold">
           Rentabilité
@@ -151,7 +151,7 @@ export function MarginPanel({
       </div>
 
       {/* Remise globale pilotée par la marge */}
-      <div className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+      <div className="rounded-xl bg-slate-50 p-3 ring-1 ring-line">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <label htmlFor="remise-globale" className="font-bold">
             Remise globale
@@ -224,14 +224,14 @@ export function MarginPanel({
             ))}
           </div>
         </div>
-        <div className="hidden grid-cols-[minmax(0,1fr)_7rem_7rem_7rem_9rem] gap-3 border-b border-slate-200 pb-1 text-xs text-slate-500 sm:grid">
+        <div className="hidden grid-cols-[minmax(0,1fr)_7rem_7rem_7rem_9rem] gap-3 border-b border-line pb-1 text-xs text-slate-500 sm:grid">
           <span />
           <span className="text-right">Vente HT</span>
           <span className="text-right">Coût</span>
           <span className="text-right">Marge</span>
           <span className="text-right">Taux de marque</span>
         </div>
-        <ul className="divide-y divide-slate-100" data-testid="margin-rows">
+        <ul className="divide-y divide-line" data-testid="margin-rows">
           {rows.map((r) => {
             const lv = LEVEL[marginLevel(r.rateBp, target)];
             const w = r.rateBp === null ? 0 : Math.max(0, Math.min(100, r.rateBp / 100));

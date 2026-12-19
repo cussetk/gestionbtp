@@ -61,9 +61,9 @@ export default async function SettingsHome() {
       </section>
 
       {advice.length > 0 && (
-        <section className="mt-4 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-6">
+        <section className="mt-4 glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
           <h2 className="text-[17px] font-bold">Recommandé</h2>
-          <ul className="mt-2 divide-y divide-slate-100">
+          <ul className="mt-2 divide-y divide-line">
             {advice.map((i) => (
               <li key={i.key}>
                 <Link href={i.href} className="flex items-center gap-3 py-3 hover:text-brand-700">
@@ -80,7 +80,7 @@ export default async function SettingsHome() {
       )}
 
       {/* Téléphone : accès aux rubriques (sur ordinateur, elles sont à gauche). */}
-      <ul className="mt-4 divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white ring-1 ring-slate-200 lg:hidden">
+      <ul className="mt-4 divide-y divide-line overflow-hidden glass rounded-2xl bg-white ring-1 ring-line lg:hidden">
         {SETTINGS_SECTIONS.slice(1).map((s) => (
           <li key={s.href}>
             <Link href={s.href} className="flex min-h-16 items-center gap-3 px-4 py-3 active:bg-slate-50">

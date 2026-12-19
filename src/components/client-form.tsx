@@ -15,7 +15,7 @@ export function ClientForm({ mode, initial }: { mode: "create" | "update"; initi
   const val = (k: string) => v[k] ?? "";
 
   return (
-    <form action={action} className="space-y-4 lg:max-w-2xl" noValidate>
+    <form action={action} className="space-y-4" noValidate>
       <input type="hidden" name="mode" value={mode} />
       <input type="hidden" name="id" value={val("id")} />
       {/* Le type est porté par un champ caché : la remise à zéro automatique du formulaire
@@ -81,7 +81,7 @@ export function ClientForm({ mode, initial }: { mode: "create" | "update"; initi
         <TextInput name="email" type="email" autoComplete="email" inputMode="email" defaultValue={val("email")} error={e.email} />
       </Field>
 
-      <div className="space-y-4 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
+      <div className="space-y-4 rounded-2xl bg-slate-50 p-3 ring-1 ring-line">
         <p className="text-sm font-bold text-slate-700">Adresse de facturation</p>
         <Field label="Adresse" name="addressLine1" error={e.addressLine1}>
           <TextInput name="addressLine1" autoComplete="address-line1" defaultValue={val("addressLine1")} error={e.addressLine1} />

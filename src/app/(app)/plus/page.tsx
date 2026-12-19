@@ -34,9 +34,9 @@ export default async function MorePage() {
     { href: "/fluides", label: "Fluides frigorigènes", hint: "Bouteilles, registre, bilan annuel", icon: "drop", ready: true, show: can(session, "fluides.registre") },
   ];
   return (
-    <div className="lg:max-w-3xl">
+    <div>
       <PageHeader title="Plus" subtitle={session.orgName} />
-      <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+      <ul className="dense-list divide-y divide-line overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-line">
         {entries
           .filter((e) => e.show)
           .map((e) => {

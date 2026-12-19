@@ -9,7 +9,7 @@ export function ShareLink({ link, message, subject, email }: { link: string; mes
   const text = `${message}\n${link}`;
   return (
     <div className="space-y-2">
-      <p className="break-all rounded-xl bg-slate-50 px-3 py-2 font-mono text-xs ring-1 ring-slate-200" data-testid="invite-link">
+      <p className="break-all rounded-xl bg-slate-50 px-3 py-2 font-mono text-xs ring-1 ring-line" data-testid="invite-link">
         {link}
       </p>
       <div className="grid gap-2">

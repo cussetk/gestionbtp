@@ -97,7 +97,7 @@ export default async function CatalogPage({ searchParams }: PageProps<"/catalogu
             aria-current={kind === t.key ? "page" : undefined}
             className={cx(
               "flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-bold",
-              kind === t.key ? "bg-glacier-950 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50",
+              kind === t.key ? "bg-glacier-950 text-white" : "bg-white text-slate-600 ring-1 ring-line hover:bg-slate-50",
             )}
           >
             {t.label} <span className={cx("tabular-nums", kind === t.key ? "text-glacier-300" : "text-slate-400")}>{t.n}</span>
@@ -136,7 +136,7 @@ export default async function CatalogPage({ searchParams }: PageProps<"/catalogu
         )
       ) : (
         <>
-          <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 lg:hidden">
+          <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-line lg:hidden">
             {items.map((i) => (
               <li key={i.id}>
                 <Link href={`/catalogue/${i.id}`} className="flex min-h-16 items-center gap-3 px-4 py-3 active:bg-slate-50">
@@ -155,9 +155,9 @@ export default async function CatalogPage({ searchParams }: PageProps<"/catalogu
             ))}
           </ul>
 
-          <div className="hidden overflow-hidden rounded-xl bg-white ring-1 ring-slate-200 lg:block">
+          <div className="hidden overflow-hidden rounded-xl bg-white ring-1 ring-line lg:block">
             <table className="w-full text-left text-[15px]">
-              <thead className="border-b border-slate-200 bg-slate-50 text-sm text-slate-500">
+              <thead className="border-b border-line bg-slate-50 text-sm text-slate-500">
                 <tr>
                   <th scope="col" className="px-5 py-3 font-bold">Désignation</th>
                   <th scope="col" className="px-5 py-3 font-bold">Famille</th>
@@ -168,7 +168,7 @@ export default async function CatalogPage({ searchParams }: PageProps<"/catalogu
                   <th scope="col" className="px-5 py-3 text-right font-bold">TVA</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-line">
                 {items.map((i) => (
                   <tr key={i.id} className="group hover:bg-brand-50/50">
                     <td className="px-5 py-3">

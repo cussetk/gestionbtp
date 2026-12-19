@@ -60,7 +60,7 @@ export function SeriesForm(props: {
   const invalid = !!error || !!startError;
 
   return (
-    <form action={action} className="space-y-3 glass rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:p-5">
+    <form action={action} className="space-y-3 glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-5">
       <input type="hidden" name="docType" value={props.docType} />
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="text-[16px] font-bold">{props.label}</h3>

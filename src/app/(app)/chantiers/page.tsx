@@ -34,7 +34,7 @@ export default async function JobsPage({ searchParams }: PageProps<"/chantiers">
             key={v.key}
             href={v.key === "en-cours" ? "/chantiers" : `/chantiers?vue=${v.key}`}
             aria-current={v.key === view ? "page" : undefined}
-            className={cx("flex h-10 shrink-0 items-center rounded-full px-4 text-sm font-bold", v.key === view ? "bg-glacier-950 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200")}
+            className={cx("flex h-10 shrink-0 items-center rounded-lg px-3.5 text-sm font-bold", v.key === view ? "bg-glacier-950 text-white" : "bg-white text-slate-600 ring-1 ring-line")}
           >
             {v.label}
           </Link>
@@ -68,14 +68,14 @@ async function List({ ctx, filter }: { ctx: Ctx; filter: JobFilter }) {
   return (
     <>
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <div className="glass rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+        <div className="glass rounded-2xl bg-white p-4 ring-1 ring-line">
           <p className="text-sm text-slate-500">Vendu HT</p>
           <p className="text-2xl font-bold tabular-nums">{euros(sold)}</p>
           <p className="text-xs text-slate-500">
             {rows.length} chantier{rows.length > 1 ? "s" : ""}
           </p>
         </div>
-        <div className="glass rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+        <div className="glass rounded-2xl bg-white p-4 ring-1 ring-line">
           <p className="text-sm text-slate-500">Coûts réels</p>
           <p className="text-2xl font-bold tabular-nums">{euros(costs)}</p>
         </div>
@@ -93,7 +93,7 @@ async function List({ ctx, filter }: { ctx: Ctx; filter: JobFilter }) {
           </Link>
         </p>
       )}
-      <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+      <ul className="dense-list divide-y divide-line overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-line">
         {rows.map((r) => {
           const pct = r.result.soldHtCents > 0 ? Math.min(100, Math.round((r.result.invoicedHtCents * 100) / r.result.soldHtCents)) : 0;
           return (
