@@ -30,6 +30,29 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Permissions-Policy", value: "camera=(self), geolocation=(self), microphone=()" },
+          // Force HTTPS pendant 2 ans (le navigateur refuse ensuite toute connexion en clair).
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+          // Dernier filet si une faille XSS passait : limite d'où le code et les données peuvent venir,
+          // interdit l'intégration dans une iframe, et empêche l'envoi de données vers un autre domaine.
+          // 'unsafe-inline' reste nécessaire (petit script de démarrage + styles en ligne) ; une version
+          // à nonce, sans 'unsafe-inline', est notée comme durcissement futur dans le rapport.
+          {
+            key: "Content-Security-Policy",
+            value: [
+              "default-src 'self'",
+              "script-src 'self' 'unsafe-inline'",
+              "style-src 'self' 'unsafe-inline'",
+              "img-src 'self' data: blob:",
+              "font-src 'self'",
+              "connect-src 'self'",
+              "worker-src 'self'",
+              "manifest-src 'self'",
+              "frame-ancestors 'none'",
+              "object-src 'none'",
+              "base-uri 'self'",
+              "form-action 'self'",
+            ].join("; "),
+          },
         ],
       },
       {
