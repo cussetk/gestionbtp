@@ -20,7 +20,7 @@ export default async function AdminVerification() {
   return (
     <Card className="p-5">
       <div className="mb-4 flex items-center gap-3">
-        <span className="grid size-11 place-items-center rounded-full bg-slate-900 text-white">
+        <span className="grid size-11 place-items-center rounded-full bg-glacier-950 text-white">
           <Icon name="key" />
         </span>
         <div>

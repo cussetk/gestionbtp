@@ -45,7 +45,7 @@ function Chips({ options, value, onChange, testId }: { options: { value: string;
               else next.add(o.value);
               onChange([...next]);
             }}
-            className={cx("inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-sm font-semibold ring-1 transition", on ? "bg-slate-900 text-white ring-slate-900" : "bg-white text-slate-700 ring-slate-200 hover:bg-slate-50")}
+            className={cx("inline-flex min-h-9 items-center gap-1 rounded-lg px-3 text-sm font-semibold ring-1 transition", on ? "bg-glacier-950 text-white ring-slate-900" : "bg-white text-slate-700 ring-line hover:bg-slate-50")}
           >
             {o.label}
             {o.n !== undefined && <span className="tabular-nums opacity-60">{o.n}</span>}
@@ -95,7 +95,7 @@ function OrgPicker({ orgs, value, onChange, label }: { orgs: SegmentOptions["org
     <div className="space-y-2">
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={label} aria-label={label} className="input min-h-10 py-1.5 text-sm" />
       {matches.length > 0 && (
-        <ul className="rounded-xl ring-1 ring-slate-200">
+        <ul className="rounded-xl ring-1 ring-line">
           {matches.map((o) => (
             <li key={o.id}>
               <button

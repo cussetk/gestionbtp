@@ -70,7 +70,7 @@ export default async function AdminSecurity() {
           {logins.length === 0 ? (
             <p className="text-sm text-slate-500">Rien pour l&apos;instant.</p>
           ) : (
-            <ul className="divide-y divide-slate-100 text-sm">
+            <ul className="divide-y divide-line text-sm">
               {logins.map((e) => (
                 <li key={e.id} className="flex items-center gap-3 py-2">
                   <span className="flex-1">

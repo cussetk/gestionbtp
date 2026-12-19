@@ -217,14 +217,14 @@ export function ActionItem({ href, icon, tone = "info", title, sub, verb }: { hr
  * Ruban de chiffres : cellules séparées par un filet, chiffre étroit lisible comme un manomètre.
  * S'adapte seul : 2 colonnes sur téléphone, toutes en ligne dès qu'il y a la place.
  */
-export function StatRibbon({ items, className }: { items: { label: ReactNode; value: ReactNode; unit?: string; sub?: ReactNode; href?: string; tone?: Tone }[]; className?: string }) {
+export function StatRibbon({ items, className }: { items: { label: ReactNode; value: ReactNode; unit?: string; sub?: ReactNode; href?: string; tone?: Tone; testId?: string }[]; className?: string }) {
   return (
     <div className={cx("glass grid grid-cols-2 overflow-hidden rounded-2xl bg-white ring-1 ring-line sm:[grid-template-columns:repeat(auto-fit,minmax(11rem,1fr))]", className)}>
       {items.map((it, i) => {
         const body = (
           <>
             <span className="block text-[13px] text-slate-500">{it.label}</span>
-            <span className={cx("num mt-0.5 block text-[28px] leading-none lg:text-[32px]", it.tone === "late" && "text-late", it.tone === "warn" && "text-warn", it.tone === "ok" && "text-ok")}>
+            <span className={cx("num mt-0.5 block whitespace-nowrap text-[28px] leading-none lg:text-[32px]", it.tone === "late" && "text-late", it.tone === "warn" && "text-warn", it.tone === "ok" && "text-ok")}>
               {it.value}
               {it.unit && <span className="ml-1 text-base font-semibold text-slate-500">{it.unit}</span>}
             </span>
@@ -233,11 +233,11 @@ export function StatRibbon({ items, className }: { items: { label: ReactNode; va
         );
         const cls = "block min-w-0 border-line px-4 py-3 [border-right-width:1px] [border-bottom-width:1px] lg:px-5";
         return it.href ? (
-          <Link key={i} href={it.href} className={cx(cls, "hover:bg-slate-50")}>
+          <Link key={i} href={it.href} className={cx(cls, "hover:bg-slate-50")} data-testid={it.testId}>
             {body}
           </Link>
         ) : (
-          <div key={i} className={cls}>
+          <div key={i} className={cls} data-testid={it.testId}>
             {body}
           </div>
         );

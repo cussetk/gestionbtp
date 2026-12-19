@@ -11,11 +11,11 @@ export function AnnouncesTabs() {
     { href: "/admin/segments", label: "Segments" },
   ];
   return (
-    <nav aria-label="Annonces" className="mb-4 flex w-fit gap-1 rounded-xl bg-slate-200/70 p-1">
+    <nav aria-label="Annonces" className="mb-4 flex w-fit gap-1 rounded-xl bg-white p-1 ring-1 ring-line">
       {tabs.map((t) => {
         const on = path === t.href || path.startsWith(`${t.href}/`);
         return (
-          <Link key={t.href} href={t.href} aria-current={on ? "page" : undefined} className={cx("flex min-h-10 items-center rounded-lg px-5 text-sm font-bold", on ? "bg-white text-slate-900 shadow-sm" : "text-slate-600")}>
+          <Link key={t.href} href={t.href} aria-current={on ? "page" : undefined} className={cx("flex min-h-10 items-center rounded-lg px-5 text-sm font-bold", on ? "bg-glacier-950 text-white" : "text-slate-600")}>
             {t.label}
           </Link>
         );

@@ -15,7 +15,7 @@ export default async function EditProspect({ params }: PageProps<"/admin/prospec
   if (!data) notFound();
   const p = data.prospect;
   return (
-    <div className="max-w-3xl">
+    <div>
       <PageHeader title={p.company} subtitle="Modifier la fiche" back={`/admin/prospection/${p.id}`} />
       <Card className="p-5">
         <ProspectForm id={p.id} defaults={{ company: p.company, contactName: p.contactName, phone: p.phone, email: p.email, city: p.city, trade: p.trade, size: p.size, website: p.website, siren: p.siren, source: p.source, stage: p.stage, priority: p.priority, planKey: p.planKey, usersEstimate: p.usersEstimate, nextAction: p.nextAction, nextActionOn: p.nextActionOn, notes: p.notes }} today={localDate("America/Guadeloupe")} />

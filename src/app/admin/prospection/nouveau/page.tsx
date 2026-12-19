@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Nouveau prospect" };
 export default async function NewProspect() {
   await requireAdmin("prospection");
   return (
-    <div className="max-w-3xl">
+    <div>
       <PageHeader title="Nouveau prospect" back="/admin/prospection/liste" />
       <Card className="p-5">
         <ProspectForm today={localDate("America/Guadeloupe")} />

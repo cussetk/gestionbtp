@@ -130,7 +130,7 @@ export default async function AdminOrgPage({ params }: PageProps<"/admin/[orgId]
       )}
 
       <SectionTitle>Comptes ({members.length})</SectionTitle>
-      <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+      <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-line">
         {members.map((m) => (
           <li key={m.userId} className="px-4 py-3 text-sm">
             <p className="font-medium">
@@ -155,7 +155,7 @@ export default async function AdminOrgPage({ params }: PageProps<"/admin/[orgId]
         ) : (
           <ul className="space-y-2">
             {events.map((ev) => (
-              <li key={ev.id} className="border-l-2 border-slate-200 pl-3 text-sm">
+              <li key={ev.id} className="border-l-2 border-line pl-3 text-sm">
                 <p>
                   <span className="font-bold">{actionLabel(ev.action)}</span>
                   {ev.detail && <span className="text-slate-700"> — {ev.detail}</span>}
@@ -238,7 +238,7 @@ export default async function AdminOrgPage({ params }: PageProps<"/admin/[orgId]
                 </p>
               )}
               {adminCan(role, "abonnements") && (!sub || sub.provider === "manuel" || !isLive(sub.status)) && (
-                <details className="group rounded-xl ring-1 ring-slate-200" open={!sub}>
+                <details className="group rounded-xl ring-1 ring-line" open={!sub}>
                   <summary className="cursor-pointer list-none px-3 py-2.5 text-sm font-bold text-brand-700">{sub && isLive(sub.status) ? "Modifier l'abonnement" : "Enregistrer un abonnement (virement…)"}</summary>
                   <div className="border-t border-slate-100 p-3">
                     <ManualSubscriptionForm orgId={org.id} current={sub && isLive(sub.status) ? { planKey: sub.planKey, cycle: sub.cycle, users: sub.users, amountCents: sub.amountCents } : null} />
@@ -247,7 +247,7 @@ export default async function AdminOrgPage({ params }: PageProps<"/admin/[orgId]
               )}
               {adminCan(role, "abonnements") && sub?.provider === "manuel" && isLive(sub.status) && (
                 <>
-                  <details className="rounded-xl ring-1 ring-slate-200">
+                  <details className="rounded-xl ring-1 ring-line">
                     <summary className="cursor-pointer list-none px-3 py-2.5 text-sm font-bold text-brand-700">Noter un paiement reçu</summary>
                     <div className="border-t border-slate-100 p-3">
                       <ManualPaymentForm orgId={org.id} today={localDate("America/Guadeloupe")} />
@@ -259,7 +259,7 @@ export default async function AdminOrgPage({ params }: PageProps<"/admin/[orgId]
               {paid.length > 0 && (
                 <div>
                   <p className="mb-1 text-sm font-bold text-slate-700">Paiements reçus</p>
-                  <ul className="divide-y divide-slate-100 text-sm">
+                  <ul className="divide-y divide-line text-sm">
                     {paid.map((p) => (
                       <li key={p.id} className="flex items-center gap-2 py-1.5">
                         <span className="flex-1 text-slate-600">

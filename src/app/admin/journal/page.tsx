@@ -51,7 +51,7 @@ export default async function AdminJournalPage({ searchParams }: PageProps<"/adm
           {[...days.entries()].map(([day, list]) => (
             <section key={day}>
               <h2 className="mb-2 px-1 text-sm font-bold capitalize text-slate-500">{day}</h2>
-              <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70" data-testid="journal">
+              <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-line" data-testid="journal">
                 {list.map((e) => (
                   <li key={e.id} className="flex gap-3 px-4 py-2.5 text-sm">
                     <span className="w-12 shrink-0 pt-0.5 text-xs tabular-nums text-slate-400">{new Intl.DateTimeFormat("fr-FR", { timeStyle: "short", timeZone: "America/Guadeloupe" }).format(e.at)}</span>

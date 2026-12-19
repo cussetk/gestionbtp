@@ -43,12 +43,12 @@ export default async function AdminSubscriptions({ searchParams }: PageProps<"/a
 
       <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0">
-          <nav className="mb-3 flex gap-1 overflow-x-auto rounded-xl bg-slate-200/70 p-1">
+          <nav className="mb-3 flex gap-1 overflow-x-auto rounded-xl bg-white p-1 ring-1 ring-line">
             {FILTERS.map((f) => (
               <Link
                 key={f.key}
                 href={`/admin/abonnements?filtre=${f.key}`}
-                className={cx("flex min-h-10 flex-1 items-center justify-center whitespace-nowrap rounded-lg px-3 text-sm font-bold", filter === f.key ? "bg-white text-slate-900 shadow-sm" : "text-slate-600")}
+                className={cx("flex min-h-10 flex-1 items-center justify-center whitespace-nowrap rounded-lg px-3 text-sm font-bold", filter === f.key ? "bg-glacier-950 text-white" : "text-slate-600")}
               >
                 {f.label}
               </Link>
@@ -57,7 +57,7 @@ export default async function AdminSubscriptions({ searchParams }: PageProps<"/a
           {shown.length === 0 ? (
             <EmptyState title="Aucun abonnement ici">Les abonnements apparaissent dès qu&apos;un client paie en ligne, ou quand vous en enregistrez un depuis la fiche d&apos;une entreprise.</EmptyState>
           ) : (
-            <div className="overflow-x-auto glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+            <div className="overflow-x-auto glass rounded-2xl bg-white shadow-sm ring-1 ring-line">
               <table className="w-full min-w-[40rem] text-sm">
                 <thead className="border-b border-slate-100 text-left text-xs text-slate-500">
                   <tr>
@@ -69,7 +69,7 @@ export default async function AdminSubscriptions({ searchParams }: PageProps<"/a
                     <th className="px-4 py-2.5 text-right font-medium">Mensuel</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-line">
                   {shown.map(({ sub, orgName }) => (
                     <tr key={sub.orgId} className="hover:bg-slate-50">
                       <td className="px-4 py-2.5">

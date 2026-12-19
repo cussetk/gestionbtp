@@ -77,15 +77,15 @@ export default async function ProspectionHome() {
           <dl className="mt-5 grid grid-cols-3 gap-2 border-t border-white/15 pt-4 text-center">
             <div>
               <dt className="text-xs text-white/60">En retard</dt>
-              <dd className={cx("text-2xl font-bold tabular-nums", d.late > 0 && "text-red-300")}>{d.late}</dd>
+              <dd className={cx("num text-[28px]", d.late > 0 && "text-red-300")}>{d.late}</dd>
             </div>
             <div>
               <dt className="text-xs text-white/60">Aujourd&apos;hui</dt>
-              <dd className="text-2xl font-bold tabular-nums">{d.today}</dd>
+              <dd className="num text-[28px]">{d.today}</dd>
             </div>
             <div>
               <dt className="text-xs text-white/60">Sans suite prévue</dt>
-              <dd className={cx("text-2xl font-bold tabular-nums", d.noNext > 0 && "text-amber-300")}>{d.noNext}</dd>
+              <dd className={cx("num text-[28px]", d.noNext > 0 && "text-amber-300")}>{d.noNext}</dd>
             </div>
           </dl>
         </section>
@@ -144,7 +144,7 @@ export default async function ProspectionHome() {
           {d.dueList.length === 0 ? (
             <p className="text-sm text-slate-500">Rien de prévu dans les 7 prochains jours.</p>
           ) : (
-            <ul className="divide-y divide-slate-100" data-testid="due-list">
+            <ul className="divide-y divide-line" data-testid="due-list">
               {d.dueList.map((p) => (
                 <li key={p.id} className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center">
                   <Link href={`/admin/prospection/${p.id}`} className="min-w-0 flex-1">

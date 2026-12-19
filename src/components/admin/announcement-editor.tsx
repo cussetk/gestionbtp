@@ -64,12 +64,12 @@ export function AnnouncementEditor({
       <OkMessage text={state.ok} />
 
       <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="space-y-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+        <div className="space-y-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-line">
           <fieldset>
             <legend className="mb-2 text-sm font-medium text-slate-700">Genre de message</legend>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {KINDS.map((k) => (
-                <label key={k.key} className={cx("flex cursor-pointer flex-col gap-1 rounded-xl p-3 ring-1", kind === k.key ? "bg-brand-50 ring-2 ring-brand-500" : "ring-slate-200 hover:bg-slate-50")}>
+                <label key={k.key} className={cx("flex cursor-pointer flex-col gap-1 rounded-xl p-3 ring-1", kind === k.key ? "bg-brand-50 ring-2 ring-brand-500" : "ring-line hover:bg-slate-50")}>
                   <input type="radio" name="kind" value={k.key} checked={kind === k.key} onChange={() => setKind(k.key)} className="sr-only" />
                   <span className="flex items-center gap-2 font-bold">
                     <Icon name={k.icon} className="size-4" /> {k.label}
@@ -124,7 +124,7 @@ export function AnnouncementEditor({
       <section className="space-y-3">
         <h2 className="font-bold text-slate-800">À qui</h2>
         {segments.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200/70">
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-line">
             <label htmlFor="segmentId" className="text-sm text-slate-600">
               Segment enregistré
             </label>
@@ -146,7 +146,7 @@ export function AnnouncementEditor({
       </section>
 
       <section className="grid gap-4 lg:grid-cols-2">
-        <div className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+        <div className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-line">
           <h2 className="font-bold text-slate-800">Canaux</h2>
           <p className="flex items-center gap-2 text-sm text-slate-600">
             <Icon name="check" className="size-4 text-emerald-600" /> La cloche : toujours
@@ -177,7 +177,7 @@ export function AnnouncementEditor({
           <p className="text-xs text-slate-500">Chacun peut couper les nouveautés, offres et informations dans ses réglages ; les messages de service arrivent toujours.</p>
         </div>
 
-        <div className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+        <div className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-line">
           <label className="flex items-center gap-2 font-bold text-slate-800">
             <input type="checkbox" name="banner" checked={banner} onChange={(x) => setBanner(x.target.checked)} className="size-5" />
             Bandeau en haut de l&apos;appli
@@ -201,7 +201,7 @@ export function AnnouncementEditor({
         </div>
       </section>
 
-      <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap gap-2 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur md:mx-0 md:rounded-2xl md:border md:shadow-lg">
+      <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap gap-2 border-t border-line bg-white/95 px-4 py-3 backdrop-blur md:mx-0 md:rounded-2xl md:border md:shadow-lg">
         <SubmitButton variant="secondary" name="intent" value="brouillon" pendingLabel="…">
           Enregistrer le brouillon
         </SubmitButton>

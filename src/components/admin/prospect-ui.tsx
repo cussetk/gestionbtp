@@ -87,7 +87,7 @@ export function ContactButtons({ phone, email, size = "md" }: { phone: string | 
   return (
     <div className="flex flex-wrap gap-2">
       {phone && (
-        <a href={`tel:${phone.replace(/\s/g, "")}`} className={cx(base, "bg-slate-900 text-white")}>
+        <a href={`tel:${phone.replace(/\s/g, "")}`} className={cx(base, "bg-glacier-950 text-white")}>
           <Icon name="phone" className="size-4" /> Appeler
         </a>
       )}

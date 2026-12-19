@@ -41,13 +41,13 @@ export default async function SegmentsPage() {
       ) : (
         <ul className="grid gap-3 lg:grid-cols-2" data-testid="segments">
           {counted.map((s) => (
-            <li key={s.id} className="glass flex flex-col rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+            <li key={s.id} className="glass flex flex-col rounded-2xl bg-white p-4 shadow-sm ring-1 ring-line">
               <div className="flex items-start gap-3">
                 <Link href={`/admin/segments/${s.id}`} className="min-w-0 flex-1 font-bold text-slate-900 hover:text-brand-700">
                   {s.name}
                 </Link>
                 <span className="text-right">
-                  <span className="block text-2xl font-bold tabular-nums leading-none">{s.people}</span>
+                  <span className="block num text-[28px] leading-none">{s.people}</span>
                   <span className="text-xs text-slate-500">pers. · {s.orgs} entr.</span>
                 </span>
               </div>

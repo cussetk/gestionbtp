@@ -59,7 +59,7 @@ export default async function AnnouncementPage({ params, searchParams }: PagePro
           emailOn={!!mailConfig()}
           pushOn={pushConfigured()}
         />
-        <div className="mt-6 flex flex-wrap gap-2 border-t border-slate-200 pt-4">
+        <div className="mt-6 flex flex-wrap gap-2 border-t border-line pt-4">
           {a.status === "programmee" && (
             <form action={unscheduleAnnouncementAction}>
               <input type="hidden" name="id" value={a.id} />
@@ -112,7 +112,7 @@ export default async function AnnouncementPage({ params, searchParams }: PagePro
         </Panel>
       </div>
       {a.status === "envoyee" && (
-        <form action={retractAnnouncementAction} className="mt-6 border-t border-slate-200 pt-4">
+        <form action={retractAnnouncementAction} className="mt-6 border-t border-line pt-4">
           <input type="hidden" name="id" value={a.id} />
           <SubmitButton variant="ghost" className="text-red-700" confirm="Retirer cette annonce ? Elle disparaîtra des cloches et le bandeau ne s'affichera plus. Les notifications déjà reçues sur les téléphones restent." pendingLabel="…">
             Retirer l&apos;annonce

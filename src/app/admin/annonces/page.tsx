@@ -38,7 +38,7 @@ export default async function AnnouncementsPage() {
           Prévenez d&apos;une maintenance, présentez un nouveau module ou l&apos;offre d&apos;un fournisseur partenaire, aux comptes que vous choisissez.
         </EmptyState>
       ) : (
-        <div className="overflow-x-auto glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+        <div className="overflow-x-auto glass rounded-2xl bg-white shadow-sm ring-1 ring-line">
           <table className="w-full min-w-[44rem] text-sm" data-testid="announcements">
             <thead className="border-b border-slate-100 text-left text-xs text-slate-500">
               <tr>
@@ -49,7 +49,7 @@ export default async function AnnouncementsPage() {
                 <th className="px-4 py-2.5 text-right font-medium">Ouverte</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-line">
               {list.map((a) => (
                 <tr key={a.id} className="hover:bg-slate-50">
                   <td className="px-4 py-2.5">

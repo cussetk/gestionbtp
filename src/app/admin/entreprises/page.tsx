@@ -6,7 +6,7 @@ import { adminStats, listOrganizations, type OrgStatus } from "@/server/admin";
 import { progressForOrgs } from "@/server/onboarding";
 import { formatDate, formatIsoDate } from "@/lib/dates";
 import { formatPhone } from "@/lib/text";
-import { EmptyState, Icon, cx } from "@/components/ui";
+import { EmptyState, Icon, cx, PageHeader } from "@/components/ui";
 import { StatusBadge } from "@/components/status-badge";
 import { HealthBadge, SubscriptionBadge } from "@/components/admin/admin-ui";
 import { orgsHealth } from "@/server/admin-metrics";
@@ -41,32 +41,33 @@ export default async function AdminOrganizations({ searchParams }: PageProps<"/a
   const shown = sante ? orgs.filter((o) => health.get(o.id)?.level === sante) : orgs;
 
   const counters = [
-    { label: "À valider", value: stats.enAttente, tone: stats.enAttente > 0 ? "text-amber-700" : "text-slate-900" },
-    { label: "Actives", value: stats.actives, tone: "text-emerald-700" },
+    { label: "À valider", value: stats.enAttente, tone: stats.enAttente > 0 ? "text-warn" : "text-ink" },
+    { label: "Actives", value: stats.actives, tone: "text-ok" },
     { label: "Suspendues", value: stats.suspendues, tone: "text-slate-900" },
     { label: "Utilisateurs", value: stats.utilisateurs, tone: "text-slate-900" },
   ];
 
   return (
     <>
+      <PageHeader title="Entreprises" subtitle="Comptes clients de ClimTerrain : demandes, espaces actifs, santé" />
       <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {counters.map((c) => (
-          <div key={c.label} className="glass rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200/70">
-            <p className={cx("text-2xl font-bold tabular-nums", c.tone)}>{c.value}</p>
+          <div key={c.label} className="glass rounded-2xl bg-white p-3 shadow-sm ring-1 ring-line">
+            <p className={cx("num text-[28px] leading-none", c.tone)}>{c.value}</p>
             <p className="text-xs text-slate-500">{c.label}</p>
           </div>
         ))}
       </div>
 
 
-      <nav className="mb-3 flex gap-1 overflow-x-auto rounded-xl bg-slate-200/70 p-1">
+      <nav className="mb-3 flex gap-1 overflow-x-auto rounded-xl bg-white p-1 ring-1 ring-line">
         {TABS.map((t) => (
           <Link
             key={t.key}
             href={`/admin/entreprises?statut=${t.key}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
             className={cx(
               "flex min-h-10 flex-1 items-center justify-center whitespace-nowrap rounded-lg px-3 text-sm font-bold",
-              tab === t.key ? "bg-white text-slate-900 shadow-sm" : "text-slate-600",
+              tab === t.key ? "bg-glacier-950 text-white" : "text-slate-600",
             )}
           >
             {t.label}
@@ -91,7 +92,7 @@ export default async function AdminOrganizations({ searchParams }: PageProps<"/a
       {shown.length === 0 ? (
         <EmptyState title={tab === "en_attente" ? "Aucun espace à valider" : "Aucune entreprise"} />
       ) : (
-        <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+        <ul className="dense-list divide-y divide-line overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-line">
           {shown.map((o) => (
             <li key={o.id}>
               <Link href={`/admin/${o.id}`} className="flex items-center gap-3 px-4 py-3 active:bg-slate-50">

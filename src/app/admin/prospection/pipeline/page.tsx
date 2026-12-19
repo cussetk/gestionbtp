@@ -27,14 +27,14 @@ export default async function ProspectionPipeline() {
               <section key={col.key} className="flex min-h-[24rem] flex-col rounded-2xl bg-slate-100/80 p-2 ring-1 ring-slate-200/60" data-stage={col.key}>
                 <h2 className="flex items-center justify-between px-2 pb-2 pt-1 text-sm font-bold text-slate-700">
                   {col.label}
-                  <span className="rounded-full bg-white px-2 text-xs tabular-nums text-slate-600 ring-1 ring-slate-200">{items.length}</span>
+                  <span className="rounded-full bg-white px-2 text-xs tabular-nums text-slate-600 ring-1 ring-line">{items.length}</span>
                 </h2>
                 <ul className="flex flex-col gap-2">
                   {items.map((p) => {
                     const prev = prevStage(p.stage);
                     const next = nextStage(p.stage);
                     return (
-                      <li key={p.id} className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200/70">
+                      <li key={p.id} className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-line">
                         <Link href={`/admin/prospection/${p.id}`} className="block">
                           <span className="block truncate font-semibold leading-tight">{p.company}</span>
                           <span className="block truncate text-xs text-slate-500">{[p.contactName, p.city].filter(Boolean).join(" · ") || "—"}</span>

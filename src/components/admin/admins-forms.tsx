@@ -21,7 +21,7 @@ export function AddAdminForm() {
             <legend className="mb-1.5 text-sm font-medium text-slate-700">Rôle</legend>
             <div className="grid gap-2 sm:grid-cols-3">
               {ROLES.map(([k, r]) => (
-                <label key={k} className="flex cursor-pointer gap-2 rounded-xl p-3 ring-1 ring-slate-200 has-[:checked]:bg-brand-50 has-[:checked]:ring-brand-400">
+                <label key={k} className="flex cursor-pointer gap-2 rounded-xl p-3 ring-1 ring-line has-[:checked]:bg-brand-50 has-[:checked]:ring-brand-400">
                   <input type="radio" name="role" value={k} defaultChecked={k === "support"} className="mt-1" />
                   <span>
                     <span className="block text-sm font-bold">{r.label}</span>

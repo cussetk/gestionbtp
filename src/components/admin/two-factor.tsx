@@ -103,7 +103,7 @@ export function TwoFactorSetup({ qrSvg, secret, doneHref = "/admin" }: { qrSvg: 
       </ol>
       <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-start">
         {/* SVG produit côté serveur par la bibliothèque qrcode, à partir de notre propre URI. */}
-        <div className="size-[200px] shrink-0 rounded-xl bg-white p-1 ring-1 ring-slate-200" dangerouslySetInnerHTML={{ __html: qrSvg }} />
+        <div className="size-[200px] shrink-0 rounded-xl bg-white p-1 ring-1 ring-line" dangerouslySetInnerHTML={{ __html: qrSvg }} />
         <div className="min-w-0 text-sm">
           <p className="text-slate-500">Clé à saisir à la main</p>
           <p className="mt-1 break-all font-mono text-base font-bold tracking-wider text-slate-900" data-testid="totp-secret">

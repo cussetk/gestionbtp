@@ -76,7 +76,7 @@ export default async function ProspectPage({ params }: PageProps<"/admin/prospec
                   <form key={x.d} action={snoozeProspectAction}>
                     <input type="hidden" name="id" value={p.id} />
                     <input type="hidden" name="days" value={x.d} />
-                    <button type="submit" className="min-h-9 rounded-full bg-white px-3 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100">
+                    <button type="submit" className="min-h-9 rounded-full bg-white px-3 text-sm font-semibold text-slate-700 ring-1 ring-line hover:bg-slate-100">
                       {x.l}
                     </button>
                   </form>
@@ -125,7 +125,7 @@ export default async function ProspectPage({ params }: PageProps<"/admin/prospec
                     disabled={s.key === p.stage}
                     className={cx(
                       "min-h-10 w-full rounded-lg px-2 text-sm font-semibold ring-1",
-                      s.key === p.stage ? "bg-slate-900 text-white ring-slate-900" : s.key === next ? "bg-brand-50 text-brand-800 ring-brand-200" : "bg-white text-slate-700 ring-slate-200 hover:bg-slate-50",
+                      s.key === p.stage ? "bg-glacier-950 text-white ring-slate-900" : s.key === next ? "bg-brand-50 text-brand-800 ring-brand-200" : "bg-white text-slate-700 ring-line hover:bg-slate-50",
                     )}
                   >
                     {s.label}
@@ -147,7 +147,7 @@ export default async function ProspectPage({ params }: PageProps<"/admin/prospec
                         href={href}
                         target={t.channel === "whatsapp" ? "_blank" : undefined}
                         rel="noopener noreferrer"
-                        className="flex min-h-11 items-center gap-3 rounded-xl px-3 ring-1 ring-slate-200 hover:bg-slate-50"
+                        className="flex min-h-11 items-center gap-3 rounded-xl px-3 ring-1 ring-line hover:bg-slate-50"
                       >
                         <Icon name={t.channel === "whatsapp" ? "whatsapp" : "mail"} className={cx("size-4", t.channel === "whatsapp" ? "text-[#1f8f4e]" : "text-slate-500")} />
                         <span className="flex-1 text-sm font-semibold">{t.label}</span>

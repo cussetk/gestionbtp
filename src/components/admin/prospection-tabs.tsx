@@ -16,7 +16,7 @@ export function ProspectionTabs() {
   const path = usePathname();
   return (
     <div className="mb-4 flex items-center gap-2">
-      <nav aria-label="Prospection" className="flex min-w-0 flex-1 gap-1 overflow-x-auto rounded-xl bg-slate-200/70 p-1">
+      <nav aria-label="Prospection" className="flex min-w-0 flex-1 gap-1 overflow-x-auto rounded-xl bg-white p-1 ring-1 ring-line">
         {TABS.map((t) => {
           const on = t.href === "/admin/prospection" ? path === t.href : path.startsWith(t.href);
           return (
@@ -24,7 +24,7 @@ export function ProspectionTabs() {
               key={t.href}
               href={t.href}
               aria-current={on ? "page" : undefined}
-              className={cx("flex min-h-10 items-center justify-center whitespace-nowrap rounded-lg px-4 text-sm font-bold", on ? "bg-white text-slate-900 shadow-sm" : "text-slate-600")}
+              className={cx("flex min-h-10 items-center justify-center whitespace-nowrap rounded-lg px-4 text-sm font-bold", on ? "bg-glacier-950 text-white" : "text-slate-600")}
             >
               {t.label}
             </Link>

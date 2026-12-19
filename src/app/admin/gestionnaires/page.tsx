@@ -16,7 +16,7 @@ export default async function AdminManagers() {
     <>
       <PageHeader title="Gestionnaires" subtitle="Les personnes qui ont accès à cet espace, et ce qu'elles peuvent faire" />
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start">
-        <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70" data-testid="admins">
+        <ul className="dense-list divide-y divide-line overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-line" data-testid="admins">
           {admins.map((a) => (
             <li key={a.id} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-start">
               <div className="min-w-0 flex-1">

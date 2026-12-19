@@ -152,7 +152,7 @@ export default async function DataPage() {
                   <th className="pb-1 text-right font-medium">Ouverte</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-line">
                 {results.map((r) => (
                   <tr key={r.id}>
                     <td className="py-2">

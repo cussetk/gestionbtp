@@ -124,7 +124,7 @@ export function QuickLog({ id, nextAction, nextActionOn, today }: { id: string; 
                 role="radio"
                 aria-checked={kind === k}
                 onClick={() => setKind(k)}
-                className={cx("min-h-9 rounded-full px-3 text-sm font-semibold ring-1", kind === k ? "bg-slate-900 text-white ring-slate-900" : "bg-white text-slate-700 ring-slate-200")}
+                className={cx("min-h-9 rounded-lg px-3 text-sm font-semibold ring-1", kind === k ? "bg-glacier-950 text-white ring-slate-900" : "bg-white text-slate-700 ring-line")}
               >
                 {ACTIVITY_KINDS[k]}
               </button>

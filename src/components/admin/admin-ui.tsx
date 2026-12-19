@@ -5,17 +5,18 @@ import { statusLabel } from "@/lib/billing";
 import { cx } from "../ui";
 
 const HEALTH_TONE: Record<HealthLevel, { dot: string; chip: string }> = {
-  actif: { dot: "bg-emerald-500", chip: "bg-emerald-50 text-emerald-900 ring-emerald-200" },
-  a_surveiller: { dot: "bg-amber-500", chip: "bg-amber-50 text-amber-900 ring-amber-200" },
-  a_risque: { dot: "bg-red-500", chip: "bg-red-50 text-red-800 ring-red-200" },
-  nouveau: { dot: "bg-sky-500", chip: "bg-sky-50 text-sky-900 ring-sky-200" },
+  // Sémantique unique : vert = va bien, orange = à surveiller, rouge = à risque (toujours avec le mot).
+  actif: { dot: "bg-ok", chip: "tone-ok" },
+  a_surveiller: { dot: "bg-warn-fill", chip: "tone-warn" },
+  a_risque: { dot: "bg-late", chip: "tone-late" },
+  nouveau: { dot: "bg-brand-600", chip: "tone-info" },
 };
 
 /** Santé du compte : pastille + libellé (jamais la couleur seule). */
 export function HealthBadge({ level, title }: { level: HealthLevel; title?: string }) {
   const t = HEALTH_TONE[level];
   return (
-    <span title={title} data-health={level} className={cx("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-bold ring-1", t.chip)}>
+    <span title={title} data-health={level} className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs font-bold", t.chip)}>
       <span className={cx("size-2 rounded-full", t.dot)} aria-hidden />
       {HEALTH_LABEL[level]}
     </span>
@@ -23,25 +24,25 @@ export function HealthBadge({ level, title }: { level: HealthLevel; title?: stri
 }
 
 const SUB_TONE: Record<string, string> = {
-  active: "bg-emerald-50 text-emerald-900 ring-emerald-200",
-  trialing: "bg-sky-50 text-sky-900 ring-sky-200",
-  past_due: "bg-red-50 text-red-800 ring-red-200",
-  unpaid: "bg-red-50 text-red-800 ring-red-200",
+  active: "tone-ok",
+  trialing: "tone-info",
+  past_due: "tone-late",
+  unpaid: "tone-late",
 };
 
 export function SubscriptionBadge({ status }: { status: string }) {
-  return <span className={cx("inline-flex rounded-full px-2 py-0.5 text-xs font-bold ring-1", SUB_TONE[status] ?? "bg-slate-100 text-slate-700 ring-slate-200")}>{statusLabel(status)}</span>;
+  return <span className={cx("inline-flex whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs font-bold", SUB_TONE[status] ?? "bg-slate-100 text-slate-700")}>{statusLabel(status)}</span>;
 }
 
 /** Chiffre clé : grande valeur, libellé, précision. */
 export function Kpi({ label, value, hint, tone, testId }: { label: string; value: ReactNode; hint?: ReactNode; tone?: "good" | "bad" | "warn"; testId?: string }) {
   return (
-    <div className="glass rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70" data-testid={testId}>
-      <p className="text-sm text-slate-500">{label}</p>
+    <div className="glass rounded-2xl bg-white p-4 shadow-sm ring-1 ring-line" data-testid={testId}>
+      <p className="text-[13px] text-slate-500">{label}</p>
       <p
         className={cx(
-          "mt-1 text-[26px] font-bold leading-none tabular-nums tracking-tight",
-          tone === "good" ? "text-emerald-700" : tone === "bad" ? "text-red-700" : tone === "warn" ? "text-amber-700" : "text-slate-900",
+          "num mt-1 whitespace-nowrap text-[30px] leading-none",
+          tone === "good" ? "text-ok" : tone === "bad" ? "text-late" : tone === "warn" ? "text-warn" : "text-ink",
         )}
       >
         {value}
@@ -53,9 +54,9 @@ export function Kpi({ label, value, hint, tone, testId }: { label: string; value
 
 export function Panel({ title, action, children, className }: { title: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cx("glass rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70", className)}>
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="font-bold text-slate-800">{title}</h2>
+    <section className={cx("glass min-w-0 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-line lg:px-5", className)}>
+      <div className="mb-3 flex min-h-8 flex-wrap items-center justify-between gap-2">
+        <h2 className="text-[15px] font-bold text-ink lg:text-base">{title}</h2>
         {action}
       </div>
       {children}
@@ -80,7 +81,7 @@ export function BarList({ rows, total, empty = "Pas encore de données.", testId
               {total ? `${Math.round((r.n / total) * 100)} %` : ""}
             </span>
             <span className="relative z-10 w-10 shrink-0 text-right font-bold tabular-nums">{r.n}</span>
-            <span className="absolute inset-y-1 left-0 rounded-md bg-sky-100" style={{ width: `${Math.max(r.n ? 2 : 0, (r.n / max) * 100)}%` }} aria-hidden />
+            <span className="absolute inset-y-1 left-0 rounded-md bg-brand-100" style={{ width: `${Math.max(r.n ? 2 : 0, (r.n / max) * 100)}%` }} aria-hidden />
           </>
         );
         return (

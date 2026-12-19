@@ -34,7 +34,7 @@ export default async function ProspectList({ searchParams }: PageProps<"/admin/p
     const qs = new URLSearchParams(Object.entries({ ...next, q }).filter(([, x]) => x) as [string, string][]);
     return `/admin/prospection/liste${qs.size ? `?${qs}` : ""}`;
   };
-  const chip = (on: boolean) => cx("inline-flex min-h-9 items-center gap-1 whitespace-nowrap rounded-full px-3 text-sm font-semibold ring-1", on ? "bg-slate-900 text-white ring-slate-900" : "bg-white text-slate-700 ring-slate-200 hover:bg-slate-50");
+  const chip = (on: boolean) => cx("inline-flex min-h-9 items-center gap-1 whitespace-nowrap rounded-lg px-3 text-sm font-semibold ring-1", on ? "bg-glacier-950 text-white ring-slate-900" : "bg-white text-slate-700 ring-line hover:bg-slate-50");
 
   return (
     <>
@@ -83,7 +83,7 @@ export default async function ProspectList({ searchParams }: PageProps<"/admin/p
             {rows.length} prospect{rows.length > 1 ? "s" : ""}
             {!f.etape && " en cours (signés et perdus à part)"}
           </p>
-          <ul className="divide-y divide-slate-100 overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70" data-testid="prospects">
+          <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-line" data-testid="prospects">
             {rows.map((p) => (
               <li key={p.id} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center">
                 <Link href={`/admin/prospection/${p.id}`} className="min-w-0 flex-1">
