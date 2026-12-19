@@ -53,7 +53,7 @@ export function SubcontractorForm({ initial, grantable, orgName, userId }: { ini
         </p>
       )}
       <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Entreprise *" name="companyName" error={e.companyName}>
             <TextInput name="companyName" defaultValue={v.companyName ?? ""} error={e.companyName} placeholder="Ex. Clim Services Antilles" />
           </Field>
@@ -89,7 +89,7 @@ export function SubcontractorForm({ initial, grantable, orgName, userId }: { ini
       {!userId && (
         <section className="space-y-3 glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
           <h2 className="font-bold">Accès au logiciel</h2>
-          <div role="radiogroup" aria-label="Accès au logiciel" className="grid gap-2 sm:grid-cols-2">
+          <div role="radiogroup" aria-label="Accès au logiciel" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {[
               [false, "Sans accès", "Il apparaît dans le planning, vous lui affectez des interventions. Il ne se connecte pas."],
               [true, "Avec accès", "Il se connecte et voit seulement ce que vous cochez (par défaut : ses interventions)."],

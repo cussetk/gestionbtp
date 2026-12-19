@@ -144,7 +144,7 @@ export function BrandingForm({ initial, logo }: { initial: Branding; logo: { sha
   const set = <K extends keyof Branding>(k: K) => (v: Branding[K]) => setB((prev) => ({ ...prev, [k]: v }));
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="space-y-4">
         <SettingsBlock title="Logo" description="PNG, JPEG ou SVG. Il est redimensionné automatiquement.">
           <div className="flex items-center gap-4">

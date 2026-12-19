@@ -158,7 +158,7 @@ function FileImport({ supplierId }: { supplierId: string | null }) {
             {table.sheet ? `, feuille « ${table.sheet} »` : ""} : {table.rows.length} lignes lues.
           </p>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <label className="block">
               <span className="mb-1.5 block text-sm font-medium text-slate-700">Ligne des intitulés</span>
               <select className="input" value={headerIndex} onChange={(e) => { const h = Number(e.target.value); setHeaderIndex(h); setMapping(guessMapping(table.rows[h])); }}>

@@ -19,7 +19,7 @@ export function CashEntryForm({ today }: { today: string }) {
           {state.ok}
         </p>
       )}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Nature" name="category" error={e.category}>
           <select id="category" name="category" className="input" defaultValue={v.category ?? "apport"}>
             {Object.entries(CASH_ENTRY_CATEGORIES).map(([k, l]) => (

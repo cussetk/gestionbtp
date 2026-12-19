@@ -139,7 +139,7 @@ export function OpportunitySettingsForm({
       <FormError message={e._form} />
       <SavedNotice key={state.at} text={state.ok} />
       <h2 className="text-[17px] font-bold">Délais</h2>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Field label="Entretien conseillé après (mois)" name="maintenanceReminderMonths" error={e.maintenanceReminderMonths} hint="Depuis la pose ou le dernier passage. 11 mois : on relance avant la date anniversaire.">
           <TextInput name="maintenanceReminderMonths" inputMode="numeric" defaultValue={String(initial.maintenanceReminderMonths)} error={e.maintenanceReminderMonths} />
         </Field>

@@ -130,7 +130,7 @@ export function ContractForm({
           <input className="input" value={v.title} onChange={(e) => set({ title: e.target.value })} placeholder="Entretien annuel des 3 splits" />
           {err("title")}
         </label>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium text-slate-700">Début *</span>
             <input type="date" className="input" value={v.startOn} onChange={(e) => set({ startOn: e.target.value })} />
@@ -150,7 +150,7 @@ export function ContractForm({
 
       <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
         <h2 className="text-[17px] font-bold">Visites</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium text-slate-700">Fréquence</span>
             <select className="input" value={v.visitEveryMonths} onChange={(e) => set({ visitEveryMonths: e.target.value })}>
@@ -204,7 +204,7 @@ export function ContractForm({
           ))}
         </div>
         {v.billing === "periodique" && (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label className="block">
               <span className="mb-1.5 block text-sm font-medium text-slate-700">Prix HT par période (€) *</span>
               <input className="input" inputMode="decimal" value={v.price} onChange={(e) => set({ price: e.target.value })} />

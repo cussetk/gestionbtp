@@ -50,7 +50,7 @@ export function PlanForm({ settings, rates }: { settings: AccountingSettings; ra
           </select>
         </label>
       </section>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <section className="glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
           <h2 className="mb-1 text-[17px] font-bold">Comptes</h2>
           {(Object.keys(ACCOUNT_LABELS) as (keyof typeof ACCOUNT_LABELS)[]).map((k) => (

@@ -230,7 +230,7 @@ function PeriodView({ view, data, periodKey }: { view: Exclude<View, "plan">; da
             { label: "Solde estimé", value: euros((data.vatOnDebits ? collected : onPay) - data.vat.deductibleCents), sub: "à reverser si positif" },
           ]}
         />
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <VatTable
             title="Sur les encaissements"
             rows={data.vat.onPayments}

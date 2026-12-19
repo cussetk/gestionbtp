@@ -124,7 +124,7 @@ export function DashboardBoard({ available, visible }: { available: BoardTile[];
       {editing && hidden.length > 0 && (
         <section className="mt-6">
           <h2 className="mb-2 text-[15px] font-bold text-slate-700">Tuiles masquées</h2>
-          <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {hidden.map((t) => (
               <li key={t.key} className="flex items-center gap-3 rounded-xl bg-white p-3 ring-1 ring-line">
                 <span className="min-w-0 flex-1">

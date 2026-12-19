@@ -38,7 +38,7 @@ export function EmployeeProfileForm({ userId, initial }: { userId: string; initi
       <Saved show={state.saved} text="Fiche enregistrée" />
       <section className={card}>
         <h3 className="font-bold">Identité et contact</h3>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Nom et prénom *" name="fullName" error={e.fullName}>
             <TextInput name="fullName" defaultValue={val("fullName")} error={e.fullName} />
           </Field>
@@ -68,7 +68,7 @@ export function EmployeeProfileForm({ userId, initial }: { userId: string; initi
       </section>
       <section className={card}>
         <h3 className="font-bold">Contrat</h3>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Type de contrat" name="contractType" error={e.contractType}>
             <select id="contractType" name="contractType" className="input" defaultValue={val("contractType")}>
               <option value="">—</option>
@@ -156,7 +156,7 @@ export function RateForm({ userId, today }: { userId: string; today: string }) {
           </button>
         ))}
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="À partir du" name="effectiveFrom" error={e.effectiveFrom}>
           <input id="effectiveFrom" name="effectiveFrom" type="date" className="input" defaultValue={today} />
         </Field>
@@ -215,7 +215,7 @@ export function EmployeeCreateForm({ grantable, orgName, today }: { grantable: s
     <form action={action} className="space-y-4" noValidate data-testid="employee-create-form">
       <FormError message={e._form} />
       <section className={card}>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Nom et prénom *" name="fullName" error={e.fullName}>
             <TextInput name="fullName" defaultValue={v.fullName ?? ""} error={e.fullName} />
           </Field>
@@ -245,7 +245,7 @@ export function EmployeeCreateForm({ grantable, orgName, today }: { grantable: s
       </section>
       <section className={card}>
         <h2 className="font-bold">Accès au logiciel</h2>
-        <div role="radiogroup" aria-label="Accès au logiciel" className="grid gap-2 sm:grid-cols-2">
+        <div role="radiogroup" aria-label="Accès au logiciel" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {(
             [
               [false, "Sans accès", "Il apparaît dans l'équipe et le planning. Il ne se connecte pas."],

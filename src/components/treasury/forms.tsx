@@ -22,7 +22,7 @@ export function BalanceForm({ balance, on, today }: { balance: string; on: strin
   return (
     <form action={action} className="space-y-3" noValidate>
       <Ok state={state} />
-      <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">
         <Field label="Solde du compte bancaire (€)" name="balance" error={e.balance} hint="Tel qu'affiché par votre banque. Négatif : -800">
           <TextInput name="balance" inputMode="decimal" defaultValue={v.balance ?? balance} error={e.balance} />
         </Field>
@@ -91,7 +91,7 @@ export function CashItemButton({ item, today }: { item?: CashItemView; today: st
             <Field label="Libellé" name="label" error={e.label}>
               <TextInput name="label" defaultValue={v.label ?? item?.label} placeholder="Loyer de l'atelier, salaires, URSSAF…" error={e.label} />
             </Field>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="Montant (€)" name="amount" error={e.amount}>
                 <TextInput name="amount" inputMode="decimal" defaultValue={v.amount ?? item?.amount} error={e.amount} />
               </Field>

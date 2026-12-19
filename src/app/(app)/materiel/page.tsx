@@ -42,7 +42,7 @@ export default async function AssetsPage() {
           Groupe électrogène, véhicules, nacelle, station de récupération… Mettez-les à disposition des chantiers, affectez-leur les dépenses (carburant, entretien) et voyez ce qu&apos;ils coûtent.
         </EmptyState>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="asset-list">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="asset-list">
           {assets.map((a) => {
             const av = a.availability;
             const docs = alerts.filter((x) => x.href.startsWith(`/materiel/${a.id}?`));

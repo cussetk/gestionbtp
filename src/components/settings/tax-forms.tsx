@@ -12,7 +12,7 @@ export function TaxRegimeForm({ vatRegime, vatOnDebits }: { vatRegime: "reel" | 
   return (
     <form action={action} className="space-y-4">
       <SavedNotice text={state.ok} />
-      <fieldset className="grid gap-2 lg:grid-cols-2">
+      <fieldset className="grid grid-cols-1 gap-2 lg:grid-cols-2">
         <legend className="sr-only">Régime de TVA</legend>
         {[
           { value: "reel", title: "Je facture la TVA", text: "Cas général d'une société ou d'un artisan au régime réel." },
@@ -80,7 +80,7 @@ export function TaxRateForm({
       <input type="hidden" name="id" value={initial?.id ?? ""} />
       <FormError message={e._form} />
       <SavedNotice text={state.ok} />
-      <div className="grid gap-3 lg:grid-cols-[1fr_8rem_12rem]">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_8rem_12rem]">
         <Field label="Libellé" name={`label-${initial?.id ?? "new"}`} error={e.label}>
           <TextInput id={`label-${initial?.id ?? "new"}`} name="label" defaultValue={v?.label ?? initial?.label} error={e.label} />
         </Field>

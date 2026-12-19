@@ -158,7 +158,7 @@ function QuickClientForm({ initialName, onCreated, onCancel }: { initialName: st
         </div>
       </div>
       {errors._form && <FormError message={errors._form} />}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {type === "particulier" ? (
           <>
             {field("lastName", "Nom *", { autoFocus: true })}
@@ -660,7 +660,7 @@ export function DocumentEditor({
       )}
 
       <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <div>
             <p className="mb-1.5 text-sm font-medium text-slate-700">Client *</p>
             <ClientPicker
@@ -691,7 +691,7 @@ export function DocumentEditor({
           <input className="input" value={h.subject} onChange={(e) => change({ subject: e.target.value })} placeholder={type === "devis" ? "Ex. Fourniture et pose d'un climatiseur" : ""} />
         </label>
         {type === "devis" && (
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <label className="block">
               <span className="mb-1.5 block text-sm font-medium text-slate-700">Valable jusqu&apos;au</span>
               <input type="date" className="input" value={h.validUntil} onChange={(e) => change({ validUntil: e.target.value })} />
@@ -707,7 +707,7 @@ export function DocumentEditor({
           </div>
         )}
         {(type === "facture" || type === "acompte") && (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label className="block">
               <span className="mb-1.5 block text-sm font-medium text-slate-700">Date de la prestation</span>
               <input type="date" className="input" value={h.serviceDate} onChange={(e) => change({ serviceDate: e.target.value })} />
@@ -854,7 +854,7 @@ export function DocumentEditor({
         <MarginPanel lines={marginLines} discountCents={totals.discountCents} remiseBp={remiseBp} onRemise={setGlobalRemise} />
       )}
 
-      <section className="grid gap-4 lg:grid-cols-[1fr_20rem]">
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_20rem]">
         <div className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium text-slate-700">Texte imprimé sur {label.article}</span>

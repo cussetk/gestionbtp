@@ -49,7 +49,7 @@ export default async function RemindersPage({ searchParams }: PageProps<"/relanc
           {kind ? OPPORTUNITY_KINDS.find((k) => k.key === kind)?.hint : "Les entretiens à proposer, devis sans réponse et factures en retard apparaîtront ici."}
         </EmptyState>
       ) : (
-        <ul className="grid gap-3 lg:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {visible.map((o) => (
             <OpportunityCard key={`${o.kind}:${o.refId}`} o={o} />
           ))}

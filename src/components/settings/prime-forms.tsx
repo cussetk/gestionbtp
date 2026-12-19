@@ -32,7 +32,7 @@ export function PrimeTypeForm({ initial, submitLabel }: { initial?: PrimeFormIni
       <input type="hidden" name="id" value={initial?.id ?? ""} />
       <FormError message={e._form} />
       <SavedNotice text={state.ok} />
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <Field label="Nom interne" name={`name-${k}`} error={e.name} hint="Pour la retrouver dans vos devis, ex. « Agir Plus 9000 BTU A+++ ».">
           <TextInput id={`name-${k}`} name="name" defaultValue={v?.name ?? initial?.name} error={e.name} />
         </Field>
@@ -49,7 +49,7 @@ export function PrimeTypeForm({ initial, submitLabel }: { initial?: PrimeFormIni
 
       <fieldset>
         <legend className="mb-1.5 text-sm font-medium text-slate-700">Comment la prime est décomptée</legend>
-        <div className="grid gap-2 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
           {[
             { value: "avancee", title: "Je l'avance au client", text: "Déduite du reste à payer du client ; vous attendez le versement de l'organisme (trésorerie)." },
             { value: "informative", title: "Le client la perçoit lui-même", text: "Indiquée sur le devis à titre d'information, sans changer ce qu'il vous doit." },
@@ -65,7 +65,7 @@ export function PrimeTypeForm({ initial, submitLabel }: { initial?: PrimeFormIni
         </div>
       </fieldset>
 
-      <div className="grid gap-3 lg:grid-cols-[14rem_1fr]">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[14rem_1fr]">
         <Field label="Montant proposé" name={`mode-${k}`}>
           <select id={`mode-${k}`} name="amountMode" className="input" value={mode} onChange={(ev) => setMode(ev.target.value)}>
             <option value="fixe">Montant fixe (€)</option>

@@ -173,7 +173,7 @@ export function PurchaseInvoiceForm({
           </div>
         )}
 
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Field label="Fournisseur *" name="supplierId" error={e.supplierId}>
             <select id="supplierId" name="supplierId" className="input" value={supplierId} onChange={(ev) => setSupplierId(ev.target.value)}>
               <option value="">Choisir…</option>
@@ -220,7 +220,7 @@ export function PurchaseInvoiceForm({
       </section>
 
       <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <Field label="Catégorie" name="category" error={e.category}>
             <select id="category" name="category" className="input" defaultValue={val("category") || "materiel"}>
               {Object.entries(PURCHASE_CATEGORIES).map(([k, label]) => (

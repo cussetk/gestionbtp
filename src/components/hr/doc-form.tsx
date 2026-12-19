@@ -111,7 +111,7 @@ export function DocForm({ owner, kind, initial, today, onDone }: { owner: DocOwn
               <TextInput name="label" defaultValue={pick("label")} error={e.label} placeholder="Ex. Certificat QualiPAC, carte grise de la remorque" />
             </Field>
           )}
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {t.checkOnly ? (
               <Field label="Original vérifié le" name="checkedOn" error={e.checkedOn}>
                 <input id="checkedOn" name="checkedOn" type="date" className="input" defaultValue={pick("checkedOn") || today} />

@@ -323,7 +323,7 @@ function FluidRecordForm({
       </p>
       <fieldset>
         <legend className="mb-1.5 text-sm font-bold">Nature de l&apos;intervention *</legend>
-        <div className="grid gap-1 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
           {FLUID_NATURES.map((n) => (
             <label key={n.key} className="flex min-h-10 items-center gap-3 text-[15px]">
               <input
@@ -441,7 +441,7 @@ function FluidRecordForm({
             ))}
           </select>
         </label>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <label className="block">
             <span className="mb-1 block text-xs text-slate-600">N° de bordereau (BSFF / Trackdéchets)</span>
             <input name="bsffNumber" className="input" defaultValue={r?.bsffNumber ?? ""} />

@@ -99,7 +99,7 @@ export default async function AssetPage({ params, searchParams }: PageProps<"/ma
             <h2 className="font-bold">Dépenses et valeur imputée aux chantiers, mois par mois</h2>
             <CostRevenueChart points={insights.months.map((m) => ({ ...m, note: `${m.days} jour${m.days > 1 ? "s" : ""} sur chantier` }))} label="Dépenses et valeur imputée sur 12 mois" costLabel="Dépenses" revenueLabel="Imputé aux chantiers" />
           </Card>
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             <Card>
               <h2 className="mb-3 font-bold">Où part l&apos;argent (12 mois)</h2>
               {insights.byKind.length === 0 ? (

@@ -64,7 +64,7 @@ export function IdentityForm({ initial }: { initial: Values }) {
       <SavedNotice text={state.ok} />
 
       <SettingsBlock title="Identité légale" description="Imprimée en pied de page de chaque devis et facture.">
-        <div className="grid gap-3 lg:grid-cols-[1fr_auto] lg:items-end">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_auto] lg:items-end">
           <Field label="SIRET" name="siret" error={e.siret}>
             <TextInput name="siret" inputMode="numeric" defaultValue={v.siret} error={e.siret} />
           </Field>
@@ -77,7 +77,7 @@ export function IdentityForm({ initial }: { initial: Values }) {
             {lookup.text}
           </p>
         )}
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Field label="Raison sociale *" name="name" error={e.name}>
             <TextInput name="name" defaultValue={v.name} error={e.name} />
           </Field>
@@ -134,7 +134,7 @@ export function IdentityForm({ initial }: { initial: Values }) {
             <TextInput name="city" defaultValue={v.city} error={e.city} />
           </Field>
         </div>
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <Field label="Téléphone" name="phone" error={e.phone}>
             <TextInput name="phone" type="tel" inputMode="tel" defaultValue={v.phone} error={e.phone} />
           </Field>
@@ -151,7 +151,7 @@ export function IdentityForm({ initial }: { initial: Values }) {
         title="Assurance décennale"
         description="Mention obligatoire sur les devis et factures des artisans du bâtiment : assureur, contrat, zone couverte."
       >
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Field label="Assureur *" name="insurerName" error={e.insurerName}>
             <TextInput name="insurerName" defaultValue={v.insurerName} error={e.insurerName} />
           </Field>

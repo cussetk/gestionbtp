@@ -252,7 +252,7 @@ export function ReceiptForm({
       {clientId && data && (data.invoices.length > 0 || data.quotes.length > 0) && (
         <section className="glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
           <h2 className="mb-3 font-bold">3. Le paiement</h2>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <label className="block">
               <span className="mb-1.5 block text-sm font-medium text-slate-700">Reçu le</span>
               <input type="date" className="input" value={paidOn} max={today} onChange={(e) => setPaidOn(e.target.value)} />

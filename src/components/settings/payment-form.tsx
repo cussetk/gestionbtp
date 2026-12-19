@@ -19,7 +19,7 @@ export function PaymentForm({ initial, methods }: { initial: Values; methods: st
       <SavedNotice text={state.ok} />
 
       <SettingsBlock title="Devis">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Durée de validité (jours)" name="quoteValidityDays" error={e.quoteValidityDays}>
             <TextInput name="quoteValidityDays" inputMode="numeric" defaultValue={v.quoteValidityDays} error={e.quoteValidityDays} />
           </Field>
@@ -71,7 +71,7 @@ export function PaymentForm({ initial, methods }: { initial: Values; methods: st
         <Field label="Banque" name="bankName" error={e.bankName}>
           <TextInput name="bankName" defaultValue={v.bankName} error={e.bankName} />
         </Field>
-        <div className="grid gap-4 sm:grid-cols-[1fr_12rem]">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_12rem]">
           <Field label="IBAN" name="iban" error={e.iban}>
             <TextInput name="iban" className="input font-mono" defaultValue={v.iban} error={e.iban} autoComplete="off" />
           </Field>

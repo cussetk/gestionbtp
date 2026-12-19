@@ -129,7 +129,7 @@ export function ItemForm({
           <TextInput name="name" defaultValue={val("name")} error={e.name} />
         </Field>
 
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <Field label="Référence interne" name="reference" error={e.reference}>
             <TextInput name="reference" defaultValue={val("reference")} error={e.reference} />
           </Field>
@@ -158,7 +158,7 @@ export function ItemForm({
       <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
         <h2 className="text-[17px] font-bold">Prix</h2>
 
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Field label="Unité" name="unit" error={e.unit}>
             <select id="unit" name="unit" className="input" defaultValue={val("unit") || (kind === "main_oeuvre" ? "h" : kind === "prestation" ? "forfait" : "u")}>
               {UNITS.map((u) => (
@@ -241,7 +241,7 @@ export function ItemForm({
       {showPurchase && (
         <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
           <h2 className="text-[17px] font-bold">Fournisseur</h2>
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Field label="Fournisseur principal" name="supplierId" error={e.supplierId}>
               <select id="supplierId" name="supplierId" className="input" defaultValue={val("supplierId")}>
                 <option value="">Aucun</option>

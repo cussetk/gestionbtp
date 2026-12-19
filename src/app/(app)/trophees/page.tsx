@@ -55,7 +55,7 @@ export default async function TrophiesPage() {
       </section>
 
       <SectionTitle>Paliers {stats.year}</SectionTitle>
-      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-testid="trophies-ca">
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" data-testid="trophies-ca">
         {CA_TROPHIES.map((def) => {
           const t = have.get(`${def.key}:${stats.year}`);
           return (
@@ -76,7 +76,7 @@ export default async function TrophiesPage() {
       </ul>
 
       <SectionTitle>Trophées de qualité</SectionTitle>
-      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="trophies-quality">
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="trophies-quality">
         {QUALITY_TROPHIES.map((def) => {
           const t = quality(def.key);
           const progressText =

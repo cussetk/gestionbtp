@@ -185,7 +185,7 @@ export default async function PlanningPage({ searchParams }: PageProps<"/plannin
   );
 
   const dayColumns = (
-    <div className={cx("grid gap-3 lg:gap-2", shownDays.length === 7 ? "lg:grid-cols-7" : "lg:grid-cols-6")}>
+    <div className={cx("grid grid-cols-1 gap-3 lg:gap-2", shownDays.length === 7 ? "lg:grid-cols-7" : "lg:grid-cols-6")}>
       {shownDays.map((d) => {
         const items = byDay.get(d) ?? [];
         const isToday = d === today;
@@ -347,7 +347,7 @@ function TechNow({ i, tz }: { i: PlanningItem | null; tz: string }) {
     );
   }
   const dest = i.latitude != null && i.longitude != null ? `${i.latitude},${i.longitude}` : i.siteAddress;
-  const big = "flex min-h-14 items-center justify-center gap-2 rounded-xl text-base font-bold";
+  const big = "flex min-h-14 items-center justify-center gap-1.5 rounded-xl text-[15px] font-bold max-[379px]:flex-col max-[379px]:gap-0.5 max-[379px]:text-sm sm:gap-2 sm:text-base";
   return (
     <section className="rounded-2xl bg-glacier-950 p-4 text-white sm:p-5" data-testid="tech-now">
       {i.status === "en_cours" ? (

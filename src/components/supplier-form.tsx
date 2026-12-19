@@ -44,7 +44,7 @@ export function SupplierForm({ mode, initial }: { mode: "create" | "update"; ini
       <input type="hidden" name="id" value={val("id")} />
       <FormError message={e._form} />
 
-      <div className="grid gap-3 lg:grid-cols-[1fr_auto] lg:items-end">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_auto] lg:items-end">
         <Field label="SIRET" name="siret" error={e.siret} hint="Facultatif : remplit le nom et l'adresse automatiquement.">
           <TextInput name="siret" inputMode="numeric" defaultValue={val("siret")} error={e.siret} />
         </Field>
@@ -62,7 +62,7 @@ export function SupplierForm({ mode, initial }: { mode: "create" | "update"; ini
         <TextInput name="name" autoComplete="organization" defaultValue={val("name")} error={e.name} />
       </Field>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Field label="Interlocuteur" name="contactName" error={e.contactName} hint="Votre commercial ou le comptoir.">
           <TextInput name="contactName" defaultValue={val("contactName")} error={e.contactName} />
         </Field>
@@ -95,7 +95,7 @@ export function SupplierForm({ mode, initial }: { mode: "create" | "update"; ini
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Field label="N° de compte client" name="customerAccount" error={e.customerAccount} hint="Votre n° chez ce fournisseur.">
           <TextInput name="customerAccount" defaultValue={val("customerAccount")} error={e.customerAccount} />
         </Field>

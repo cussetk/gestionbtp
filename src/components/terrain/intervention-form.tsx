@@ -130,7 +130,7 @@ export function InterventionForm({
         )}
         {v.documentLabel && <p className="text-sm text-slate-600">Chantier : {v.documentLabel}</p>}
         {v.contractLabel && <p className="text-sm text-slate-600">Contrat d&apos;entretien : {v.contractLabel}</p>}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium text-slate-700">Type</span>
             <select className="input" value={v.type} onChange={(e) => setV({ ...v, type: e.target.value })}>
@@ -155,7 +155,7 @@ export function InterventionForm({
 
       <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
         <h2 className="text-[17px] font-bold">Rendez-vous</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium text-slate-700">Date et heure</span>
             <input type="datetime-local" className="input" value={v.start} onChange={(e) => setV({ ...v, start: e.target.value })} />

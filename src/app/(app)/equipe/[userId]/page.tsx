@@ -136,7 +136,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/e
       )}
 
       {tab === "conges" && (
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div className="space-y-5">
             <LeaveBalance balance={leaveBalance(profile?.annualLeaveX10 ?? 300, leaves, today, session.orgTimezone)} />
             <Card>
@@ -444,7 +444,7 @@ async function Overview({
         </>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {docs && (
           <StatusCard href={`${base}?onglet=documents`} icon="shield" title="Documents" tone={docs.todo > 0 ? "warn" : "ok"}>
             {docs.todo > 0 ? `${docs.todo} à traiter sur ${docs.total}` : `${docs.total} pièce${docs.total > 1 ? "s" : ""} à jour`}

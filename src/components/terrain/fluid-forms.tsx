@@ -190,7 +190,7 @@ export function FluidSettingsForm({
       <FormError message={e._form} />
       <SavedNotice key={state.at} text={state.ok} />
       <h2 className="text-[17px] font-bold">Attestation de capacité</h2>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Field label="N° d'attestation" name="fluidCapacityCertificate" error={e.fluidCapacityCertificate} hint="Imprimé sur chaque fiche d'intervention.">
           <TextInput name="fluidCapacityCertificate" defaultValue={initial.certificate} error={e.fluidCapacityCertificate} />
         </Field>
@@ -202,7 +202,7 @@ export function FluidSettingsForm({
         </Field>
       </div>
       <h2 className="pt-2 text-[17px] font-bold">Détecteur manuel de fuite</h2>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Identification (n° de série ou repère)" name="leakDetectorId" error={e.leakDetectorId}>
           <TextInput name="leakDetectorId" defaultValue={initial.detectorId} error={e.leakDetectorId} />
         </Field>

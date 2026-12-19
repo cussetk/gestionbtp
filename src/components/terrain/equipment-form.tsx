@@ -87,7 +87,7 @@ export function EquipmentForm({
             <ClientPicker value={client} onChange={pickClient} error={e.clientId} />
           </div>
         )}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Lieu d'intervention" name="siteId" error={e.siteId}>
             <select id="siteId" name="siteId" className="input" defaultValue={initial.siteId} key={client?.id}>
               <option value="">—</option>
@@ -133,7 +133,7 @@ export function EquipmentForm({
 
       <section className="space-y-4 glass rounded-2xl bg-white p-4 ring-1 ring-line lg:p-6">
         <h2 className="text-[17px] font-bold">Fluide frigorigène</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Fluide" name="refrigerantPick" error={e.refrigerant}>
             <select id="refrigerantPick" className="input" value={refrigerant} onChange={(ev) => setRefrigerant(ev.target.value)}>
               <option value="">Non renseigné</option>
