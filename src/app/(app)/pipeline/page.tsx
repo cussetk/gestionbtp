@@ -87,14 +87,14 @@ export default async function PipelinePage() {
                 {cards.map((c) => (
                   <li key={c.id} className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-line">
                     <Link href={`/documents/${c.id}`} className="block">
-                      <span className="flex items-baseline gap-2">
-                        <span className="min-w-0 flex-1 truncate font-bold text-ink">{c.clientName}</span>
-                        <span className="shrink-0 text-sm font-bold tabular-nums">{euros(c.htCents)}</span>
+                      {/* Seul l'objet peut être rogné : client, numéro et montant restent entiers. */}
+                      <span className="flex flex-wrap items-baseline gap-x-2 whitespace-nowrap">
+                        <span className="text-sm font-bold text-slate-600">{c.number ?? "Brouillon"}</span>
+                        <span className="num ml-auto text-base">{euros(c.htCents)} HT</span>
                       </span>
+                      <span className="block whitespace-nowrap font-bold text-ink">{c.clientName}</span>
                       <span className="block truncate text-sm text-slate-600">{c.subject ?? "Sans objet"}</span>
-                      <span className="mt-0.5 block text-xs text-slate-500">
-                        {c.number ?? "Brouillon"}, {meta(c)}
-                      </span>
+                      <span className="mt-0.5 block text-xs text-slate-500">{meta(c)}</span>
                     </Link>
                     {c.versions.length > 1 && (
                       <ul className="mt-2 space-y-1 border-t border-slate-100 pt-2" aria-label={`${c.versions.length} versions`}>
@@ -107,8 +107,8 @@ export default async function PipelinePage() {
                               <span className="grid size-5 shrink-0 place-items-center rounded-full bg-slate-100 text-[11px] font-bold text-slate-600">
                                 {String.fromCharCode(65 + i)}
                               </span>
-                              <span className="min-w-0 flex-1 truncate">{v.label || v.number || "Brouillon"}</span>
-                              <span className="tabular-nums">{euros(v.htCents)}</span>
+                              <span className="min-w-0 flex-1 whitespace-nowrap">{v.label || v.number || "Brouillon"}</span>
+                              <span className="whitespace-nowrap tabular-nums">{euros(v.htCents)}</span>
                             </Link>
                           </li>
                         ))}

@@ -91,7 +91,7 @@ export function DocumentList({
   const urgent = rows.filter((r) => order[r.display] !== undefined).sort((a, b) => (order[a.display]! - order[b.display]!) || ((a.dueDate ?? a.validUntil ?? "") < (b.dueDate ?? b.validUntil ?? "") ? -1 : 1));
 
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem] 2xl:grid-cols-[minmax(0,1fr)_26rem]">
+    <div className="grid items-start gap-4 min-[1800px]:grid-cols-[minmax(0,1fr)_26rem]">
       <div className="min-w-0">
       <nav aria-label="Filtrer" className="glass -mx-3 mb-3 flex overflow-x-auto bg-white ring-1 ring-line min-[400px]:mx-0 min-[400px]:rounded-2xl lg:grid lg:overflow-visible lg:[grid-template-columns:repeat(auto-fit,minmax(9rem,1fr))]">
         {filters.map((f) => {
@@ -109,10 +109,10 @@ export function DocumentList({
                 active ? "bg-glacier-950 text-white" : "hover:bg-slate-50",
               )}
             >
-              <span className={cx("text-[13px] font-bold", active ? "text-white" : "text-slate-600")}>{f.label}</span>
+              <span className={cx("whitespace-nowrap text-[13px] font-bold", active ? "text-white" : "text-slate-600")}>{f.label}</span>
               <span className="flex items-baseline gap-2">
                 <span className={cx("num text-2xl leading-tight", !active && late && "text-late")}>{items.length}</span>
-                {total !== null && total > 0 && <span className={cx("truncate text-xs tabular-nums", active ? "text-glacier-300" : late ? "font-bold text-late" : "text-slate-500")}>{euros(total)}</span>}
+                {total !== null && total > 0 && <span className={cx("whitespace-nowrap text-xs tabular-nums", active ? "text-glacier-300" : late ? "font-bold text-late" : "text-slate-500")}>{euros(total)}</span>}
               </span>
             </Link>
           );
@@ -141,36 +141,41 @@ export function DocumentList({
           <ul className="divide-y divide-line overflow-hidden glass rounded-2xl bg-white shadow-sm ring-1 ring-line lg:hidden">
             {visible.map((r) => (
               <li key={r.id}>
-                <Link href={`/documents/${r.id}`} className="flex min-h-16 items-center gap-3 px-4 py-3 active:bg-slate-50">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-bold">{r.clientName}</span>
+                {/* Seul l'objet peut être rogné : numéro, client, statut et montant restent entiers, sur une ligne. */}
+                <Link href={`/documents/${r.id}`} className="block px-4 py-3 active:bg-slate-50">
+                  {/* Quand la place manque, un élément entier passe à la ligne suivante, jamais coupé. */}
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 whitespace-nowrap">
+                    <span className="font-bold">{r.number ?? "Brouillon"}</span>
+                    <DocStatusBadge status={r.display} />
+                    <span className="num ml-auto text-lg">{euros(r.totalTtcCents)}</span>
+                  </span>
+                  <span className="mt-0.5 flex flex-wrap items-center gap-x-2 whitespace-nowrap">
+                    <span className="font-medium text-ink">{r.clientName}</span>
+                    {nextVerb(r) && <span className="ml-auto text-xs font-bold text-brand-700">{nextVerb(r)} ›</span>}
+                  </span>
+                  {(r.subject || r.variantLabel || r.importSource || (r.type !== "devis" && r.type !== "facture")) && (
                     <span className="block truncate text-sm text-slate-500">
-                      {[r.number ?? "Brouillon", r.type !== "devis" && r.type !== "facture" ? DOC_LABELS[r.type as DocKind].title : null, r.importSource ? `repris de ${r.importSource}` : null, r.subject, r.variantLabel ? `version ${r.variantLabel}` : null].filter(Boolean).join(", ")}
+                      {[r.type !== "devis" && r.type !== "facture" ? DOC_LABELS[r.type as DocKind].title : null, r.importSource ? `repris de ${r.importSource}` : null, r.subject, r.variantLabel ? `version ${r.variantLabel}` : null].filter(Boolean).join(", ")}
                     </span>
-                    <DocStatusBadge status={r.display} className="mt-1" />
-                  </span>
-                  <span className="shrink-0 text-right">
-                    <span className="num block text-lg">{euros(r.totalTtcCents)}</span>
-                    {nextVerb(r) && <span className="text-xs font-bold text-brand-700">{nextVerb(r)} ›</span>}
-                  </span>
+                  )}
                 </Link>
               </li>
             ))}
           </ul>
 
-          <div className="glass hidden overflow-hidden rounded-2xl bg-white ring-1 ring-line lg:block">
-            <table className="w-full text-left text-[15px]">
+          <div className="glass hidden overflow-x-auto rounded-2xl bg-white ring-1 ring-line lg:block">
+            <table className="w-full whitespace-nowrap text-left text-[15px] [&_td]:px-4 [&_th]:px-4 2xl:[&_td]:px-5 2xl:[&_th]:px-5">
               <thead className="border-b border-line bg-surface/70 text-[13px] text-slate-500">
                 <tr>
                   <th scope="col" className="px-5 py-3 font-bold">N°</th>
                   <th scope="col" className="px-5 py-3 font-bold">Client</th>
-                  <th scope="col" className="px-5 py-3 font-bold">Objet</th>
-                  <th scope="col" className="px-5 py-3 font-bold">Date</th>
-                  <th scope="col" className="hidden px-5 py-3 font-bold 2xl:table-cell">{invoices ? "Échéance" : "Validité"}</th>
+                  <th scope="col" className="w-full px-5 py-3 font-bold">Objet</th>
+                  <th scope="col" className="hidden px-5 py-3 font-bold min-[1440px]:table-cell">Date</th>
+                  <th scope="col" className="hidden px-5 py-3 font-bold min-[1800px]:table-cell">{invoices ? "Échéance" : "Validité"}</th>
                   <th scope="col" className="px-5 py-3 font-bold">Statut</th>
                   <th scope="col" className="px-5 py-3 text-right font-bold">Total TTC</th>
                   {invoices && <th scope="col" className="hidden px-5 py-3 text-right font-bold xl:table-cell">Reste dû</th>}
-                  <th scope="col" className="w-32 px-5 py-3"><span className="sr-only">Action</span></th>
+                  <th scope="col" className="px-5 py-3"><span className="sr-only">Action</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -184,11 +189,11 @@ export function DocumentList({
                       {r.importSource && <span className="block text-xs text-slate-500">Repris de {r.importSource}</span>}
                     </td>
                     <td className="px-5 py-3">{r.clientName}</td>
-                    <td className="max-w-xs truncate px-5 py-3 text-slate-600 2xl:max-w-md">
+                    <td className="w-full max-w-0 truncate px-5 py-3 text-slate-600" title={[r.subject, r.variantLabel ? `version ${r.variantLabel}` : null].filter(Boolean).join(", ") || undefined}>
                       {r.subject || r.variantLabel ? [r.subject, r.variantLabel ? `version ${r.variantLabel}` : null].filter(Boolean).join(", ") : <span className="text-slate-400">—</span>}
                     </td>
-                    <td className="px-5 py-3 text-slate-600">{r.issueDate ? formatIsoDate(r.issueDate, "medium") : <span className="text-slate-400">—</span>}</td>
-                    <td className="hidden px-5 py-3 text-slate-600 2xl:table-cell">{(invoices ? r.dueDate : r.validUntil) ? formatIsoDate((invoices ? r.dueDate : r.validUntil)!, "medium") : <span className="text-slate-400">—</span>}</td>
+                    <td className="hidden px-5 py-3 text-slate-600 min-[1440px]:table-cell">{r.issueDate ? formatIsoDate(r.issueDate, "medium") : <span className="text-slate-400">—</span>}</td>
+                    <td className="hidden px-5 py-3 text-slate-600 min-[1800px]:table-cell">{(invoices ? r.dueDate : r.validUntil) ? formatIsoDate((invoices ? r.dueDate : r.validUntil)!, "medium") : <span className="text-slate-400">—</span>}</td>
                     <td className="px-5 py-3">
                       <DocStatusBadge status={r.display} />
                     </td>
@@ -209,7 +214,7 @@ export function DocumentList({
         </>
       )}
       </div>
-      <aside className="min-w-0 xl:sticky xl:top-24" aria-label="À surveiller">
+      <aside className="min-w-0 min-[1800px]:sticky min-[1800px]:top-24" aria-label="À surveiller">
         <Panel title="À traiter" count={urgent.length} hint={invoices ? "retards d'abord" : "les plus avancés d'abord"} flush>
           {urgent.length === 0 ? (
             <p className="flex items-center gap-2 px-5 pb-4 pt-1 text-sm text-slate-600">
@@ -220,14 +225,14 @@ export function DocumentList({
               {urgent.slice(0, 7).map((r) => (
                 <li key={r.id}>
                   <Link href={`/documents/${r.id}`} className="flex min-h-14 items-center gap-3 rounded-lg px-2 py-2 hover:bg-slate-50">
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-bold">{r.clientName}</span>
+                    <span className="min-w-0 flex-1 whitespace-nowrap">
+                      <span className="block text-sm font-bold">{r.clientName}</span>
                       <span className="flex items-center gap-2 text-xs text-slate-500">
                         <DocStatusBadge status={r.display} />
-                        <span className="truncate">{r.number ?? "Brouillon"}</span>
+                        <span>{r.number ?? "Brouillon"}</span>
                       </span>
                     </span>
-                    <span className="text-right">
+                    <span className="shrink-0 whitespace-nowrap text-right">
                       <span className="num block">{euros(invoices ? balanceDue(r) || r.totalTtcCents : r.totalTtcCents)}</span>
                       <span className="text-xs font-bold text-brand-700">{nextVerb(r)} ›</span>
                     </span>

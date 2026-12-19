@@ -274,12 +274,15 @@ export default async function ClientPage({
                       <Link href={`/documents/${d.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2.5 active:bg-slate-50">
                         <Icon name={d.type === "devis" ? "doc" : "receipt"} className="size-5 shrink-0 text-slate-400" />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium">
-                            {DOC_LABELS[d.type as DocKind].title} {d.number ?? "(brouillon)"}
+                          <span className="flex items-center gap-2 whitespace-nowrap">
+                            <span className="font-medium">
+                              {DOC_LABELS[d.type as DocKind].title} {d.number ?? "(brouillon)"}
+                            </span>
+                            <DocStatusBadge status={d.display} />
                           </span>
-                          <DocStatusBadge status={d.display} />
+                          {d.subject && <span className="block truncate text-sm text-slate-500">{d.subject}</span>}
                         </span>
-                        <span className="shrink-0 font-bold tabular-nums">{euros(d.totalTtcCents)}</span>
+                        <span className="num shrink-0 whitespace-nowrap text-lg">{euros(d.totalTtcCents)}</span>
                       </Link>
                     </li>
                   ))}
